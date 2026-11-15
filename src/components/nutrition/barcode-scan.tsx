@@ -235,7 +235,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScann
         <>
         {/* Behind the full-screen camera, in the sheet itself: what's happening, for a screen reader and if it's closed. */}
         <p className="text-sm text-muted" data-testid="barcode-camera-open">The camera is open full screen. Close it with × to come back here.</p>
-        <div className="fixed inset-0 z-[60] flex flex-col bg-black" data-testid="barcode-fullscreen">
+        <div className="camera-fullscreen fixed inset-0 z-[60] flex flex-col bg-black" data-testid="barcode-fullscreen">
           <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" data-testid="barcode-video" />
           <div aria-hidden className="pointer-events-none absolute left-1/2 top-[38%] h-[24vh] max-h-56 w-[84vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 border-white/90 shadow-[0_0_0_100vmax_rgba(0,0,0,0.45)]" data-testid="barcode-guide" />
           <div className="relative flex items-center justify-between gap-3 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white">

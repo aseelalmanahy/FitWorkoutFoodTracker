@@ -196,7 +196,9 @@ test("swapping partway: logged sets stay on the planned exercise, the plan is un
   const plain = await prisma.workoutTemplate.findUnique({ where: { id: plan.id }, include: { exercises: { orderBy: { position: "asc" } } } });
   assert.deepEqual(plain.exercises.map((e) => e.exerciseId), plan.exercises.map((e) => e.exerciseId), "the plan is unchanged");
   const done = await exercisesOf(s.id);
-  assert.deepEqual(done.map((e) => e.exerciseId), [bench.exerciseId, lib["Dumbbell Bench Press"].id], "the unperformed squat is dropped as before; both performed exercises stay");
+  // CR-0026: finishing drops nothing; the squat not started stays, shown as Not started.
+  assert.deepEqual(done.map((e) => e.exerciseId), [bench.exerciseId, lib["Dumbbell Bench Press"].id, squat.exerciseId], "both performed exercises stay, and so does the squat not started");
+  assert.deepEqual(done[2].sets, [], "the squat has no sets made up for it");
   assert.deepEqual(done[0].sets, setsBefore, "finishing didn't change them either");
 
   // The person's own earlier swap is offered next time, said to be theirs.
@@ -217,7 +219,9 @@ test("a swap that was never performed still records what was planned after finis
   ok(await logSet(c, s.id, rep.id, 15, 0));
   ok(await finish(c, s.id));
   const done = await exercisesOf(s.id);
-  assert.deepEqual(done.map((e) => [e.exerciseId, e.plannedExerciseId, e.substitutesId]), [[lib["Push-Up"].id, bench.exerciseId, null]], "the empty planned row went; the link to what was planned stays");
+  // CR-0026: the planned row with nothing logged stays too, and the swap still points at it.
+  assert.deepEqual(done.map((e) => [e.exerciseId, e.plannedExerciseId, e.substitutesId]), [[bench.exerciseId, null, null], [lib["Push-Up"].id, bench.exerciseId, bench.id]], "the planned row stays; the link to what was planned stays");
+  assert.deepEqual(done[0].sets, [], "nothing is logged on the planned row");
 });
 
 test("updating the plan happens only when asked, and only for that entry", async () => {
@@ -347,16 +351,22 @@ test("a workout's gym can't change under machines chosen at it, and a machine se
   assert.equal((await c.put(`/api/sessions/${s.id}/exercises/${squatSe.id}/machine`, { gymEquipmentId: press.id })).status, 409, "a chest press machine for squats");
   assert.equal((await c.post(`/api/sessions/${s.id}/exercises/${squatSe.id}/substitute`, { exerciseId: lib["Push-Up"].id, gymEquipmentId: press.id })).status, 409, "nor for a swap to push-ups");
   ok(await c.put(`/api/sessions/${s.id}/exercises/${pressSe.id}/machine`, { gymEquipmentId: press.id }));
-  assert.equal((await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: b.id })).status, 409, "an exercise is on a machine at A");
-  assert.equal((await prisma.workoutSession.findUnique({ where: { id: s.id } })).gymLocationId, a.id);
-  ok(await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: a.id }), "choosing the same gym again is fine");
-  ok(await c.put(`/api/sessions/${s.id}/exercises/${pressSe.id}/machine`, { gymEquipmentId: null }));
-  ok(await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: b.id }), "with the machine cleared, the gym can change");
+  // CR-0035: nothing is logged on the machine yet, so the gym can change, and the machine at A is cleared.
+  ok(await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: b.id }), "nothing logged on the machine: the gym can change");
+  assert.equal((await prisma.sessionExercise.findUnique({ where: { id: pressSe.id } })).gymEquipmentId, null, "the machine at A was cleared");
   // A gym change and a machine choice at the same moment: never a machine from a gym the workout isn't at.
   ok(await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: a.id }));
   await Promise.all([c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: b.id }), c.put(`/api/sessions/${s.id}/exercises/${pressSe.id}/machine`, { gymEquipmentId: press.id })]);
   const after_ = await prisma.workoutSession.findUnique({ where: { id: s.id }, include: { exercises: { include: { machine: true } } } });
   for (const e of after_.exercises) if (e.machine) assert.equal(e.machine.gymId, after_.gymLocationId, "the machine is at the workout's gym");
+  // Sets done on a machine at A: the gym can't change under them.
+  ok(await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: a.id }));
+  ok(await c.put(`/api/sessions/${s.id}/exercises/${pressSe.id}/machine`, { gymEquipmentId: press.id }));
+  ok(await logSet(c, s.id, pressSe.id, 8, 40));
+  assert.equal((await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: b.id })).status, 409, "sets were done on a machine at A");
+  assert.equal((await prisma.workoutSession.findUnique({ where: { id: s.id } })).gymLocationId, a.id);
+  assert.equal((await prisma.sessionExercise.findUnique({ where: { id: pressSe.id } })).gymEquipmentId, press.id, "the machine stays with its sets");
+  ok(await c.put(`/api/sessions/${s.id}/gym`, { gymLocationId: a.id }), "choosing the same gym again is fine");
 });
 
 test("removing a machine while it's being chosen: no workout is left on a removed machine, and no 500", async () => {

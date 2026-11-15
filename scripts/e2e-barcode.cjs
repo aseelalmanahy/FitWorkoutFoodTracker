@@ -113,7 +113,9 @@ async function chromiumTwoCameras() {
       assert.deepEqual([box.x, box.y, Math.round(box.width), Math.round(box.height)], [0, 0, vp.width, vp.height], `${label}: the camera fills the screen`);
       const video = await pg.getByTestId("barcode-video").boundingBox();
       assert.deepEqual([Math.round(video.width), Math.round(video.height)], [vp.width, vp.height], `${label}: the picture fills it too`);
-      for (const id of ["barcode-guide", "barcode-close", "barcode-typed", "barcode-lookup"]) assert.ok(await pg.getByTestId(id).isVisible(), `${label}: ${id} is shown`);
+      for (const id of ["barcode-guide", "barcode-close"]) assert.ok(await pg.getByTestId(id).isVisible(), `${label}: ${id} is shown`);
+      // CR-0032 (owner): the live scanner only scans; typing the code stays in the view for when the camera can't be used.
+      for (const id of ["barcode-typed", "barcode-lookup"]) assert.equal(await pg.getByTestId("barcode-fullscreen").getByTestId(id).count(), 0, `${label}: no ${id} over the camera`);
       await pg.getByTestId("barcode-camera-state").filter({ hasText: /Hold the barcode inside the box/ }).waitFor({ timeout: 10000 });
       const close = await pg.getByTestId("barcode-close").boundingBox();
       assert.ok(close.y >= 0 && close.x + close.width <= vp.width && close.height >= 44, `${label}: the close control is on screen and large enough to tap`);

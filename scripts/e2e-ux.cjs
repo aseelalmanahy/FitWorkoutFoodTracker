@@ -73,9 +73,11 @@ async function scheduleEditor(t, engine) {
   const { page, user } = t;
   await page.goto(`${BASE}/workouts/schedule`);
   assert.match(await page.getByTestId("schedule-scope").innerText(), /active program, Push Pull Legs/);
-  const monday = page.getByTestId("schedule-day").nth(0);
+  // The week starts on Sunday (US calendar): Monday is the second day shown.
+  assert.match(await page.getByTestId("schedule-day").nth(0).innerText(), /Sunday[\s\S]*Rest day/);
+  const monday = page.getByTestId("schedule-day").nth(1);
   assert.match(await monday.getByTestId("schedule-slot").innerText(), /Push[\s\S]*Push Pull Legs · 1 exercise/);
-  assert.match(await page.getByTestId("schedule-day").nth(1).innerText(), /Rest day/);
+  assert.match(await page.getByTestId("schedule-day").nth(2).innerText(), /Rest day/);
 
   await page.getByRole("button", { name: "Add a workout to Tuesday" }).click();
   const chooser = page.locator("dialog[open][data-testid=schedule-chooser]");
@@ -115,7 +117,7 @@ async function scheduleEditor(t, engine) {
   await chooser.getByRole("button", { name: "Choose" }).click();
   assert.equal(await page.getByTestId("schedule-state").innerText(), "Unsaved changes");
   await page.getByRole("button", { name: "Discard changes" }).click();
-  assert.match(await page.getByTestId("schedule-day").nth(1).innerText(), /Rest day/, "discard goes back to the saved week");
+  assert.match(await page.getByTestId("schedule-day").nth(2).innerText(), /Rest day/, "discard goes back to the saved week");
 
   await page.getByRole("button", { name: "Add a workout to Tuesday" }).click();
   await chooser.getByRole("radio", { name: /Pull/ }).check();
@@ -343,7 +345,7 @@ async function focusMode(browser, engine) {
   assert.equal(await page.getByTestId("view-focus").getAttribute("aria-pressed"), "true", "One exercise is the default");
   assert.equal(await visible.count(), 1);
   assert.equal(await page.getByTestId("focus-position").innerText(), "Exercise 1 of 3");
-  const cardOf = (name) => page.getByTestId("exercise-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  const cardOf = (name) => require("./lib/logger-view.cjs").exerciseCard(page, name);
 
   const bench = cardOf("Barbell Bench Press");
   await bench.getByLabel("Weight", { exact: true }).fill("60");
@@ -351,8 +353,10 @@ async function focusMode(browser, engine) {
   await bench.getByLabel("Log set", { exact: true }).click();
   await page.getByText(/^Rest \d:\d\d$/).waitFor();
   await bench.getByLabel("Weight", { exact: true }).fill("62.5"); // typed, not logged
-  assert.match(await page.getByTestId("focus-progress").innerText(), /1 working set logged of 6 planned/);
-  await page.getByRole("button", { name: "Next exercise: Back Squat" }).click();
+  // CR-0026: the card says where the exercise stands; the numbered steps across the top go to another exercise.
+  assert.equal(await bench.getByTestId("card-sets").innerText(), "1/2 sets");
+  assert.equal(await page.getByTestId("progress-row").nth(0).getAttribute("data-status"), await page.getByTestId("logger-exercise").nth(0).getAttribute("data-status"), "the step's colour is the exercise's status");
+  await page.getByTestId("progress-row").nth(1).click();
   assert.equal(await page.getByTestId("focus-position").innerText(), "Exercise 2 of 3");
   await cardOf("Back Squat").getByLabel("Reps", { exact: true }).fill("9");
   await page.getByTestId("view-full").click();
@@ -362,7 +366,7 @@ async function focusMode(browser, engine) {
   assert.ok(await page.getByText(/^Rest \d:\d\d$/).isVisible(), "the rest timer keeps running");
   await page.getByTestId("view-focus").click();
   assert.equal(await page.getByTestId("focus-position").innerText(), "Exercise 2 of 3", "back where it was");
-  await page.getByTestId("focus-jump").selectOption({ index: 2 });
+  await page.getByTestId("progress-row").nth(2).click();
   assert.equal(await page.getByTestId("focus-position").innerText(), "Exercise 3 of 3");
 
   // GYM-01 in the One exercise view: swap, then switch back while nothing is logged on the replacement.
@@ -539,14 +543,21 @@ async function nutrition(t) {
 
   await page.goto(`${BASE}/nutrition/history`);
   await page.getByTestId("history-range-picker").click();
-  await page.getByTestId("history-range-from").fill(iso(daysAgo(5)));
-  await page.getByTestId("history-range-to").fill(iso(daysAgo(15)));
-  assert.match(await page.getByTestId("history-range-error").innerText(), /start date is after the end/);
-  assert.equal(await page.getByTestId("history-range-apply").isDisabled(), true);
-  await page.getByTestId("history-range-from").fill(iso(daysAgo(15)));
-  await page.getByTestId("history-range-to").fill(iso(daysAgo(5)));
-  await page.getByTestId("history-range-apply").click();
+  // One calendar: the first day picked is the start, the next the end. A day before the start becomes the new start, so a
+  // reversed range can't be chosen here (the address check below still refuses one).
+  const day = async (d) => {
+    const b = page.getByTestId(`history-range-day-${d}`);
+    for (let i = 0; i < 3 && !(await b.count()); i++) await page.getByRole("button", { name: "Previous month" }).click();
+    for (let i = 0; i < 6 && !(await b.count()); i++) await page.getByRole("button", { name: "Next month" }).click();
+    await b.click();
+  };
+  await day(iso(daysAgo(5)));
+  await day(iso(daysAgo(15)));
+  assert.equal(await page.getByTestId(`history-range-day-${iso(daysAgo(15))}`).getAttribute("aria-pressed"), "true", "the earlier day is the new start");
+  assert.equal(page.url().includes("from="), false, "nothing is shown until an end is picked");
+  await day(iso(daysAgo(5)));
   await page.waitForURL(/from=.*&to=/);
+  assert.ok(page.url().includes(`from=${iso(daysAgo(15))}&to=${iso(daysAgo(5))}`), page.url());
   const body = await page.locator("main").innerText();
   assert.match(body, /AVERAGES FOR THIS PERIOD|Averages for this period/i);
   assert.match(body, /Nothing logged in this period/);
@@ -845,6 +856,9 @@ async function correction(browser, engine) {
   assert.match(await corrected.getByTestId("food-source").innerText(), new RegExp(`My corrected version · Open Food Facts ${CODE}`));
   assert.equal(await page.getByTestId("food-result").filter({ hasText: "Open Food Facts" }).filter({ hasText: "Stub labne kefir cheese" }).filter({ hasNotText: "My corrected version" }).count() >= 1, true, "the original is still there, labelled as the provider's");
   // ... and by barcode: both offered, labelled, none chosen.
+  // CR-0032 (owner): the live scanner only scans, and typing is offered where the camera can't be used. This browser's
+  // camera is refused here, as a person may, so the code is typed.
+  await page.evaluate(() => { if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("refused", "NotAllowedError")); });
   await page.getByTestId("scan-barcode").click();
   await page.getByTestId("barcode-typed").fill(CODE);
   await page.getByTestId("barcode-lookup").click();

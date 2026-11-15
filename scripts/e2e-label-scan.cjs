@@ -51,7 +51,8 @@ async function unconfigured() {
   await page.getByText("Label scanning isn't set up on this server.").waitFor();
   await page.goto(`${BASE}/nutrition/add`);
   await page.getByLabel("Search foods").waitFor();
-  assert.equal(await page.getByRole("link", { name: "Scan a nutrition label" }).count(), 0, "no link to a feature that's off");
+  assert.equal(await page.getByTestId("scan-label").count(), 0, "no link to a feature that's off");
+  await page.getByTestId("scan-barcode").waitFor(); // the action bar is there, with only the barcode
   await browser.close();
   console.log("ALL UNCONFIGURED CHECKS PASSED");
 }
@@ -139,6 +140,9 @@ async function runBrowser(name, files) {
     // GR-0007 (2026-11-10): "&" too. A link that already has a query (the feedback link, "/feedback?from=/page") is
     // prefetched as "...?from=/page&_rsc=...": the same interrupted prefetch, which this filter used to miss.
     if (name === "webkit" && /[?&]_rsc=\S* due to access control checks/.test(e.message)) return;
+    // The same interrupted request, for Add food's recent foods: the page catches its failure (food-search.tsx), and
+    // WebKit still reports it when the page is left before the answer.
+    if (name === "webkit" && /\/api\/foods\/recent due to access control checks/.test(e.message)) return;
     errors.push(e.message);
   });
   page.on("dialog", (d) => { errors.push(`dialog: ${d.message()}`); d.dismiss(); });
@@ -444,7 +448,9 @@ async function reviewFlows({ name, page, scanPage, pick, toReview, useThis, file
   await page.waitForURL("**/nutrition/add**");
   await page.getByLabel("Search foods").fill("Rolled");
   await page.getByRole("button", { name: /Rolled Oats/ }).first().waitFor();
-  await page.getByRole("link", { name: "Scan a nutrition label" }).waitFor();
+  // The label scan is in the Add food action bar, next to Scan barcode.
+  assert.equal(await page.getByTestId("scan-label").getAttribute("href"), "/nutrition/scan");
+  await page.getByRole("link", { name: "Scan label", exact: true }).waitFor();
   step("food appears in the food workflow, with no diary entry");
 
   // 14. Required values can't be skipped, and an explicit 0 is allowed.

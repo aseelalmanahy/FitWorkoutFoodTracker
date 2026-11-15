@@ -67,12 +67,10 @@ const LONG_PLAN = "Ultralongunbrokenplannamewithoutanyspacesatalltostresstheresp
         await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
         await check(p);
       }
-      // Food search after typing, with counts on the chips, and with a source chosen.
+      // Food search after typing (owner request: no source filter bar, so no filtered view).
       await page.getByLabel("Search foods").fill("egg");
       await page.getByTestId("food-result").first().waitFor({ timeout: 10000 });
       await check("/nutrition/add typed");
-      await page.locator('[data-testid="food-filter"][data-filter="CUSTOM"]').click();
-      await check("/nutrition/add filtered");
       await ctx.close();
     }
     console.log(`✓ ${w}px, light and dark`);
@@ -80,5 +78,5 @@ const LONG_PLAN = "Ultralongunbrokenplannamewithoutanyspacesatalltostresstheresp
   await browser.close();
   await prisma.$disconnect();
   assert.deepEqual(failures, [], `pages wider than their viewport, or browser errors:\n  ${failures.join("\n  ")}`);
-  console.log(`E2E RESPONSIVE PASSED: ${pages.length + 2} views × ${VIEWPORTS.length} widths × 2 themes, none wider than the screen`);
+  console.log(`E2E RESPONSIVE PASSED: ${pages.length + 1} views × ${VIEWPORTS.length} widths × 2 themes, none wider than the screen`);
 })().catch(async (e) => { console.error(e.message); await prisma.$disconnect().catch(() => {}); process.exit(1); });

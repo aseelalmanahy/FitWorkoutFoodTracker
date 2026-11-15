@@ -215,7 +215,9 @@ async function inBrowser(name) {
     await page.getByText("kcal over").waitFor();
     await page.getByText(/g over target/).first().waitFor();
     const main = page.locator("main");
-    assert.equal(await main.locator(".text-down, .bg-down").count(), 0, "T37: no down colour");
+    // The swipe-to-delete control is red as a destructive action, not as a judgement of the day's food: it isn't counted.
+    const downs = await main.locator(".text-down, .bg-down").evaluateAll((els) => els.filter((e) => e.dataset.testid !== "entry-swipe-delete").map((e) => e.outerHTML.slice(0, 200)));
+    assert.deepEqual(downs, [], "T37: no down colour");
     assert.notEqual(await main.locator("svg circle").nth(1).getAttribute("stroke"), "var(--down)", "T37: neutral ring");
     assert.equal(await page.getByRole("progressbar").count(), 3, "bars return with a target");
     await page.screenshot({ path: `${SHOTS}elig-over-${name}.png`, fullPage: true });

@@ -93,31 +93,14 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
   await page.screenshot({ path: SHOTS + "n03-search-error.png", fullPage: true });
   step("incomplete-nutrient badge and per-source error message shown");
 
-  // UX-01: source filters work on the current query, say what each means, and explain an empty view.
-  const filter = (v) => page.locator(`[data-testid="food-filter"][data-filter="${v}"]`);
-  const help = page.getByTestId("food-source-help");
+  // Owner request: no source filter bar; every search covers every source.
   await page.getByLabel("Search foods").fill("");
-  assert.match(await help.innerText(), /Type at least 2 characters to search/, "no query: the filters aren't presented as searching");
-  await filter("USDA").click();
-  assert.equal(await filter("USDA").getAttribute("aria-pressed"), "true");
-  assert.match(await help.innerText(), /USDA foods: Foods supplied by USDA FoodData Central\./);
+  assert.equal(await page.locator('[data-testid="food-filter"]').count(), 0, "no source filter bar");
   await page.getByText("Recent").waitFor(); // recent foods stay available
   await page.getByLabel("Search foods").fill("chicken breast");
   await page.getByRole("button", { name: /Chicken, broilers/ }).waitFor();
   assert.match(await page.getByTestId("food-test-data").innerText(), /small local test sample, not the full catalogs/);
-  await filter("OPEN_FOOD_FACTS").focus();
-  await page.keyboard.press("Enter"); // keyboard works
-  assert.equal(await filter("OPEN_FOOD_FACTS").getAttribute("aria-pressed"), "true");
-  assert.equal(await filter("USDA").getAttribute("aria-pressed"), "false");
-  await page.getByTestId("food-empty").getByText('No packaged-food results for "chicken breast"').waitFor(); // the live region repeats it for screen readers
-  // Only Open Food Facts and My foods were searched, so USDA's earlier match isn't counted here.
-  assert.match(await page.getByTestId("food-empty").innerText(), /USDA foods wasn.t searched/);
-  assert.equal((await filter("USDA").innerText()).trim(), "USDA foods", "no count on a source that wasn't searched");
-  assert.equal(await page.getByTestId("food-result").count(), 0);
-  await page.getByRole("button", { name: "Show all sources" }).click();
-  assert.equal(await filter("ALL").getAttribute("aria-pressed"), "true");
-  await page.getByRole("button", { name: /Chicken, broilers/ }).waitFor();
-  step("filters: idle hint, keyboard, empty view naming the source, Show all sources");
+  step("no source filters: recent foods with no query, and a search covers every source");
 
   // UX-01: an earlier, slower answer never replaces a later query's results.
   let releaseSlow = () => {};
@@ -175,14 +158,13 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
 
   // UX-01: a custom food is found by the words of its serving label too, as "large egg" finds "Whole egg" served "1 large".
   await page.getByLabel("Search foods").fill("serving protein");
-  await filter("CUSTOM").click();
   await page.getByTestId("food-result").filter({ hasText: "Protein bar" }).waitFor(); // name "Protein bar", serving "1 serving"
-  // Under My foods, no provider is asked: the request names My foods only.
-  const customOnly = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/foods/search" && new URL(r.url()).searchParams.get("q") === "large protein");
+  // Every word has to match: "large" isn't in its name or serving. (No source filter bar: every source is searched.)
+  const allSources = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/foods/search" && new URL(r.url()).searchParams.get("q") === "large protein");
   await page.getByLabel("Search foods").fill("large protein");
-  assert.equal(new URL((await customOnly).url()).searchParams.get("sources"), "CUSTOM");
-  await page.getByTestId("food-empty").getByText('None of your foods match "large protein"').waitFor();
-  await filter("ALL").click();
+  await allSources;
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByTestId("food-result").filter({ hasText: "Protein bar" }).count(), 0, "not matched when a word is missing");
   step("custom food matched by its serving label, and only when every word matches");
 
   // 6. Daily totals: 133.5 + 80.85 + 330 + 220 = 764.35 kcal; protein 1.64+0.95+62.04+20 = 84.63

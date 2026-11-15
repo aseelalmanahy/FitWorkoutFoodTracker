@@ -191,6 +191,7 @@ async function inBrowser(name) {
       assert.equal(await page.getByText(exercise.name).count(), 1, "with its exercise");
       assert.equal((await prisma.workoutSession.findUnique({ where: { id: session.id } })).status, "COMPLETED");
       await repeat.click();
+      await page.getByTestId("gym-none").click(); // CR-0035: no gym yet, so it asks where; not at a gym
       await page.waitForURL((url) => url.pathname.startsWith("/workouts/session/") && !url.pathname.endsWith(session.id));
       const sessions = await prisma.workoutSession.findMany({ where: { userId: user.id }, orderBy: { startedAt: "asc" }, include: { exercises: { include: { sets: true } } } });
       assert.equal(sessions.length, 2, "repeating makes one new workout");

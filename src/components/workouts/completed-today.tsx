@@ -35,7 +35,7 @@ export function CompletedToday({ sessions }: { sessions: Session[] }) {
         const sum = progressSummary(rows);
         return (
           <div key={s.id} className="mt-1">
-            <Link href={`/workouts/history/${s.id}`} className="text-xl font-bold">{s.name}</Link>
+            <Link href={`/workouts/history/${s.id}`} className="block text-xl font-bold break-words [overflow-wrap:anywhere]">{s.name}</Link>
             {/* The exercises fold out, closed to start; a swapped-out exercise isn't listed, as its replacement is. */}
             <details className="group" data-testid="today-completed-exercises">
               <summary className="-mx-2 mt-0.5 flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-2 text-sm text-muted hover:text-fg [&::-webkit-details-marker]:hidden">

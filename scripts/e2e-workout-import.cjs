@@ -110,10 +110,15 @@ async function fullImport(browser) {
   assert.deepEqual(ready, ["true", "false", "false", "false", "true"], "bench and Face Pull (weight optional, its unit-less value kept in notes) are ready; AMRAP, Squat and RDL need the person");
   const r = rows(page);
   assert.match(await r.nth(1).innerText(), /Needs: reps/);
-  // CR-0023 (U-c11): "More" is open by itself where the plan gave what it holds (a weight, notes), so those are in sight.
-  assert.deepEqual([await moreIsOpen(r.nth(0)), await moreIsOpen(r.nth(1)), await moreIsOpen(r.nth(2)), await moreIsOpen(r.nth(4))], [true, true, true, true], "the bench's weight, the AMRAP note, the squat's weight and the unit-less weight's note are shown");
-  assert.equal(await moreIsOpen(r.nth(3)), false, "the RDL has sets and reps only: nothing optional is drawn for it");
+  // CR-0023 (owner W-2, final): every row read from a plan starts with "More" closed; the closed row says what it holds.
+  assert.deepEqual(await Promise.all([0, 1, 2, 3, 4].map((n) => moreIsOpen(r.nth(n)))), [false, false, false, false, false], "every read row starts closed");
+  assert.match(await r.nth(0).getByTestId("import-row-extras").innerText(), /80 kg/, "the bench's weight is said on the closed row");
+  assert.match(await r.nth(1).getByTestId("import-row-extras").innerText(), /note: Reps as written: AMRAP/, "and the AMRAP note");
+  assert.match(await r.nth(2).getByTestId("import-row-extras").innerText(), /225 lb \(saved as 102\.06 kg\)/, "and the squat's weight, in both units");
+  assert.match(await r.nth(4).getByTestId("import-row-extras").innerText(), /no unit: 20/, "and the unit-less weight's note");
+  assert.equal(await r.nth(3).getByTestId("import-row-extras").count(), 0, "the RDL has sets and reps only: nothing more is said");
   assert.equal(await r.nth(3).getByTestId("import-weight").count(), 0);
+  for (const n of [1, 2, 4]) await openMore(r.nth(n));
   assert.match(await r.nth(1).getByTestId("import-notes").inputValue(), /Reps as written: AMRAP/);
   assert.match(await r.nth(2).innerText(), /Not matched for certain/);
   assert.equal(await r.nth(2).getByTestId("import-weight").inputValue(), "225");
@@ -367,7 +372,19 @@ async function threeColumns(browser, engine) {
     await row.getByTestId("import-new-muscle").selectOption({ index: 1 });
     await row.getByTestId("import-new-equipment").selectOption({ index: 1 });
   }
+  // Reps the two reads of the image disagreed on are left empty for the person (never guessed): they type what their plan
+  // says, here from the row's own "From the plan" line.
+  for (const row of await page.getByTestId("import-row").all()) {
+    const said = await row.innerText();
+    if (!/Reps left empty: read as/.test(said)) continue;
+    const [, reps] = /From the plan: .*?\d+\s*x\s*(\d+)/i.exec(said) ?? [];
+    assert.ok(reps, `the plan's reps are on the row: ${said.slice(0, 120)}`);
+    await row.getByTestId("import-reps-min").fill(reps);
+    await row.getByTestId("import-reps-max").fill(reps);
+  }
   await page.getByTestId("import-program").fill(`Columns ${engine}`);
+  const notReady = await page.getByTestId("import-row").evaluateAll((els) => els.filter((e) => e.dataset.ready !== "true").map((e) => `${e.dataset.status}: ${e.innerText.replace(/\s+/g, " ").slice(0, 160)}`));
+  assert.equal(await page.getByTestId("import-save").isDisabled(), false, `still held back: ${await page.getByTestId("import-status").innerText()} | ${notReady.join(" || ")}`);
   await page.getByTestId("import-save").click();
   await page.getByTestId("import-saved").waitFor();
   const program = await prisma.workoutProgram.findFirst({ where: { userId: user.id }, include: { templates: { orderBy: { programPosition: "asc" }, include: { exercises: { orderBy: { position: "asc" } } } } } });
@@ -553,7 +570,8 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
       if (box && box.y >= 0 && box.y + box.height <= floor + 1) return;
       await page.waitForTimeout(50);
     }
-    assert.fail(`${what} is in sight, above the bar (${JSON.stringify(await locator.boundingBox())}, bar at ${floor})`);
+    const where = await page.evaluate(() => ({ focus: document.activeElement?.dataset?.stop ?? document.activeElement?.tagName, scrollY: Math.round(window.scrollY), height: document.documentElement.scrollHeight }));
+    assert.fail(`${what} is in sight, above the bar (${JSON.stringify(await locator.boundingBox())}, bar at ${floor}; ${JSON.stringify(where)})`);
   };
   const row = (day, n) => days.nth(day).getByTestId("import-row").nth(n);
   /** What is left, counted from the page itself: the rows that aren't ready, and the name while it is empty. */
@@ -680,7 +698,8 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
     assert.match(await unclear.getByTestId("import-row-unclear").innerText(), /Read from the image, not clearly: Lying Log Curls 3 sets of 8-12 reps/);
     await note("phone: each day by its tab; a disagreed number empty with its reason; unclear text shown as read");
 
-    // "Next": the next thing to check, wherever it is. First the name; then, from Friday, back to Monday's first open row.
+    // "Next": the next thing to check, wherever it is, switching day. CR-0023 (owner W-2, final): the rows come first, in
+    // the page's order, and the program's name is asked for last, beside Save.
     const before = await barSays("phone, part done");
     assert.ok(before >= 8, `things are left (${before})`);
     const mainNav = page.locator('nav[aria-label="Main"]:visible');
@@ -688,10 +707,6 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
       const barBox = await bar.boundingBox(), navBox = await mainNav.boundingBox();
       assert.ok(barBox.y + barBox.height <= navBox.y + 1, `the bar sits above the app's tab bar (${Math.round(barBox.y + barBox.height)} <= ${Math.round(navBox.y)})`);
     }
-    await page.getByTestId("import-next").click();
-    await inSight(page.getByTestId("import-program"), "the program's name, after Next");
-    await page.getByTestId("import-program").fill(program);
-    assert.equal(await barSays("phone, named"), before - 1);
     await page.getByTestId("import-next").click();
     assert.equal(await shownDayName(), "MONDAY · PUSH", "Next switched to the day its next thing is in");
     await inSight(row(0, 2), "Monday's third row (its reps still to confirm), after Next");
@@ -717,6 +732,10 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
       }
     }
     assert.deepEqual(taps, { confirm: 3, chip: 3, picker: 1, typed: 1 }, "what the rest of this plan took: three confirmations, three one-tap choices, one search, one number typed");
+    assert.equal(await barSays("phone, every row answered"), 1, "only the program's name is left");
+    await page.getByTestId("import-next").click();
+    await inSight(page.getByTestId("import-program"), "the program's name, the last stop, after Next");
+    await page.getByTestId("import-program").fill(program);
     assert.equal(await barSays("phone, all answered"), 0);
     assert.equal(await page.getByTestId("import-day-mark").count(), 0, "no day is marked once nothing in it needs the person");
 

@@ -195,6 +195,8 @@ async function inBrowser(name, partB) {
     const putting = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/api/profile"));
     await page.getByRole("button", { name: "Yes, that's right" }).click();
     await putting;
+    // The request is seen before the route handler has recorded its body, so wait for that too.
+    for (let i = 0; i < 100 && !sent.length; i++) await page.waitForTimeout(50);
     assert.deepEqual(keysOf(sent[0]), REQUIRED_KEYS, "a correction sends only the required fields");
     assert.equal(sent[0].birthDate, "1990-01-01");
     step("correcting a restricted date sends only the required fields");

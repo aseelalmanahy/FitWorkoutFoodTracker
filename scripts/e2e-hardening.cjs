@@ -561,6 +561,8 @@ async function runBrowser(name, buffer) {
   await results().filter({ hasText: "Chicken" }).waitFor();
   await page.setViewportSize({ width: 1280, height: 900 });
   await pickResult("Chicken");
+  // The sheet rises into place (300 ms); its place is where it settles.
+  await dialog().evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const box = await dialog().boundingBox();
   assert.ok(box.y >= 0 && box.y + box.height <= 900, "on a wide screen the sheet is on screen, whatever the page's layout");
   await page.setViewportSize({ width: 390, height: 844 });

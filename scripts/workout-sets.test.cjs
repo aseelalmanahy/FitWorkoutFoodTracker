@@ -394,11 +394,12 @@ test("an exercise row held past the limit stops the insert with the same answer,
   assert.equal((await u.rows()).length, 1);
 });
 
-test("a finish stopped by a held row says to try again, and doesn't finish anything", async () => {
+// CR-0026: finishing no longer deletes exercises not started, so the row it waits on is the workout's own.
+test("a finish stopped by a held workout row says to try again, and doesn't finish anything", async () => {
   const u = await newUser("stuckfinish");
   await call(u, "POST", u.path, SET, key());
   const empty = await prisma.sessionExercise.create({ data: { sessionId: u.session.id, exerciseId: u.exercise.id, position: 1 } });
-  const lock = holding(`SELECT 1 FROM "SessionExercise" WHERE id = $1 FOR UPDATE`, empty.id);
+  const lock = holdWorkout(u);
   await lock.ready;
   const stuck = await finish(u);
   await lock.letGo();
@@ -407,6 +408,7 @@ test("a finish stopped by a held row says to try again, and doesn't finish anyth
   assert.equal(row.status, "IN_PROGRESS");
   assert.equal(row.endedAt, null);
   assert.equal((await finish(u)).status, 200, "and it can be finished after");
+  assert.ok(await prisma.sessionExercise.findUnique({ where: { id: empty.id } }), "the exercise not started stays in the finished workout");
 });
 
 test("one person can only have so many waiting, and the rest are told to try again, with nothing saved", async () => {

@@ -72,7 +72,8 @@ let describeFailure = async () => {};
   async function doWorkout(sets) {
     // sets: { [exerciseName]: [[w,r],...] }
     for (const [name, list] of Object.entries(sets)) {
-      const card = page.locator('div.rounded-2xl', { has: page.getByRole('heading', { name }) }).first();
+      await require('./lib/logger-view.cjs').openExercise(page, name);
+      const card = require('./lib/logger-view.cjs').exerciseCard(page, name);
       for (const [w, r] of list) {
         await card.getByLabel('Weight', { exact: true }).fill(String(w));
         await card.getByLabel('Reps', { exact: true }).fill(String(r));
@@ -84,6 +85,7 @@ let describeFailure = async () => {};
 
   // Workout 1 (start from plan)
   await page.getByRole('button', { name: 'Start' }).first().click();
+  await page.getByTestId('gym-none').click(); // CR-0035: no gym yet, so it asks where; not at a gym
   await page.waitForURL('**/workouts/session/**');
   await doWorkout({ 'Dumbbell Incline Press': [[50, 10], [50, 10], [50, 9]], 'Lat Pulldown': [[120, 10], [120, 9]], 'Pull-Up': [[0, 8], [0, 7]] });
   await page.screenshot({ path: SHOTS + '05-logger-first.png', fullPage: true });
@@ -93,6 +95,7 @@ let describeFailure = async () => {};
 
   // Backdate workout 1 via API is not possible; repeat immediately instead.
   await page.getByRole('button', { name: 'Repeat this workout' }).click();
+  await page.getByTestId('gym-none').click(); // CR-0035: no gym yet, so it asks where; not at a gym
   await page.waitForURL('**/workouts/session/**');
   await page.screenshot({ path: SHOTS + '06-logger-prev.png', fullPage: true });
   await doWorkout({ 'Dumbbell Incline Press': [[50, 12], [50, 10], [50, 9]], 'Lat Pulldown': [[130, 8], [130, 8]], 'Pull-Up': [[0, 7], [0, 6]] });
@@ -102,7 +105,8 @@ let describeFailure = async () => {};
   console.log('live badges:', live);
   assert.deepEqual(live, ['Improved', 'Improved', 'Down'], 'overload status: reps up, weight up, reps down');
   // UX-01 E: a note for one exercise, and notes for the whole workout, kept apart.
-  const incline = page.locator('div.rounded-2xl', { has: page.getByRole('heading', { name: 'Dumbbell Incline Press' }) }).first();
+  await require('./lib/logger-view.cjs').openExercise(page, 'Dumbbell Incline Press');
+  const incline = require('./lib/logger-view.cjs').exerciseCard(page, 'Dumbbell Incline Press');
   await incline.getByRole('button', { name: 'Add a note on how it felt' }).click();
   await incline.getByLabel('Exercise note').fill('Last set was hard, elbows tucked');
   await incline.getByRole('button', { name: 'Done' }).click();
@@ -111,7 +115,8 @@ let describeFailure = async () => {};
   await page.getByLabel('Workout notes').blur();
   await page.getByTestId('workout-notes').getByText('Saved').waitFor();
   // A note whose save is slow, with Finish pressed straight after: Finish waits for it, so it isn't lost.
-  const lat = page.locator('div.rounded-2xl', { has: page.getByRole('heading', { name: 'Lat Pulldown' }) }).first();
+  await require('./lib/logger-view.cjs').openExercise(page, 'Lat Pulldown');
+  const lat = require('./lib/logger-view.cjs').exerciseCard(page, 'Lat Pulldown');
   let releaseNote = () => {};
   const noteGate = new Promise((r) => { releaseNote = r; });
   const slowNote = async (route) => {
@@ -136,7 +141,9 @@ let describeFailure = async () => {};
   assert.equal(await page.getByLabel('Workout notes').count(), 0, 'a finished workout shows its notes read-only');
   const summary = await page.locator('main').innerText();
   console.log('summary text:', summary.slice(0, 600).replace(/\n+/g, ' | '));
-  assert.match(summary, /You set 5 personal records/);
+  // CR-0028: incline 50 lb x 12 beats 10 reps and the volume (2 PRs; at 12 reps no estimated 1RM, which counts 1-10 reps
+  // only); Lat Pulldown 130 x 8 is a heavier weight and a higher estimated 1RM (2 PRs); the pull-ups beat nothing.
+  assert.match(summary, /You set 4 personal records/);
   assert.match(summary, /More reps at the same weight/);
   assert.match(summary, /Weight increased/);
   assert.match(summary, /Fewer reps at the same weight/);

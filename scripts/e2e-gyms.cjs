@@ -28,8 +28,10 @@ async function signedIn(browser, label) {
   page.on("dialog", (d) => d.accept());
   return { user, plan, page };
 }
-const card = (page, name) => page.getByTestId("exercise-card").filter({ has: page.getByRole("heading", { name, exact: true }) }).first();
+const card = (page, name) => require("./lib/logger-view.cjs").exerciseCard(page, name);
+const { openExercise } = require("./lib/logger-view.cjs");
 async function logSet(page, name, weight, reps) {
+  await openExercise(page, name);
   const c = card(page, name);
   const before = await prisma.setEntry.count();
   await c.getByLabel("Weight", { exact: true }).fill(String(weight));
@@ -42,6 +44,7 @@ async function finish(page) {
   await page.waitForURL(/\/workouts\/history\/[^/?]+\?done=1/, { timeout: 15000 });
 }
 async function swap(page, from, to, { machine, updatePlan = false } = {}) {
+  await openExercise(page, from);
   await card(page, from).getByTestId("swap-exercise").click();
   await page.getByTestId("swap-sheet").waitFor();
   const options = page.getByTestId("swap-option");
@@ -88,10 +91,13 @@ async function wholeFlow(browser) {
   assert.deepEqual(cityRow.equipment.map((e) => [e.kind, e.name]).sort(), [["BARBELL", null], ["MACHINE", "Hammer press"], ["MACHINE", null]].sort());
   step("gyms: two added, a duplicate refused (any case), one renamed, kinds of equipment and a named machine saved");
 
-  // Choose the gym before starting, then start the plan.
+  // CR-0035: starting asks which gym (two saved), one tap each.
   await page.goto(`${BASE}/workouts`);
-  await page.getByTestId("start-gym").selectOption({ label: "City Gym" });
   await page.getByRole("button", { name: "Start" }).first().click();
+  const choices = page.getByTestId("gym-prompt").getByTestId("gym-choice");
+  await choices.first().waitFor();
+  assert.deepEqual((await choices.allInnerTexts()).map((t) => t.trim()).sort(), ["City Gym", "Garage"], "both gyms are offered");
+  await choices.filter({ hasText: "City Gym" }).click();
   await page.waitForURL(/\/workouts\/session\//);
   const sessionId = page.url().split("/").pop();
   assert.equal((await prisma.workoutSession.findUnique({ where: { id: sessionId } })).gymLocationId, cityRow.id);
@@ -107,9 +113,11 @@ async function wholeFlow(browser) {
   assert.equal(offered["Machine Chest Press"], "true", "City Gym has machines");
   assert.equal(offered["Dumbbell Bench Press"], "false", "no dumbbells listed at City Gym");
   assert.equal(offered["Cable Fly"], undefined, "a different movement for the same muscle isn't offered");
+  await openExercise(page, "Barbell Bench Press");
   const bench = card(page, "Barbell Bench Press");
   await bench.getByTestId("swapped-out").filter({ hasText: "its sets are kept" }).waitFor();
   assert.equal(await bench.getByTestId("swap-exercise").count(), 0, "a swapped-out exercise isn't swapped again");
+  await openExercise(page, "Machine Chest Press");
   const press = card(page, "Machine Chest Press");
   assert.match(await press.getByTestId("swapped-in").innerText(), /Swapped in for Barbell Bench Press/);
   assert.match(await press.getByTestId("exercise-machine").innerText(), /On Hammer press/);
@@ -118,6 +126,7 @@ async function wholeFlow(browser) {
   assert.match(await targetText(), /Target 3 × 8–10/);
   assert.doesNotMatch(await targetText(), /@/, "no weight carried over from the bench");
   await page.reload();
+  await openExercise(page, "Machine Chest Press");
   await card(page, "Machine Chest Press").waitFor();
   assert.match(await targetText(), /Target 3 × 8–10/);
   assert.doesNotMatch(await targetText(), /@/, "no weight carried over after a reload either");
@@ -126,7 +135,9 @@ async function wholeFlow(browser) {
   await logSet(page, "Machine Chest Press", 50, 10);
   await finish(page);
   const rows = await prisma.sessionExercise.findMany({ where: { sessionId }, orderBy: { position: "asc" }, include: { sets: { orderBy: { setNumber: "asc" } } } });
-  assert.deepEqual(rows.map((r) => r.exerciseId), [lib["Barbell Bench Press"].id, lib["Machine Chest Press"].id], "the unperformed squat dropped; both pressed exercises kept");
+  // CR-0026: the squat not started stays in the finished workout, with no sets.
+  assert.deepEqual(rows.map((r) => r.exerciseId), [lib["Barbell Bench Press"].id, lib["Machine Chest Press"].id, lib["Back Squat"].id], "both pressed exercises kept, and the squat not started too");
+  assert.deepEqual(rows[2].sets, [], "nothing made up for the squat");
   assert.deepEqual(rows[0].sets, setsBefore, "the bench sets are exactly as logged");
   assert.equal(rows[1].substitutesId, rows[0].id);
   assert.equal(rows[1].gymEquipmentId, cityRow.equipment.find((e) => e.name === "Hammer press").id);
@@ -188,6 +199,10 @@ async function wholeFlow(browser) {
   // Change the gym during a workout.
   await page.goto(`${BASE}/workouts`);
   await page.getByRole("button", { name: "Start an empty workout" }).click();
+  // CR-0035: two gyms, so it asks which; the likeliest (the one used last) is offered first.
+  const firstChoice = page.getByTestId("gym-prompt").getByTestId("gym-choice").first();
+  assert.equal((await firstChoice.innerText()).trim(), "City Gym", "the gym used last is offered first");
+  await firstChoice.click();
   await page.waitForURL(/\/workouts\/session\//);
   const second = page.url().split("/").pop();
   assert.equal(await page.getByTestId("session-gym").inputValue(), cityRow.id, "the remembered gym for the next workout");
@@ -251,6 +266,7 @@ async function swapWithPlanUpdate(browser, engine) {
   const { plan, page } = await signedIn(browser, `plan${engine}`);
   await page.goto(`${BASE}/workouts`);
   await page.getByRole("button", { name: "Start" }).first().click();
+  await page.getByTestId("gym-none").click(); // CR-0035: no gyms, so it asks where; not at a gym
   await page.waitForURL(/\/workouts\/session\//);
   assert.equal(await page.getByTestId("session-gym").count(), 0, "no gyms: no gym chooser in the workout");
   await logSet(page, "Barbell Bench Press", 60, 8);
