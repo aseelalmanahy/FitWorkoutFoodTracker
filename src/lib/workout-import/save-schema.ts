@@ -37,6 +37,8 @@ export const importSaveSchema = z.strictObject({
   days: z.array(importDaySchema).min(1).max(SAVE_LIMITS.maxDays),
   /** UI-01: put the days on the weekly schedule. Off unless the person asks: importing alone never changes the schedule. */
   schedule: z.boolean().default(false),
+  /** CR-0020: "hand" when the person built the days themselves (nothing read from a file): saved as their own program, not "Imported". */
+  source: z.enum(["file", "hand"]).default("file"),
 });
 export type ImportSave = z.infer<typeof importSaveSchema>;
 

@@ -265,3 +265,31 @@ These are in addition to the known defects in [DECISION_REGISTER.md](DECISION_RE
 **For real users (the invited beta): not ready, and this walkthrough doesn't change that.** The blockers in [PROJECT_STATUS.md](PROJECT_STATUS.md) still apply: staging, real phones (E1), the privacy notice and its legal review, real email, production, and the owner's acceptance. WT-01 and WT-02 should be fixed before real people use the logger and food search.
 
 **Owner acceptance: none is recorded.** This report is evidence for it, not a substitute for it.
+
+---
+
+## 13. Addendum 2026-11-10: image and document import accuracy
+
+A second hands-on run, of the import features only, after the fixes in `docs/BUG_TRACKER.md` ("Image and document import accuracy"). Every result came from the real application in a browser, except where noted as automated.
+- **Nutrition label images:** NF-1 to NF-4 PASS. Upload, review, correct, save and log work; only supported values are filled in; no raw OCR text is shown; non-labels are refused.
+- **Workout plans:** WF-1 to WF-6 PASS, covering CSV, DOCX, PDF, a synthetic image, a real image (local) and an unrelated image. Each saved plan was read back from the server and matched the review; schedule additions are made beside existing plans, never replacing them.
+- **Accuracy:** measured separately and recorded in `docs/IMAGE_IMPORT_ACCURACY_REPORT.md` and `docs/WORKOUT_IMPORT_ACCURACY_REPORT.md`.
+  - Workout imports are reliable on typed text, documents and clear images.
+  - Label photos from real packages are **not**: the free on-device OCR read 1 of 174 reference values on 21 real photos.
+- **Classification:** working as designed for fail-closed safety; **not ready** as an accuracy claim for real label photos. That needs the owner's decision on a stronger reader.
+
+---
+
+## 14. Addendum 2026-11-10, round 2: import system fixes
+
+A third hands-on run, of the import fixes only: 10 of 10 browser cases pass. Details are in `docs/QA_TEST_RESULTS.md` ("round 2").
+- **Workout plans:**
+  - a lost save answer followed by edits no longer drops them;
+  - garbled OCR text is shown as unclear text, not as an exercise name;
+  - coloured day headings are read;
+  - a workbook's sheets are all read;
+  - D9 and D15 were seen working in the browser;
+  - every save was read back from the server and matched what was confirmed;
+  - the existing program, schedule and diary were unchanged.
+- **Nutrition labels:** a value the label itself doesn't support (not in its printed text, impossible, or contradicted by another column) is left empty with a reason, whoever read it.
+- **Classification:** workout import is ready for review on typed text, documents, workbooks and clear images, including coloured headings. Label photos from real packages are still **not ready**: that needs the owner's decision on the Claude reader trial.

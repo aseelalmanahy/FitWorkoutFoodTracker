@@ -38,3 +38,6 @@ review-tester-*.local.md
 # Downloaded evaluation images and models, never committed (AI-01, AI-02)
 /.cache/
 deploy/.deploy-history
+
+# Local-only test fixtures that may not be committed (e.g. a retailer's package photo, BUG-01). Tests using them skip when absent.
+src/lib/server/labels/fixtures/local/

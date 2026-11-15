@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
-import { WEEKDAYS } from "@/lib/time";
+import { WEEK_ORDER, WEEKDAYS } from "@/lib/time";
 import { Button, Card, ErrorText, Select, cx } from "@/components/ui";
 
 export type SchedulePlan = { id: string; name: string; programId: string | null; programName: string | null; exercises: number };
@@ -112,7 +112,7 @@ export function ScheduleEditor({ plans, initial, today, activeProgram }: {
           ? <>Your active program, <strong className="text-fg">{activeProgram.name}</strong>, sets this schedule, and only its workouts can be added. Workouts already here from outside it are kept as exceptions until you remove them. Any plan can still be started from Workouts at any time.</>
           : "No active program is chosen, so any of your plans can be added. Choosing an active program on Workouts sets the schedule from it."}
       </p>
-      {WEEKDAYS.map((label, d) => (
+      {WEEK_ORDER.map((d) => [WEEKDAYS[d], d] as const).map(([label, d]) => (
         <Card key={label} className="p-3 sm:p-4" data-testid="schedule-day">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">{label}{d === today && <span className="ml-2 text-xs font-medium text-accent-ink">Today</span>}</h2>
@@ -172,7 +172,8 @@ export function ScheduleEditor({ plans, initial, today, activeProgram }: {
         <Modal open title={`Move ${nameOf(days[mover.day][mover.index])}`} onClose={() => setMover(null)} testId="schedule-move">
           <p className="text-sm text-muted">Choose the day to move it to. It leaves {WEEKDAYS[mover.day]}.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {WEEKDAYS.map((w, k) => {
+            {WEEK_ORDER.map((k) => {
+              const w = WEEKDAYS[k];
               const full = days[k].length >= MAX_PER_DAY;
               return k === mover.day ? null : (
                 <Button key={w} variant="secondary" disabled={full} onClick={() => move(k)} aria-label={full ? `${w}, full` : w}>

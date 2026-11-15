@@ -18,6 +18,7 @@ export const GET = route<{ id: string }>(async (req, { user, params }) => {
       date: h.date,
       summary: summarizeSets(h.sets),
       prs: records.prsBySession.get(h.sessionId) ?? [],
+      prDetails: records.detailsBySession.get(h.sessionId) ?? [],
     })),
     records: records.current,
   };

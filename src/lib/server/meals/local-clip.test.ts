@@ -1,6 +1,6 @@
 // AI-02: on-device meal suggestions. The schema tests run everywhere; the model tests only where the pinned model has
 // been fetched (node scripts/meal-model-fetch.cjs), as it isn't in Git.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
@@ -41,30 +41,72 @@ describe.skipIf(!modelPresent)("the on-device model", () => {
   });
 });
 
+// MEAL-AI-01 (review GR-0007): a package is not a dish. Real photos: the owner's chicken-strips package (named "pad thai"
+// before this fix; local only, never committed, required when REQUIRE_OWNER_PHOTO=1) and the 21 Open Food Facts
+// package photos of the label evaluation (CC BY-SA; node scripts/label-photo-fetch.cjs), 20 of which were named as a
+// dish before. Each must come back as no food, so the review says so instead of naming one.
+const OWNER_PHOTO = path.join(process.cwd(), "src", "lib", "server", "labels", "fixtures", "local", "owner-label-on-package.jpg");
+const PACKAGES = path.join(process.cwd(), ".cache", "label-photos");
+describe.skipIf(!modelPresent)("packages are not dishes (real photos)", () => {
+  const identifyFile = async (file: string) => {
+    const { validateImage } = await import("@/lib/server/images/validate");
+    const v = await validateImage(new Uint8Array(readFileSync(file)));
+    if (!v.ok) throw new Error(`refused: ${v.code}`);
+    const parsed = parseMealIdentification(await createLocalMealIdentifier().identify({ bytes: v.sanitized, mediaType: v.mediaType }, signal()));
+    expect(parsed.ok, file).toBe(true);
+    return parsed.ok ? parsed.identification : null;
+  };
+  it.runIf(existsSync(OWNER_PHOTO) || process.env.REQUIRE_OWNER_PHOTO === "1")("the owner's package photo names no dish", async () => {
+    expect(existsSync(OWNER_PHOTO), "the owner's photo is required for this run").toBe(true);
+    const id = await identifyFile(OWNER_PHOTO);
+    expect(id).toEqual({ containsFood: false, items: [] });
+  }, 120_000);
+  it.skipIf(!existsSync(PACKAGES))("none of the real package photos is named as a dish", async () => {
+    const files = readdirSync(PACKAGES).filter((f) => /\.jpe?g$/i.test(f));
+    expect(files.length).toBeGreaterThanOrEqual(20);
+    const named: string[] = [];
+    for (const f of files) {
+      const id = await identifyFile(path.join(PACKAGES, f));
+      if (id?.containsFood) named.push(`${f}: ${id.items.map((i) => i.name).join(", ")}`);
+    }
+    expect(named, named.join("; ")).toEqual([]);
+  }, 600_000);
+});
+
 // Real photos of single foods, Wikimedia Commons (CC BY / CC BY-SA / CC0, authors in the manifest). Only where fetched:
 //   node scripts/meal-photo-fetch.cjs
 const PHOTOS = path.join(process.cwd(), ".cache", "meal-photos");
 const MANIFEST = path.join(__dirname, "eval", "commons-photos.json");
 describe.skipIf(!modelPresent || !existsSync(PHOTOS))("real meal photos", () => {
-  it("name the right food first or among the first three alternatives, at the measured rate", async () => {
+  // Review GR-0009: classification (named, left for the person, or rejected) apart from identification (whether a named
+  // dish is right). Since CR-0010 a dish is named only when it's likely enough (DISH_MIN_PROBABILITY); otherwise the
+  // meal is left for the person, which isn't a wrong answer. The bounds are what the development photos gave
+  // (docs/qa-evidence/CR-0010/), as a regression guard; they aren't a claim of accuracy.
+  it("names a dish only when likely enough, and a named dish is usually right, at the measured rates", async () => {
     const { photos } = JSON.parse(readFileSync(MANIFEST, "utf8")) as { photos: { food: string; accept: string[]; file: string }[] };
     const id = createLocalMealIdentifier();
-    let n = 0, first = 0, top3 = 0;
-    const misses: string[] = [];
+    let n = 0, named = 0, right = 0, abstained = 0, rejected = 0;
+    const wrong: string[] = [];
     for (const p of photos) {
       if (!existsSync(path.join(PHOTOS, p.file))) continue;
-      const parsed = parseMealIdentification(await id.identify({ bytes: new Uint8Array(readFileSync(path.join(PHOTOS, p.file))), mediaType: "image/jpeg" }, signal()));
+      // As the app reads it: after the upload's own validation, which re-encodes the photo.
+      const { validateImage } = await import("@/lib/server/images/validate");
+      const v = await validateImage(new Uint8Array(readFileSync(path.join(PHOTOS, p.file))));
+      if (!v.ok) continue;
+      const parsed = parseMealIdentification(await id.identify({ bytes: v.sanitized, mediaType: v.mediaType }, signal()));
       expect(parsed.ok, p.file).toBe(true);
       if (!parsed.ok) continue;
       n++;
+      if (!parsed.identification.containsFood) { rejected++; continue; }
       const item = parsed.identification.items[0];
-      const named = [item?.name ?? "", ...(item?.observation.match(/close alternatives are (.+?) and (.+?)\. /)?.slice(1, 3) ?? [])];
-      if (p.accept.includes(named[0])) first++;
-      if (named.some((x) => p.accept.includes(x))) top3++; else misses.push(`${p.file}: ${named.join(" / ")}`);
+      if (!item?.name) { abstained++; continue; }
+      named++;
+      if (p.accept.includes(item.name)) right++; else wrong.push(`${p.file}: ${item.name}`);
     }
-    if (process.env.MEAL_PHOTO_REPORT_OUT) writeFileSync(process.env.MEAL_PHOTO_REPORT_OUT, `${n} photos: first ${first}, among three ${top3}\n${misses.join("\n")}\n`);
+    if (process.env.MEAL_PHOTO_REPORT_OUT) writeFileSync(process.env.MEAL_PHOTO_REPORT_OUT, `${n} photos: named ${named} (right ${right}), left for the person ${abstained}, rejected ${rejected}\n${wrong.join("\n")}\n`);
     expect(n).toBeGreaterThanOrEqual(30);
-    expect(first / n).toBeGreaterThanOrEqual(0.65);
-    expect(top3 / n).toBeGreaterThanOrEqual(0.85);
+    expect(rejected).toBeLessThanOrEqual(2);
+    expect(abstained).toBeLessThanOrEqual(8);
+    expect(right / named).toBeGreaterThanOrEqual(0.75);
   }, 600_000);
 });

@@ -67,7 +67,9 @@ async function runBrowser(name, buffer) {
   const page = await ctx.newPage();
   const errors = [], requests = [], dialogs = [];
   page.on("pageerror", (e) => {
-    if (name === "webkit" && /\?_rsc=\S* due to access control checks/.test(e.message)) return;
+    // GR-0007 (2026-11-10): "&" too. A link that already has a query (the feedback link, "/feedback?from=/page") is
+    // prefetched as "...?from=/page&_rsc=...": the same interrupted prefetch, which this filter used to miss.
+    if (name === "webkit" && /[?&]_rsc=\S* due to access control checks/.test(e.message)) return;
     errors.push(e.message);
   });
   page.on("dialog", (d) => { dialogs.push(d.message()); d.dismiss(); });
@@ -156,6 +158,11 @@ async function runBrowser(name, buffer) {
   assert.deepEqual(requests.filter((r) => /\/api\/foods\/search/.test(r.url)).map((r) => r.url), [], "no search request went out");
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await item(0).getByTestId("meal-find").count(), 0, "can't search before accepting");
+  // GR-0011: no name is filled in, so no AI name can become a search by itself; the AI's names are choices.
+  for (let i = 0; i < 4; i++) assert.equal(await item(i).getByTestId("meal-name").inputValue(), "", "no AI name pre-filled");
+  assert.deepEqual(await item(0).getByTestId("meal-choice").allInnerTexts(), ["chicken breast"]);
+  assert.match(await item(0).getByTestId("meal-choices").innerText(), /Experimental/);
+  assert.equal(await item(0).getByTestId("meal-accept").isDisabled(), true, "nothing to accept until a name is picked or typed");
   assert.equal(await item(3).getByTestId("meal-accept").isDisabled(), true, "an unnamed food can't be accepted");
   assert.deepEqual(await foods(), []);
   assert.deepEqual(await diary(), []);
@@ -251,7 +258,9 @@ async function runBrowser(name, buffer) {
   const entries = await diary();
   assert.equal(entries.length, 1, "one entry, only after confirming");
   const posted = JSON.parse(writes("/api/nutrition/entries")[0].body);
-  assert.deepEqual(Object.keys(posted).sort(), ["date", "foodId", "mealType", "quantity", "servingId"], "the entry holds only its usual fields");
+  // V2.6.1: plus the chosen record's revision, which binds the save to the values shown (nothing from the photo).
+  assert.deepEqual(Object.keys(posted).sort(), ["date", "expectedRevision", "foodId", "mealType", "quantity", "servingId"], "the entry holds only its usual fields");
+  assert.match(posted.expectedRevision, /^rev_[0-9a-f]{24}$/, "the revision is the food record's, never anything from the photo");
   assert.equal(posted.quantity, 150);
   assert.equal(posted.servingId, null);
   assert.equal(posted.mealType, "DINNER");
@@ -319,8 +328,10 @@ async function runBrowser(name, buffer) {
   // 10b. A number that's part of a food's own name is fine, and goes no further than the search box.
   await reviewed("mealNumberedName");
   assert.equal(await items().count(), 3);
+  // GR-0011: the name isn't filled in; the AI's name is a choice the person picks.
+  assert.equal(await item(0).getByTestId("meal-name").inputValue(), "");
+  await item(0).getByTestId("meal-choice").filter({ hasText: "7 Up" }).click();
   assert.equal(await item(0).getByTestId("meal-name").inputValue(), "7 Up");
-  await item(0).getByTestId("meal-accept").click();
   // Wait for the search itself, which the box sends 500 ms after its last change. A fixed 450 ms wait used to let step
   // 11's navigation start just as that timer fired, and WebKit reports the request it cancels as a page error (M-WK-1).
   const searched = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/foods/search", { timeout: 10_000 });

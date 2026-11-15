@@ -3,14 +3,18 @@ import { prisma } from "@/lib/server/db";
 import { requireProfile } from "@/lib/server/profile";
 import { getSchedule, getWeekStats } from "@/lib/server/stats";
 import { scheduleExceptions } from "@/lib/active-program";
-import { getExerciseHistories } from "@/lib/server/workouts";
-import { computeRecords, RECORD_LABELS } from "@/lib/overload";
-import { formatLocalDate, localParts, WEEKDAYS_SHORT } from "@/lib/time";
+import { sessionDetailInclude } from "@/lib/server/workouts";
+import { formatLocalDate, localParts, startOfLocalDay, WEEK_ORDER, WEEKDAYS, WEEKDAYS_SHORT, weekPos, zonedMidnight } from "@/lib/time";
 import { formatDuration, formatVolume } from "@/lib/units";
 import { ButtonLink, Card, SectionTitle, Stat, cx } from "@/components/ui";
+import { CompletedToday } from "@/components/workouts/completed-today";
+import { prsInSessions } from "@/lib/server/prs";
+import { getActiveRun, runProgress } from "@/lib/server/program-runs";
+import { ProgramRunPanel } from "@/components/workouts/program-run-panel";
+import { localToday } from "@/lib/server/nutrition/targets";
 import { ChevronRight } from "@/components/icons";
-import { PrBadge } from "@/components/overload-badge";
 import { StartWorkoutButton } from "@/components/workouts/start-workout-button";
+import { gymsForStart } from "@/lib/server/gym-setup";
 import { GoalCard } from "@/components/progress/goal-card";
 import { Page } from "@/components/page";
 import { goalProgress } from "@/lib/goal-progress";
@@ -18,6 +22,8 @@ import { getWeightEntries } from "@/lib/server/weight";
 import { weightTrend } from "@/lib/weight-trend";
 
 export const metadata = { title: "Today" };
+
+const prSessionSelect = { id: true, name: true, startedAt: true, exercises: { select: { exerciseId: true, gymEquipmentId: true, exercise: { select: { name: true } } } } } as const;
 
 function Ring({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(1, value / max) : 0;
@@ -36,41 +42,45 @@ export default async function DashboardPage() {
   const tz = profile.timezone;
   const now = new Date();
   const today = localParts(now, tz).weekday;
-  const [active, schedule, week, recentSessions, weightEntries, activeProgram] = await Promise.all([
+  const [active, schedule, week, recentSessions, weightEntries, activeProgram, completedToday, startGyms] = await Promise.all([
     prisma.workoutSession.findFirst({ where: { userId: user.id, status: "IN_PROGRESS" } }),
     getSchedule(user.id),
     getWeekStats(user.id, tz, now),
     prisma.workoutSession.findMany({
       where: { userId: user.id, status: "COMPLETED", startedAt: { gte: new Date(now.getTime() - 30 * 86400000) } },
-      select: { id: true, name: true, startedAt: true, exercises: { select: { exerciseId: true, exercise: { select: { name: true } } } } },
+      select: prSessionSelect,
       orderBy: { startedAt: "desc" },
     }),
     getWeightEntries(user.id),
     profile.activeProgramId ? prisma.workoutProgram.findFirst({ where: { id: profile.activeProgramId, userId: user.id }, select: { id: true, name: true } }) : null,
+    // CR-0025: today's finished workouts, read from the same session records Workouts writes.
+    prisma.workoutSession.findMany({
+      where: { userId: user.id, status: "COMPLETED", startedAt: { gte: startOfLocalDay(now, tz) } },
+      include: sessionDetailInclude,
+      orderBy: { startedAt: "asc" },
+    }),
+    gymsForStart(user.id),
   ]);
 
-  // Personal records set in the last 30 days.
-  const exIds = [...new Set(recentSessions.flatMap((s) => s.exercises.map((e) => e.exerciseId)))];
-  const histories = await getExerciseHistories(user.id, exIds);
-  const recentIds = new Set(recentSessions.map((s) => s.id));
-  const names = new Map(recentSessions.flatMap((s) => s.exercises.map((e) => [e.exerciseId, e.exercise.name] as const)));
-  const recentPrs: { exercise: string; exerciseId: string; kinds: string[]; date: Date }[] = [];
-  for (const id of exIds) {
-    const h = histories.get(id) ?? [];
-    const { prsBySession } = computeRecords(h);
-    for (const [sid, kinds] of prsBySession) {
-      if (recentIds.has(sid)) recentPrs.push({ exercise: names.get(id)!, exerciseId: id, kinds: kinds.map((k) => RECORD_LABELS[k]), date: h.find((x) => x.sessionId === sid)!.date });
-    }
-  }
-  recentPrs.sort((a, b) => b.date.getTime() - a.date.getTime());
-  // WT-08: the card lists each exercise once, at its latest record; the goal card still counts every record.
-  const shownPrs = recentPrs.filter((p, i) => recentPrs.findIndex((q) => q.exerciseId === p.exerciseId) === i);
+  // Personal records set in the last 30 days (the goal card counts these), by the existing record rules.
+  const recentPrs = await prsInSessions(user.id, recentSessions);
 
+  // CR-0027: once a timed program's end date has passed, Today asks what to do; nothing ends by itself.
+  const run = await getActiveRun(user.id, profile.activeProgramId);
+  const runInfo = run ? await runProgress(user.id, run, tz) : null;
   const todaySlots = schedule[today];
+  // Today's plan, exercise by exercise, for the card's list before the workout starts. Read from the saved plan only.
+  const todayPlan = !active && completedToday.length === 0 && todaySlots.length > 0
+    ? await prisma.templateExercise.findMany({
+      where: { templateId: todaySlots[0].template.id, template: { userId: user.id } },
+      orderBy: { position: "asc" },
+      select: { id: true, targetSets: true, targetRepsMin: true, targetRepsMax: true, exercise: { select: { name: true } } },
+    })
+    : [];
   // UI-06B: today's scheduled workouts that are outside the active program are labelled as exceptions, as on Workouts.
   const todayExceptions = scheduleExceptions(schedule, activeProgram?.id ?? null).filter((x) => x.weekdays.includes(today));
-  const doneToday = week.completedDays.has(today);
-  const plannedThroughToday = schedule.slice(0, today + 1).flat().length;
+  // Weeks start on Sunday: the days so far are Sunday up to today.
+  const plannedThroughToday = WEEK_ORDER.slice(0, weekPos(today) + 1).reduce<number>((n, d) => n + schedule[d].length, 0);
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(now));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
@@ -86,19 +96,46 @@ export default async function DashboardPage() {
 
       {/* Today */}
       <h2 className="mb-2 hidden text-xs font-semibold uppercase tracking-wider text-muted lg:mt-6 lg:block">Today</h2>
+      {runInfo?.ended && (
+        <Card className="mb-4 rounded-3xl border-2 border-accent bg-accent-soft/40 p-5" data-testid="today-run-ended">
+          <p className="mb-1 font-semibold">{activeProgram?.name}</p>
+          <ProgramRunPanel p={runInfo} today={localToday(tz)} compact />
+        </Card>
+      )}
       {active ? (
-        <Link href={`/workouts/session/${active.id}`} className="flex items-center justify-between rounded-3xl bg-accent p-5 text-accent-fg">
+        <Link href={`/workouts/session/${active.id}`} data-testid="today-in-progress" className="flex items-center justify-between rounded-3xl bg-accent p-5 text-accent-fg">
           <span>
             <span className="block text-xs font-semibold uppercase tracking-wide opacity-70">In progress</span>
             <span className="text-xl font-bold">{active.name}</span>
           </span>
-          <span className="flex items-center gap-1 font-semibold">Resume <ChevronRight width={18} height={18} /></span>
+          <span className="flex items-center gap-1 font-semibold">Resume workout <ChevronRight width={18} height={18} /></span>
         </Link>
+      ) : completedToday.length > 0 ? (
+        <CompletedToday sessions={completedToday} />
       ) : todaySlots.length > 0 ? (
-        <Card className="rounded-3xl p-5">
+        <Card className="rounded-3xl p-5" data-testid="today-scheduled">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today’s workout</p>
           <p className="mt-1 text-xl font-bold">{[...new Set(todaySlots.map((s) => s.template.name))].join(" + ")}</p>
-          <p className="text-sm text-muted">{todaySlots[0].template._count.exercises} exercises</p>
+          {todayPlan.length > 0 ? (
+            <details className="group" data-testid="today-exercises">
+              <summary className="-mx-2 mt-0.5 flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-2 text-sm text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+                <span className="flex-1">{todayPlan.length} exercise{todayPlan.length === 1 ? "" : "s"}</span>
+                <span className="flex items-center gap-1 text-xs font-medium text-accent-ink"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>
+                  <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg></span>
+              </summary>
+              <ol className="mt-1 divide-y divide-line rounded-xl bg-surface-2 px-3">
+                {todayPlan.map((e, i) => (
+                  <li key={e.id} className="flex items-center gap-2 py-2 text-sm" data-testid="today-exercise-planned">
+                    <span className="num w-5 shrink-0 text-xs text-muted">{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate">{e.exercise.name}</span>
+                    <span className="num shrink-0 text-xs text-muted">{e.targetSets} × {e.targetRepsMin === e.targetRepsMax ? e.targetRepsMin : `${e.targetRepsMin}–${e.targetRepsMax}`}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ) : (
+            <p className="text-sm text-muted">{todaySlots[0].template._count.exercises} exercises</p>
+          )}
           {activeProgram && todayExceptions.length > 0 && (
             <p className="mt-2 text-sm text-muted" data-testid="today-exception">
               <span className="rounded bg-surface-2 px-1 py-px text-xs font-medium text-fg">Exception</span>{" "}
@@ -106,21 +143,16 @@ export default async function DashboardPage() {
               <Link href={`/workouts/programs/${activeProgram.id}#exceptions-title`} className="font-medium text-accent-ink underline-offset-2 hover:underline">Resolve</Link>
             </p>
           )}
-          {doneToday ? (
-            <p className="mt-4 rounded-xl bg-up/12 px-3 py-2 text-sm font-semibold text-up">Completed today</p>
-          ) : (
-            <StartWorkoutButton source={{ templateId: todaySlots[0].template.id }} size="lg" className="mt-4 w-full">Start workout</StartWorkoutButton>
-          )}
+          <StartWorkoutButton source={{ templateId: todaySlots[0].template.id }} gyms={startGyms} size="lg" className="mt-4 w-full">Start workout</StartWorkoutButton>
         </Card>
       ) : (
-        <Card className="rounded-3xl p-5">
+        <Card className="rounded-3xl p-5" data-testid="today-rest">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today</p>
-          <p className="mt-1 text-xl font-bold">{doneToday ? "Workout logged" : "Rest day"}</p>
+          <p className="mt-1 text-xl font-bold">Rest day</p>
           <p className="text-sm text-muted">{schedule.every((d) => d.length === 0) ? "Set up a weekly schedule to see planned workouts here." : "Recovery is part of the plan."}</p>
-          <div className="mt-4 flex gap-2">
-            {schedule.every((d) => d.length === 0) && <ButtonLink href="/workouts/schedule" variant="secondary">Plan my week</ButtonLink>}
-            <StartWorkoutButton source={{ name: "Workout" }} variant="ghost">Log a workout anyway</StartWorkoutButton>
-          </div>
+          {schedule.every((d) => d.length === 0) && (
+            <div className="mt-4 flex gap-2"><ButtonLink href="/workouts/schedule" variant="secondary">Plan my week</ButtonLink></div>
+          )}
         </Card>
       )}
 
@@ -139,18 +171,32 @@ export default async function DashboardPage() {
             <p className="text-sm text-muted">{week.planned ? `${plannedThroughToday} planned through today` : "No schedule set"}</p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-7 gap-1">
-          {WEEKDAYS_SHORT.map((d, i) => {
+        <ul className="mt-4 grid grid-cols-7" aria-label="This week's days" data-testid="week-strip">
+          {WEEK_ORDER.map((i, pos) => {
+            const d = WEEKDAYS_SHORT[i];
             const planned = schedule[i].length > 0, done = week.completedDays.has(i);
+            const { date, count, href } = week.days[pos];
+            const when = `${WEEKDAYS[i]}, ${formatLocalDate(zonedMidnight(date.year, date.month, date.day, tz), tz, { month: "long", day: "numeric" })}`;
+            const status = count > 0 ? `${count} workout${count === 1 ? "" : "s"} completed, open ${count > 1 ? "the latest" : "its"} report`
+              : planned ? (pos < weekPos(today) ? "planned, not completed" : "planned") : "rest day";
+            const circle = (
+              <span aria-hidden className={cx("grid h-8 w-8 place-items-center rounded-full text-xs font-bold",
+                done ? "bg-accent text-accent-fg" : planned ? (pos < weekPos(today) ? "border-2 border-down/50 text-muted" : "border-2 border-line text-muted") : "text-muted/50",
+                i === today && !done && "ring-2 ring-fg/30")}>{d[0]}</span>
+            );
+            // CR-0026: a day with a completed workout opens its report (several: the latest); a 44px target around the circle.
             return (
-              <div key={d} className="text-center">
-                <div className={cx("mx-auto grid h-8 w-8 place-items-center rounded-full text-xs font-bold",
-                  done ? "bg-accent text-accent-fg" : planned ? (i < today ? "border-2 border-down/50 text-muted" : "border-2 border-line text-muted") : "text-muted/50",
-                  i === today && !done && "ring-2 ring-fg/30")}>{d[0]}</div>
-              </div>
+              <li key={d} className="flex justify-center">
+                {href ? (
+                  <Link href={href} aria-label={`${when}: ${status}`} data-testid="week-day-link"
+                    className="grid h-11 w-full min-w-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring">{circle}</Link>
+                ) : (
+                  <span className="grid h-11 w-11 place-items-center">{circle}<span className="sr-only">{`${when}: ${status}`}</span></span>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
         <div className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
           <Stat label="Sets" value={week.sets} />
           <Stat label="Volume" value={formatVolume(week.volumeKg, profile.unitSystem)} />
@@ -160,31 +206,12 @@ export default async function DashboardPage() {
 
       </div>
 
-      <div className="min-w-0 md:grid md:grid-cols-2 md:gap-x-6 lg:block">
+      <div className="min-w-0">
       <div className="min-w-0">
       {/* Goal */}
       <SectionTitle>Goal</SectionTitle>
       <GoalCard progress={goalProgress({ goal: profile.goal, goalWeightKg: profile.goalWeightKg, trend: weightTrend(weightEntries), recentRecords: recentPrs.length })} units={profile.unitSystem} />
 
-      </div>
-      <div className="min-w-0">
-      {/* PRs */}
-      <SectionTitle action={<Link href="/progress" className="text-sm font-medium text-accent-ink">Progress</Link>}>Recent PRs</SectionTitle>
-      {recentPrs.length === 0 ? (
-        <p className="text-sm text-muted">No new records in the last 30 days. Records are flagged when you beat a previous best.</p>
-      ) : (
-        <Card className="divide-y divide-line">
-          {shownPrs.slice(0, 6).map((p, i) => (
-            <Link key={i} href={`/progress/${p.exerciseId}`} className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{p.exercise}</span>
-                <span className="text-xs text-muted">{p.kinds.join(" · ")} · {formatLocalDate(p.date, tz)}</span>
-              </span>
-              <PrBadge />
-            </Link>
-          ))}
-        </Card>
-      )}
       </div>
       </div>
       </div>

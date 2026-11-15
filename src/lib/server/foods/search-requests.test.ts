@@ -6,9 +6,18 @@ import { searchPath, sourcesFor, type Filter } from "@/lib/food-search-view";
 import { _resetGuard } from "./guard";
 import { _resetUsdaCache } from "./usda";
 import { _resetOffCache } from "./openfoodfacts";
-import { searchFoods, type SearchSource } from "./service";
+import { _resetFoodLookups, searchFoods, type SearchSource } from "./service";
 
-const db = vi.hoisted(() => ({ prisma: { food: { findMany: vi.fn() } } }));
+// CR-0015: a barcode search now reads PostgreSQL first and stores what the provider returns, so the cached-row lookup
+// and the upsert are faked too (nothing is saved: these are in-memory doubles).
+const db = vi.hoisted(() => {
+  let stored: Record<string, unknown> | null = null;
+  const tx = {
+    food: { upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => (stored = { ...create, id: "food-1", userId: null })), findUniqueOrThrow: vi.fn(async () => ({ ...stored, servings: [] })) },
+    foodServing: { findMany: vi.fn(async () => []), create: vi.fn(async () => ({})), update: vi.fn(), deleteMany: vi.fn() },
+  };
+  return { tx, prisma: { food: { findMany: vi.fn(), findUnique: vi.fn() }, $transaction: vi.fn(async (run: (t: typeof tx) => unknown) => run(tx)) } };
+});
 vi.mock("@/lib/server/db", () => ({ prisma: db.prisma }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -23,6 +32,8 @@ beforeEach(() => {
   _resetOffCache();
   _resetGuard();
   db.prisma.food.findMany.mockReset().mockResolvedValue([]);
+  db.prisma.food.findUnique.mockReset().mockResolvedValue(null);
+  _resetFoodLookups();
   calls = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const u = new URL(url);
@@ -61,13 +72,14 @@ describe("text search: only the filter's providers are called", () => {
 
 describe("barcode: unchanged", () => {
   it("USDA is never asked about a barcode, and Open Food Facts only when its source is chosen", async () => {
-    await searchFoods("u1", "3017624010966", serverSourcesFor("USDA", "3017624010966"));
+    await searchFoods("u1", "3017624010961", serverSourcesFor("USDA", "3017624010961"));
     expect(calls).toEqual([]);
-    await searchFoods("u1", "3017624010966", serverSourcesFor("OPEN_FOOD_FACTS", "3017624010966"));
-    expect(calls).toEqual(["off.test/api/v2/product/3017624010966.json"]);
+    await searchFoods("u1", "3017624010961", serverSourcesFor("OPEN_FOOD_FACTS", "3017624010961"));
+    expect(calls).toEqual(["off.test/api/v2/product/3017624010961.json"]);
     calls = [];
-    await searchFoods("u1", "3017624010966", serverSourcesFor("CUSTOM", "3017624010966"));
+    await searchFoods("u1", "3017624010961", serverSourcesFor("CUSTOM", "3017624010961"));
     expect(calls).toEqual([]);
-    expect(db.prisma.food.findMany.mock.calls.at(-1)![0].where).toEqual({ userId: "u1", source: "CUSTOM", barcode: "3017624010966" });
+    // CR-0020 (D1): the person's own foods are matched by every form of a valid code (here EAN-13 and its GTIN-14).
+    expect(db.prisma.food.findMany.mock.calls.at(-1)![0].where).toEqual({ userId: "u1", source: "CUSTOM", NOT: { sourceId: { startsWith: "demo-food-" } }, barcode: { in: ["3017624010961", "03017624010961"] } });
   });
 });

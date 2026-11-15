@@ -13,6 +13,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { validateImage } from "@/lib/server/images/validate";
+import { holdBackUnsupported, parseLabelExtraction } from "@/lib/label-extraction";
 import type { LabelExtractor } from "@/lib/server/labels/extractor";
 import type { MealIdentifier } from "@/lib/server/meals/identifier";
 import { createOllamaLabelExtractor, createOllamaMealIdentifier } from "./ollama";
@@ -78,7 +79,7 @@ describe.skipIf(!KIND)("evaluation run", () => {
     expect(photos.length, "photos present").toBeGreaterThan(0);
     const rows: string[] = [];
     const signal = () => AbortSignal.timeout(120_000);
-    const labelScores = [], mealScores: { ref: MealExpectation; score: MealScore }[] = [], wrong: string[] = [];
+    const labelScores = [], filledScores = [], mealScores: { ref: MealExpectation; score: MealScore }[] = [], wrong: string[] = [];
     let rejected = 0, ms = 0;
     const reader = KIND === "label" ? await makeLabelReader() : await makeMealReader();
     for (const p of photos) {
@@ -91,6 +92,9 @@ describe.skipIf(!KIND)("evaluation run", () => {
       if (KIND === "label") {
         const s = scoreLabel(raw, p.reference);
         labelScores.push(s);
+        // What the review would fill in: the same reading, with values the label doesn't support held back.
+        const parsed = parseLabelExtraction(raw);
+        filledScores.push(parsed.ok ? scoreLabel(holdBackUnsupported(parsed.extraction), p.reference) : s);
         wrong.push(...s.wrongDetails.map((d) => `${p.file}: ${d}`));
         rows.push(`| ${p.file} | ${s.schemaOk ? (s.recognized ? "label" : "not a label") : "refused by schema"} | ${s.expected} | ${s.right} | ${s.wrong} | ${s.leftEmpty} | ${s.unchecked} |`);
       } else {
@@ -101,7 +105,8 @@ describe.skipIf(!KIND)("evaluation run", () => {
       }
     }
     const totals = KIND === "label" ? totalLabels(labelScores) : totalMeals(mealScores);
-    const summary = `${KIND}, ${reader.id}, ${DERIVE === "none" ? "photos as recorded" : `derived: ${DERIVE} (simulated)`}, ${photos.length} photos (${rejected} rejected by validation), ${Math.round(ms / Math.max(1, photos.length - rejected))} ms each: ${JSON.stringify(totals)}`;
+    const filled = KIND === "label" ? `; as filled in for review: ${JSON.stringify(totalLabels(filledScores))}` : "";
+    const summary = `${KIND}, ${reader.id}, ${DERIVE === "none" ? "photos as recorded" : `derived: ${DERIVE} (simulated)`}, ${photos.length} photos (${rejected} rejected by validation), ${Math.round(ms / Math.max(1, photos.length - rejected))} ms each: ${JSON.stringify(totals)}${filled}`;
     console.log(summary);
     if (env.AI_EVAL_REPORT_OUT) {
       const head = KIND === "label" ? "| Photo | Result | Expected | Right | Wrong | Left empty | Unchecked |\n|---|---|---|---|---|---|---|" : "| Photo | Kind | Foods | Suggested | First | Among three | Found | Wrong |\n|---|---|---|---|---|---|---|---|";

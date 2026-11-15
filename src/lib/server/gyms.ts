@@ -143,16 +143,20 @@ async function ownedInProgress(userId: string, sessionId: string) {
 }
 
 /**
- * The workout's gym, while it's in progress. Not while an exercise in it is on a machine at its current gym: those sets
- * were done there, and history filtered by gym would otherwise put them at the wrong one.
+ * The workout's gym, while it's in progress. Not while an exercise has sets on a machine at its current gym: those sets
+ * were done there, and history filtered by gym would otherwise put them at the wrong one. Machines with no sets are cleared.
  */
 export async function setSessionGym(userId: string, sessionId: string, gymLocationId: string | null) {
   await ownedInProgress(userId, sessionId);
   if (gymLocationId) await getOwnedGym(userId, gymLocationId);
   return prisma.$transaction(async (tx) => {
     const now = await lockInProgress(tx, userId, sessionId);
-    if (now.gymLocationId !== gymLocationId && (await tx.sessionExercise.count({ where: { sessionId, gymEquipmentId: { not: null } } }))) {
-      throw new HttpError(409, "Some exercises in this workout are on machines at this gym. Clear their machine first, or swap them.");
+    if (now.gymLocationId !== gymLocationId) {
+      if (await tx.sessionExercise.count({ where: { sessionId, gymEquipmentId: { not: null }, sets: { some: {} } } })) {
+        throw new HttpError(409, "Some exercises in this workout have sets on machines at this gym. Swap them first.");
+      }
+      // CR-0035: machines chosen (or restored) for exercises with nothing logged yet belong to the old gym: cleared.
+      await tx.sessionExercise.updateMany({ where: { sessionId, gymEquipmentId: { not: null } }, data: { gymEquipmentId: null } });
     }
     return tx.workoutSession.update({ where: { id: sessionId }, data: { gymLocationId }, select: { id: true, gymLocationId: true } });
   }, SHORT);

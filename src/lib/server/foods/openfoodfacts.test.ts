@@ -123,7 +123,7 @@ describe("200 responses", () => {
   });
 
   it("keeps missing nutrients null when a hit has no nutriments", async () => {
-    mockFetch(() => json({ ...okBody, hits: [{ code: "1234567890123", product_name: "No data", brands: [] }] }));
+    mockFetch(() => json({ ...okBody, hits: [{ code: "1234567890128", product_name: "No data", brands: [] }] }));
     const [food] = await searchOff("nodata");
     expect(food.brand).toBeNull();
     expect(food.per100).toEqual({ kcal: null, protein: null, carbs: null, fat: null, fiber: null });

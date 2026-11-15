@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { processingOf } from "@/lib/processing";
-import { checkLabelExtraction, parseLabelExtraction } from "@/lib/label-extraction";
+import { checkLabelExtraction, holdBackUnsupported, parseLabelExtraction } from "@/lib/label-extraction";
 import { HttpError, route } from "@/lib/server/api";
 import { withValidatedImage } from "@/lib/server/images/upload";
 import { getLabelExtractor, LabelExtractionError, runLabelExtraction, type LabelExtractionFailure } from "@/lib/server/labels/extractor";
@@ -53,9 +53,11 @@ export const POST = route(async (req, { user }) => {
       throw new HttpError(FAILURES.invalid_response.status, FAILURES.invalid_response.message);
     }
     if (!parsed.extraction.isNutritionLabel) throw new HttpError(422, "This doesn't look like a nutrition label. Crop to the label, or try another photo.");
+    // 2026-11-10, round 2: whoever read it, a value the label itself doesn't support is returned as one to enter, never filled in.
+    const extraction = holdBackUnsupported(parsed.extraction);
 
     return NextResponse.json(
-      { verified: false, notice: extractor.id.startsWith("local:") ? LOCAL_NOTICE : NOTICE, extraction: parsed.extraction, flags: checkLabelExtraction(parsed.extraction), extractorId: extractor.id, processing: processingOf(extractor.id), imageSha256: sha256 },
+      { verified: false, notice: extractor.id.startsWith("local:") ? LOCAL_NOTICE : NOTICE, extraction, flags: checkLabelExtraction(extraction), extractorId: extractor.id, processing: processingOf(extractor.id), imageSha256: sha256 },
       { headers: { "Cache-Control": "no-store" } },
     );
   });

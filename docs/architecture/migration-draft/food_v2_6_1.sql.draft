@@ -1,0 +1,117 @@
+-- Food Architecture V2.6.1: additive migration DESIGN (draft; NOT APPLIED; NOT in prisma/migrations).
+-- Status: prepared for review. Requires the owner's explicit authorization before it is moved into prisma/migrations
+-- and applied to any database. Every statement is additive: no existing table, column, row or id changes.
+-- Compatibility and rollback: docs/architecture/FOOD_V2.6.1_MIGRATION_PLAN.md.
+
+-- 1. What a nutrition profile is "per".
+CREATE TYPE "NutritionBasis" AS ENUM ('PER_100G', 'PER_100ML', 'PER_SERVING');
+
+-- 2. Immutable revisions of a food. A provider refresh that changes meaningful data (name, brand, basis, nutrients,
+--    servings: the fingerprint in src/lib/server/foods/revision.ts) inserts a new revision; earlier ones are never
+--    updated. "Food" stays the identity (its id, source, sourceId and the current-values columns are unchanged).
+CREATE TABLE "FoodRevision" (
+  "id"           TEXT        NOT NULL,
+  "foodId"       TEXT        NOT NULL,
+  "number"       INTEGER     NOT NULL,
+  "fingerprint"  TEXT        NOT NULL,           -- "rev_" + 24 hex, as revisionOf() computes it
+  "name"         TEXT        NOT NULL,
+  "brand"        TEXT,
+  "basisUnit"    "BasisUnit" NOT NULL,
+  "origin"       TEXT,                           -- provider endpoint host, as Food.origin
+  "fetchedAt"    TIMESTAMP(3),
+  "createdAt"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "FoodRevision_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "FoodRevision_foodId_fkey" FOREIGN KEY ("foodId") REFERENCES "Food"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "FoodRevision_foodId_number_key" ON "FoodRevision"("foodId", "number");
+CREATE UNIQUE INDEX "FoodRevision_foodId_fingerprint_key" ON "FoodRevision"("foodId", "fingerprint");
+
+-- 3. Nutrition profiles, bound to one revision: per 100 g, per 100 ml and/or per serving, as the source gave them.
+--    A per-serving profile needs no metric equivalent (servingAmount NULL): nothing per 100 is derived from it.
+CREATE TABLE "NutritionProfile" (
+  "id"            TEXT             NOT NULL,
+  "revisionId"    TEXT             NOT NULL,
+  "basis"         "NutritionBasis" NOT NULL,
+  "kcal"          DECIMAL(9,3),
+  "protein"       DECIMAL(9,3),
+  "carbs"         DECIMAL(9,3),
+  "fat"           DECIMAL(9,3),
+  "fiber"         DECIMAL(9,3),
+  "servingLabel"  TEXT,                          -- PER_SERVING only: as printed
+  "servingAmount" DECIMAL(9,3),                  -- PER_SERVING only, when the source states it
+  "servingUnit"   "BasisUnit",
+  "sourceValues"  JSONB,                         -- the provider's original fields and units, verbatim
+  CONSTRAINT "NutritionProfile_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "NutritionProfile_revisionId_fkey" FOREIGN KEY ("revisionId") REFERENCES "FoodRevision"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "NutritionProfile_serving_shape" CHECK (
+    ("basis" = 'PER_SERVING' AND "servingLabel" IS NOT NULL AND ("servingAmount" IS NULL) = ("servingUnit" IS NULL))
+    OR ("basis" <> 'PER_SERVING' AND "servingLabel" IS NULL AND "servingAmount" IS NULL AND "servingUnit" IS NULL)),
+  CONSTRAINT "NutritionProfile_non_negative" CHECK (
+    COALESCE("kcal", 0) >= 0 AND COALESCE("protein", 0) >= 0 AND COALESCE("carbs", 0) >= 0 AND COALESCE("fat", 0) >= 0 AND COALESCE("fiber", 0) >= 0)
+);
+CREATE UNIQUE INDEX "NutritionProfile_revisionId_basis_key" ON "NutritionProfile"("revisionId", "basis");
+
+-- 4. Servings, bound to one revision (FoodServing stays as the current revision's servings, for the legacy path).
+CREATE TABLE "RevisionServing" (
+  "id"         TEXT          NOT NULL,
+  "revisionId" TEXT          NOT NULL,
+  "label"      TEXT          NOT NULL,
+  "amount"     DECIMAL(9,3)  NOT NULL,
+  "unit"       "BasisUnit"   NOT NULL,
+  "isDefault"  BOOLEAN       NOT NULL DEFAULT false,
+  "position"   INTEGER       NOT NULL DEFAULT 0,
+  CONSTRAINT "RevisionServing_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "RevisionServing_revisionId_fkey" FOREIGN KEY ("revisionId") REFERENCES "FoodRevision"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "RevisionServing_amount_positive" CHECK ("amount" > 0)
+);
+CREATE UNIQUE INDEX "RevisionServing_revisionId_label_key" ON "RevisionServing"("revisionId", "label");
+
+-- 5. Durable log receipts: one per deliberate save, keyed by the client's idempotency key (hashed with the user, as
+--    idempotentId() does), with a fingerprint of the request. Written in the same transaction as the FoodEntry.
+CREATE TABLE "LogReceipt" (
+  "id"                 TEXT         NOT NULL,
+  "userId"             TEXT         NOT NULL,
+  "keyHash"            TEXT         NOT NULL,     -- sha256(kind, userId, key)
+  "requestFingerprint" TEXT         NOT NULL,     -- sha256 of the canonical request: date, meal, food, revision, serving, quantity
+  "foodEntryId"        TEXT,
+  "foodRevisionId"     TEXT,
+  "createdAt"          TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "LogReceipt_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "LogReceipt_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "LogReceipt_foodEntryId_fkey" FOREIGN KEY ("foodEntryId") REFERENCES "FoodEntry"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT "LogReceipt_foodRevisionId_fkey" FOREIGN KEY ("foodRevisionId") REFERENCES "FoodRevision"("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "LogReceipt_userId_keyHash_key" ON "LogReceipt"("userId", "keyHash");
+CREATE INDEX "LogReceipt_foodEntryId_idx" ON "LogReceipt"("foodEntryId");
+
+-- 6. FoodEntry: which revision it was logged from, an explicit edit version, and per-serving snapshots for foods
+--    with only per-serving nutrition. All nullable or defaulted: every existing row and id is kept as it is; the
+--    existing per-100 snapshot columns stay authoritative for every existing entry.
+ALTER TABLE "FoodEntry"
+  ADD COLUMN "foodRevisionId"  TEXT,
+  ADD COLUMN "editVersion"     INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "nutritionBasis"  "NutritionBasis",
+  ADD COLUMN "kcalPerServing"    DECIMAL(9,3),
+  ADD COLUMN "proteinPerServing" DECIMAL(9,3),
+  ADD COLUMN "carbsPerServing"   DECIMAL(9,3),
+  ADD COLUMN "fatPerServing"     DECIMAL(9,3),
+  ADD COLUMN "fiberPerServing"   DECIMAL(9,3);
+ALTER TABLE "FoodEntry" ADD CONSTRAINT "FoodEntry_foodRevisionId_fkey" FOREIGN KEY ("foodRevisionId") REFERENCES "FoodRevision"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+CREATE INDEX "FoodEntry_foodRevisionId_idx" ON "FoodEntry"("foodRevisionId");
+
+-- 7. Catalog lookups the resolver makes (src/lib/server/foods/resolver.ts): cached provider records by barcode, and a
+--    person's own foods by barcode. ("Food"("barcode") already exists; these are partial and narrower.)
+CREATE INDEX "Food_external_barcode_idx" ON "Food"("barcode") WHERE "userId" IS NULL AND "barcode" IS NOT NULL;
+CREATE INDEX "Food_owner_barcode_idx" ON "Food"("userId", "barcode") WHERE "userId" IS NOT NULL AND "barcode" IS NOT NULL;
+-- Name search of the catalog would benefit from a trigram index, which needs the pg_trgm extension: a new database
+-- capability, so it is listed in the plan as needing separate approval, and is not part of this draft.
+
+-- ROLLBACK (only before any new-path writes are relied on; see the plan):
+-- DROP INDEX IF EXISTS "Food_owner_barcode_idx"; DROP INDEX IF EXISTS "Food_external_barcode_idx";
+-- ALTER TABLE "FoodEntry" DROP CONSTRAINT IF EXISTS "FoodEntry_foodRevisionId_fkey";
+-- DROP INDEX IF EXISTS "FoodEntry_foodRevisionId_idx";
+-- ALTER TABLE "FoodEntry" DROP COLUMN IF EXISTS "foodRevisionId", DROP COLUMN IF EXISTS "editVersion", DROP COLUMN IF EXISTS "nutritionBasis",
+--   DROP COLUMN IF EXISTS "kcalPerServing", DROP COLUMN IF EXISTS "proteinPerServing", DROP COLUMN IF EXISTS "carbsPerServing",
+--   DROP COLUMN IF EXISTS "fatPerServing", DROP COLUMN IF EXISTS "fiberPerServing";
+-- DROP TABLE IF EXISTS "LogReceipt"; DROP TABLE IF EXISTS "RevisionServing"; DROP TABLE IF EXISTS "NutritionProfile"; DROP TABLE IF EXISTS "FoodRevision";
+-- DROP TYPE IF EXISTS "NutritionBasis";

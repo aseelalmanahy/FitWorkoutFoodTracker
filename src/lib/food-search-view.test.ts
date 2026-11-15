@@ -114,6 +114,25 @@ describe("filters", () => {
   });
 });
 
+describe("A3 (audit, 2026-11-10): a barcode is never said to be searched in USDA", () => {
+  it("a barcode doesn't ask USDA, under any filter", () => {
+    expect(sourcesFor("USDA", "3017620422003")).toEqual(["CUSTOM"]);
+    expect(sourcesFor("ALL", "3017620422003")).toEqual(["CUSTOM", "OPEN_FOOD_FACTS"]);
+    expect(sourcesFor("USDA", "chicken")).toEqual(["CUSTOM", "USDA"]); // words still do
+  });
+  it("with the USDA filter, it says USDA can't be searched by barcode, instead of \"no product matches\"", () => {
+    const data = answer("3017620422003", {}, { sources: ["CUSTOM"] });
+    const v = view("3017620422003", "USDA", data);
+    expect(v.state).toBe("empty");
+    if (v.state !== "empty") return;
+    expect(v.title).toBe("USDA foods can't be searched by barcode. Try Packaged foods or All sources");
+    expect(v.unsearched).toContain("USDA");
+  });
+  it("the answer covers the filter, so the page doesn't wait for a USDA answer that never comes", () => {
+    expect(view("3017620422003", "USDA", answer("3017620422003", {}, { sources: ["CUSTOM"] })).state).not.toBe("loading");
+  });
+});
+
 describe("unavailable sources aren't 'no results'", () => {
   const usdaDown = { source: "USDA" as const, kind: "unavailable", message: "Food database unavailable." };
   it("the only source in view failed: unavailable, not empty", () => {

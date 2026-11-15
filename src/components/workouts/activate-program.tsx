@@ -4,24 +4,36 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { buildWeek, MAX_PER_DAY, scheduleChanges } from "@/lib/active-program";
-import { WEEKDAYS, WEEKDAYS_SHORT } from "@/lib/time";
+import { WEEK_ORDER, WEEKDAYS, WEEKDAYS_SHORT } from "@/lib/time";
 import { Button, Card, ErrorText, cx } from "@/components/ui";
+import { DateRangePicker } from "@/components/date-range-picker";
+import { DURATION_WEEKS, daysBetween, endForWeeks, periodProblem } from "@/lib/program-run";
+import { addDays } from "@/lib/nutrition";
 
 type Day = { id: string; name: string; exercises: number };
+const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
 type Slot = { weekday: number; position: number; templateId: string; name: string; program: string | null };
 
 /**
  * UI-06: the preview before a program becomes the active one. Each workout day gets its weekdays (suggested, and
  * changeable); the exact changes to the weekly schedule are listed, removals first; nothing happens until Confirm.
  */
-export function ActivateProgram({ programId, programName, days, proposed, current, version, alreadyActive }: {
+export function ActivateProgram({ programId, programName, days, proposed, current, version, alreadyActive, today }: {
   programId: string; programName: string; days: Day[]; proposed: Record<string, number[]>; current: Slot[]; version: string; alreadyActive: boolean;
+  /** The person's local date: a timed program starts today unless they choose custom dates. */
+  today: string;
 }) {
   const router = useRouter();
   const [chosen, setChosen] = useState(proposed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  // CR-0027: ongoing (no end date) is the default, and works exactly as before.
+  const [timed, setTimed] = useState(false);
+  const [weeks, setWeeks] = useState<number | "custom">(6);
+  const [custom, setCustom] = useState({ start: today, end: endForWeeks(today, 10) });
+  const period = weeks === "custom" ? custom : { start: today, end: endForWeeks(today, weeks) };
+  const periodError = timed ? periodProblem(period.start, period.end, today) : null;
   const dayIds = days.map((d) => d.id);
   const nameOf = (id: string) => days.find((d) => d.id === id)?.name ?? current.find((s) => s.templateId === id)?.name ?? "A workout";
 
@@ -41,7 +53,7 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
   async function confirm() {
     setBusy(true); setError(null);
     try {
-      await api("POST", `/api/programs/${programId}/activate`, { weekdays: chosen, version });
+      await api("POST", `/api/programs/${programId}/activate`, { weekdays: chosen, version, duration: timed ? { kind: "timed", ...period } : { kind: "ongoing" } });
       router.replace("/workouts");
       router.refresh();
     } catch (e) {
@@ -69,7 +81,8 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
               <p className="font-semibold break-words"><span className="text-muted">{i + 1}.</span> {d.name}</p>
               <p className="mb-2 text-xs text-muted">{d.exercises} exercise{d.exercises === 1 ? "" : "s"}</p>
               <div role="group" aria-label={`Days for ${d.name}`} className="flex flex-wrap gap-1.5">
-                {WEEKDAYS_SHORT.map((w, k) => {
+                {WEEK_ORDER.map((k) => {
+                  const w = WEEKDAYS_SHORT[k];
                   const on = (chosen[d.id] ?? []).includes(k);
                   return (
                     <button key={w} type="button" aria-pressed={on} aria-label={`${WEEKDAYS[k]}${on ? ", selected" : ""}`} onClick={() => toggle(d.id, k)} data-testid="activate-weekday"
@@ -103,13 +116,47 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
         )}
       </section>
 
+      <section aria-labelledby="length-title" data-testid="activate-length">
+        <h2 id="length-title" className="mb-2 font-semibold">3. How long will you follow it?</h2>
+        <div role="radiogroup" aria-labelledby="length-title" className="space-y-2">
+          {([[false, "Ongoing", "No end date. It stays active until you change it, as now."], [true, "Set a duration", "A fixed period, with a results report at the end."]] as const).map(([v, title, help]) => (
+            <button key={title} type="button" role="radio" aria-checked={timed === v} onClick={() => setTimed(v)} data-testid={v ? "length-timed" : "length-ongoing"}
+              className={cx("flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left", timed === v ? "border-2 border-accent bg-accent-soft" : "border-line bg-surface")}>
+              <span aria-hidden className={cx("size-5 shrink-0 rounded-full", timed === v ? "border-[6px] border-accent" : "border-2 border-line-strong")} />
+              <span><span className="block font-semibold">{title}</span><span className="block text-sm text-muted">{help}</span></span>
+            </button>
+          ))}
+        </div>
+        {timed && (
+          <Card className="mt-2 space-y-3 p-4" data-testid="length-options">
+            <div role="group" aria-label="Duration" className="grid grid-cols-5 gap-1.5">
+              {[...DURATION_WEEKS, "custom" as const].map((w) => (
+                <button key={w} type="button" aria-pressed={weeks === w} onClick={() => setWeeks(w)} data-testid={`length-${w}`}
+                  className={cx("min-h-11 rounded-xl text-sm font-semibold", weeks === w ? "bg-accent text-accent-fg" : "border border-line bg-surface-2 text-fg")}>{w === "custom" ? "Custom" : `${w} wk`}</button>
+              ))}
+            </div>
+            {weeks === "custom" ? (
+              <DateRangePicker from={custom.start} to={custom.end} min={addDays(today, -60)} labels={["Start", "End"]} testId="length-dates"
+                validate={(f, t) => periodProblem(f, t, today)} onChange={(f, t) => setCustom({ start: f, end: t })} />
+            ) : (
+              <div className="grid grid-cols-2 gap-2 text-center" data-testid="length-dates">
+                {([["Start", period.start], ["End", period.end]] as const).map(([l, d]) => (
+                  <div key={l} className="rounded-xl bg-surface-2 px-3 py-2"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{l}</p><p className="font-semibold" data-testid={`length-${l.toLowerCase()}`}>{longDate(d)}</p></div>
+                ))}
+              </div>
+            )}
+            <p className="text-sm text-muted" data-testid="length-summary">{periodError ?? `${Math.ceil((daysBetween(period.start, period.end) + 1) / 7)} weeks, ${longDate(period.start)} to ${longDate(period.end)}. You can extend it or finish early later.`}</p>
+          </Card>
+        )}
+      </section>
+
       <p className="text-sm text-muted">Completed workouts and progress don&apos;t change. Other programs and plans stay saved, and you can still start any of them when you like.</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-wrap gap-2">
         {stale ? (
           <Button onClick={() => router.refresh()} data-testid="activate-reload">Show the updated preview</Button>
         ) : (
-          <Button onClick={confirm} disabled={busy || !!plan.problem} data-testid="activate-confirm">{busy ? "Saving…" : `Make “${programName}” active`}</Button>
+          <Button onClick={confirm} disabled={busy || !!plan.problem || !!periodError} data-testid="activate-confirm">{busy ? "Saving…" : "Activate program"}</Button>
         )}
         <Button variant="secondary" onClick={() => router.back()} disabled={busy}>Cancel</Button>
       </div>

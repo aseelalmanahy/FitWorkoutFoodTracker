@@ -60,6 +60,9 @@ const nodeTest = (f, ...flags) => ["--test", ...flags, script(f)];
 // A production build refuses all of this unless it's a designated test database on this machine. See production-config.ts.
 const LOCAL_TEST_SERVER = { FIT_LOCAL_TEST_SERVER: "1", FIT_TEST_OPEN_REGISTRATION: "1" };
 const AI_OFF = { ANTHROPIC_API_KEY: "", ANTHROPIC_BASE_URL: "", LABEL_EXTRACTION_MODEL: "", MEAL_IDENTIFICATION_MODEL: "" };
+// CR-0014: GUARDED_FOOD_RESOLVER_V2=1 runs every app with the V2.6.1 barcode resolver on (isolated test databases only,
+// like everything here). Without it, only food-v261 turns the flag on, so the other suites test the legacy path.
+const RESOLVER_V2 = process.env.GUARDED_FOOD_RESOLVER_V2 === "1" ? { FOOD_RESOLVER_V2: "1" } : { FOOD_RESOLVER_V2: "" };
 
 async function withApp(name, { appEnv = {}, stubLog = false }, run) {
   const stubLogFile = path.join(LOGS, `${name}.stub.log`);
@@ -69,7 +72,7 @@ async function withApp(name, { appEnv = {}, stubLog = false }, run) {
   const stub = await startStub(stubLog ? { STUB_LOG_FILE: stubLogFile } : {});
   const port = await freePort();
   const app = spawnNode([NEXT_BIN, "start", "-H", LOOPBACK_HOST, "-p", String(port)], {
-    DATABASE_URL: DB, FDC_BASE_URL: `${stub.url}/fdc/v1`, OFF_BASE_URL: `${stub.url}/off`, FDC_API_KEY: "stub", EXPOSE_DB_IDENTITY: "1", MAIL_STUB_DIR: mailDir, ...LOCAL_TEST_SERVER, ...AI_OFF, ...appEnv,
+    DATABASE_URL: DB, FDC_BASE_URL: `${stub.url}/fdc/v1`, OFF_BASE_URL: `${stub.url}/off`, FDC_API_KEY: "stub", EXPOSE_DB_IDENTITY: "1", MAIL_STUB_DIR: mailDir, ...LOCAL_TEST_SERVER, ...AI_OFF, ...RESOLVER_V2, ...appEnv,
   }, { capture: true });
   const out = fs.createWriteStream(serverLog);
   app.stdout.on("data", (d) => out.write(scrub(d)));
@@ -146,6 +149,8 @@ const SUITES = {
   units: () => runNode(nodeTest("live-check.units.test.cjs"), {}, 120_000),
   "live-identity": () => withoutMarkerWrite(() => runNode(nodeTest("live-check.identity.test.cjs"), {}, 300_000)),
   "nutrition-api": () => withApp("nutrition-api", { appEnv: MANY }, ({ url, stubUrl, serverLog }) => runNode(nodeTest("nutrition-api.test.cjs"), { BASE_URL: url, FDC_BASE_URL: `${stubUrl}/fdc/v1`, SERVER_LOG_FILE: serverLog }, 300_000)),
+  // Food Architecture V2.6.1 (schema-independent guarantees), with the unified resolver switched on.
+  "food-v261": () => withApp("food-v261", { appEnv: { ...MANY, FOOD_RESOLVER_V2: "1" } }, ({ url }) => runNode(nodeTest("food-v261-api.test.cjs"), { BASE_URL: url }, 300_000)),
   "release-workflow": () => withApp("release-workflow", { appEnv: MANY }, ({ url }) => runNode(nodeTest("release-workflow.test.cjs"), { BASE_URL: url }, 300_000)),
   "provider-protection": () => withApp("provider-protection", { stubLog: true }, ({ url, stubLogFile }) => runNode(nodeTest("provider-protection.test.cjs"), { BASE_URL: url, STUB_LOG_FILE: stubLogFile }, 300_000)),
   "provider-malformed": () => withApp("provider-malformed", { stubLog: true }, ({ url, stubLogFile }) => runNode(nodeTest("provider-malformed.test.cjs"), { BASE_URL: url, STUB_LOG_FILE: stubLogFile }, 300_000)),
@@ -241,6 +246,7 @@ function report(name, r, ms) {
       console.log(`FAIL  ${name.padEnd(24)} ${scrub(e.message).slice(0, 240)}`);
     }
   }
+  console.log(`FOOD_RESOLVER_V2: ${RESOLVER_V2.FOOD_RESOLVER_V2 === "1" ? "on for every app" : "off except where a suite sets it"}`);
   console.log(`Logs: ${LOGS}`);
   await killAll();
   process.exit(ok ? 0 : 1);

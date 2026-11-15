@@ -85,7 +85,7 @@ describe("export values", () => {
   });
   it("each calendar date in the schema is treated as one", () => {
     const dates = models.flatMap((m) => m.fields.filter((f) => (f as { nativeType?: unknown[] }).nativeType?.[0] === "Date").map((f) => f.name));
-    expect(new Set(dates)).toEqual(new Set(["birthDate", "date", "effectiveFrom"]));
+    expect(new Set(dates)).toEqual(new Set(["birthDate", "date", "effectiveFrom", "startDate", "endDate", "originalEndDate"]));
   });
   it("gives every mapped field a key, and only mapped fields", () => {
     const row = exportRow("Profile", { name: "Sam", passwordHash: "secret", userId: "u1" });

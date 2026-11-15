@@ -29,6 +29,11 @@
     "export": ["id", "name", "origin", "createdAt", "updatedAt"],
     "excluded": { "userId": "the owner" }
   },
+  "ProgramRun": {
+    "deletion": "Own rows deleted; also cleared from a program that is deleted (programId set to null), keeping the report",
+    "export": ["id", "programId", "programName", "startDate", "endDate", "originalEndDate", "status", "finishedAt", "plan", "createdAt"],
+    "excluded": { "userId": "the owner" }
+  },
   "WorkoutTemplate": {
     "deletion": "Own rows deleted",
     "export": ["id", "name", "notes", "programId", "programPosition", "createdAt", "updatedAt"],

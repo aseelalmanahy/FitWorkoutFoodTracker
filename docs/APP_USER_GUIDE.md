@@ -214,11 +214,18 @@ The list is grouped by month, with sets, volume, time and gym for each workout. 
 
 1. Choose a file (up to 10 MB): **PDF, a photo or screenshot, CSV, TXT, Word (DOCX) or Excel (XLSX)**.
 2. Check what was found: the program name, each day and its **On the schedule** day, and each exercise with sets, reps, weight, unit, rest and notes. Each line shows what the plan said ("From the plan: …") and what it matched ("Matched: …"). Fix anything that's wrong, or remove it.
+   - An exercise that isn't matched for certain waits for you: choose one of the suggestions, make it a **New exercise**, or **skip** it. Nothing is substituted for you.
+   - From a photo or screenshot, the program name isn't filled in, as it's often a slogan or misread: type one.
+   - A line from a photo that wasn't read clearly ("SREB A BESS DOWN") is marked **Unclear text** and shown as "Read from the image, not clearly". It's never used as a name: choose the exercise, make a **New exercise** and type its name, or skip it.
+   - A word read with a common mistake ("TRIGEP") is shown as what it looks like ("TRICEP"), with what was read beside it. The exercise is suggested, never chosen for you.
+   - A workbook with several sheets: every sheet is read, in order, and a sheet's name becomes the day's name. Under **Sheets to import** you can import one sheet instead.
+   - Lines that weren't read as exercises are listed for you to add; unreadable fragments are counted, not shown.
+   - Ranges, pyramids, AMRAP sets, percentages and weight ranges are kept in the exercise's notes, not turned into numbers.
 3. Press **Save N plans**.
 
 **Example:** Maya imported "Coach Dana – Week 7 block" (Tuesday push, Saturday pull) from a screenshot. All six exercises matched, and Tuesday and Saturday were filled in from the day names.
 **Expected result:** one plan for each day, scheduled on the days you chose.
-**Limitations:** documents are read in your browser and not uploaded. Photos, screenshots and scanned pages are read on the app's server and not kept. Importing the same plan twice creates duplicates, and schedules them again.
+**Limitations:** documents are read in your browser and not uploaded. Photos, screenshots and scanned pages are read on the app's server and not kept. Importing the same plan twice creates duplicates, and schedules them again. If the connection drops while saving, press **Save** again: it won't save twice. If you changed something in between, the app says the first save went through, keeps your changes on screen, and lets you open the saved program or save your changes as a separate one. Scheduled days are added beside what's already on your schedule; nothing is removed or replaced. Supersets, timed sets and per-set reps can't be stored, so they're kept as notes. Coloured day headings are read separately from the rows. Text over a busy picture may still be missed: use **Start a new day here** to split days by hand.
 **Screenshots:** `08-import/02-review-plan-screenshot-png.png`, `03-review-plan-pdf.png`, `05-review-plan-csv.png`, `07-review-plan-docx.png`, `08-review-plan-xlsx.png`, `09-workouts-after-import.png`
 
 ## 16. Exercise progress and records
@@ -337,13 +344,13 @@ The app reads the words on the package (for example "Greek Yogurt · Plain - Non
 1. Choose a **photo** or a **PDF** of the label.
    - For a photo, optionally drag to crop, press **Continue**, then **Use this**.
    - For a PDF, choose the page, then **Read values from the text**, or for a scanned page, **Crop and scan this page image**.
-2. **Check every value against the label.** Each shows what was read ("Label says: …"). Values the app couldn't trust are marked **Couldn't read**.
+2. **Check every value against the label.** A value that was read shows what was read ("Label says: …"). A value the app couldn't read with certainty is left empty, marked **Couldn't read**, with a short reason; nothing is guessed. On a photo, "Couldn't read" means only that text recognition couldn't read it: the value may well be printed (from a text PDF, a value missing from its text says **Not found in PDF**). A value is also left empty when the label doesn't support it: its number isn't in what was printed, it's impossible for the amount, or the label's own columns disagree about it (then neither is filled in). Fields the reader never reads (product name, brand, and the **Enter the values myself** column) say **Enter from the label**.
 3. Enter the product name and the serving (name, size and unit), fix anything that's wrong, and tick **I compared these values with the label, and they're correct**.
 4. Press **Save to My foods**, then **Add to diary**, or log it later from My foods.
 
 **Example:** "Maya's Granola (synthetic)". The photo's "2.5g" fat was read as "2.59", marked **Couldn't read**, and corrected by hand to 2.5. Per serving (1/2 cup, 30 g): 120 kcal, P 4, C 20, F 2.5, fiber 3.
 **Expected result:** "Saved to My foods", with a table per serving and per 100 g.
-**Limitations:** reading happens on the app's own server (or in your browser for a text PDF), with no paid AI service. The product name and serving size are always typed by you. Saving doesn't add the food to your diary until you choose to.
+**Limitations:** reading happens on the app's own server (or in your browser for a text PDF), with no paid AI service. The product name and brand are always typed by you. Saving doesn't add the food to your diary until you choose to. **Accuracy:** on clear, flat labels several values are usually filled in. On real photos of packages (curved, glossy, small print) the on-device reader fills in very few, often none (measured: 1 of 174 values on 21 real photos). Crop to the panel, or type the values; a value is never filled in wrong on purpose, and anything empty is for you to enter.
 **Screenshots:** `07-scanning/11-label-photo-review.png`, `14-label-photo-values.png`, `15-label-pdf-values.png`, `16-label-scanned-pdf-values.png`, `17b-label-confirmed.png`, `18-label-saved.png`
 
 ## 25. Meal photo
@@ -352,11 +359,25 @@ The app reads the words on the package (for example "Greek Yogurt · Plain - Non
 **Where:** **Nutrition → Add food → Identify foods in a photo**.
 
 1. **Take a photo** or **Choose a photo**, then press **Identify foods**.
-2. The app suggests the main dish (for example "Possibly pizza", with close alternatives). Press **Accept this name**, correct it, or **Mark as unknown**. **Add a food the AI missed** adds others.
-3. Press **Find this food**, choose the meal, pick the matching record, and enter the amount.
+2. The app shows its guesses for the main dish, marked **Experimental**, most likely first (for example **ramen**, **pho**, **pad thai**). **Nothing is filled in for you.**
+   - **Pick a guess** only if it's right.
+   - Otherwise **type the food** under "Or type what it is" and press **Use this name**.
+   - Or press **Mark as unknown**.
+   - Another food the app saw in part of the photo may appear as its own item.
+   - **Add a food the AI missed** adds others.
+3. Press **Find this food**, choose the meal, pick the matching record, and enter the amount. Only the name you picked or typed is searched.
 
-**Example:** a photo of a pizza margherita → "Possibly pizza" → USDA "Pizza, cheese, stuffed crust" → 2 medium pieces → Dinner.
-**Limitations:** it names **only the main dish**, and **never estimates amounts or nutrition**. Finding a record doesn't confirm the suggestion was right.
+**Example:** a photo of a bowl of pho → guesses "ramen", "pho", "pad thai" → pick **pho** → choose the record → enter the amount → Dinner.
+
+**Limitations:**
+- It **never estimates amounts or nutrition**, and finding a record doesn't confirm a guess was right.
+- **It knows 116 dishes.** For anything else (jollof rice, pierogi, biryani), its guesses are wrong or it gives none, so type the food yourself.
+- A photo of a package, its label or its barcode, a menu, or something that isn't food is usually turned down: the app says so, and suggests scanning the barcode or the nutrition label instead. In testing, 3 of 28 such photos still got a guess.
+- When it can't tell which dish a meal is, it says **Unable to identify a meal in this photo**, and you add the foods yourself.
+- **Accuracy on new photos it had never seen (2026-11-10):**
+  - for single dishes it knows, the right dish was among the guesses for every one it named (25 of 25);
+  - the first guess was right for 30 of 36;
+  - it gave no guess for 31 of 87 meals.
 **Screenshots:** `07-scanning/20-meal-photo-suggestions.png`, `22-meal-accepted.png`, `24-meal-food-results.png`, `25-meal-portion.png`
 
 ## 26. Nutrition history

@@ -100,21 +100,29 @@ function docxParagraph(xml: string): string {
   return decodeXml(xml.replace(/<w:tab\/>/g, "\t").replace(/<w:br\/>/g, "\n").replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<[^>]+>/g, (_, t) => t ?? ""));
 }
 
-/** A Word document's text, in order; each table row is one line of cells separated by tabs. */
+/**
+ * A Word document's text and rows, in the document's own order. Each table row is one line of cells separated by
+ * tabs, and one row; each paragraph is one line, and a row of one cell, so a heading before a table ("Monday - Push")
+ * stays that table's day. Audit D2 (2026-11-10): tables used to come before every paragraph, which merged days.
+ */
 export async function readDocx(bytes: Uint8Array, inflate: Inflate): Promise<{ text: string; rows: string[][] }> {
   const xml = await zipRead(bytes, "word/document.xml", inflate);
   if (xml === null) throw new PlanFileError("This Word document has no text.");
   const lines: string[] = [];
   const rows: string[][] = [];
-  const body = xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (table) => {
-    for (const tr of table.match(/<w:tr[\s>][\s\S]*?<\/w:tr>/g) ?? []) {
-      const cells = (tr.match(/<w:tc[\s>][\s\S]*?<\/w:tc>/g) ?? []).map((tc) => (tc.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) ?? []).map(docxParagraph).join(" ").trim());
-      rows.push(cells.slice(0, FILE_LIMITS.maxColumns));
-      lines.push(cells.join("\t"));
+  for (const part of xml.match(/<w:tbl>[\s\S]*?<\/w:tbl>|<w:p[\s>][\s\S]*?<\/w:p>/g) ?? []) {
+    if (part.startsWith("<w:tbl>")) {
+      for (const tr of part.match(/<w:tr[\s>][\s\S]*?<\/w:tr>/g) ?? []) {
+        const cells = (tr.match(/<w:tc[\s>][\s\S]*?<\/w:tc>/g) ?? []).map((tc) => (tc.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) ?? []).map(docxParagraph).join(" ").trim());
+        rows.push(cells.slice(0, FILE_LIMITS.maxColumns));
+        lines.push(cells.join("\t"));
+      }
+    } else {
+      const text = docxParagraph(part);
+      lines.push(text);
+      if (text.trim()) rows.push([text.trim()]);
     }
-    return "";
-  });
-  for (const p of body.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) ?? []) lines.push(docxParagraph(p));
+  }
   const text = lines.join("\n");
   if (text.length > FILE_LIMITS.maxTextChars) throw new PlanFileError("This document holds too much text to read safely.");
   return { text, rows: rows.slice(0, FILE_LIMITS.maxRows) };
@@ -122,12 +130,11 @@ export async function readDocx(bytes: Uint8Array, inflate: Inflate): Promise<{ t
 
 const columnIndex = (ref: string) => [...ref.replace(/\d+$/, "")].reduce((n, ch) => n * 26 + ch.toUpperCase().charCodeAt(0) - 64, 0) - 1;
 
-/** The first worksheet of an Excel workbook, as rows of cell text (shared and inline strings, and numbers). */
-export async function readXlsx(bytes: Uint8Array, inflate: Inflate): Promise<string[][]> {
-  const shared = (await zipRead(bytes, "xl/sharedStrings.xml", inflate)) ?? "";
-  const strings = (shared.match(/<si[\s>][\s\S]*?<\/si>/g) ?? []).map((si) => decodeXml((si.match(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, "")).join("")));
-  const sheet = await zipRead(bytes, "xl/worksheets/sheet1.xml", inflate);
-  if (sheet === null) throw new PlanFileError("This workbook has no first sheet to read.");
+/** At most this many sheets of a workbook are read. */
+export const MAX_SHEETS = 20;
+export type Sheet = { name: string; rows: string[][] };
+
+function sheetRows(sheet: string, strings: string[]): string[][] {
   const rows: string[][] = [];
   for (const row of sheet.match(/<row[\s>][\s\S]*?<\/row>/g) ?? []) {
     if (rows.length >= FILE_LIMITS.maxRows) break;
@@ -144,6 +151,58 @@ export async function readXlsx(bytes: Uint8Array, inflate: Inflate): Promise<str
     rows.push(Array.from(cells, (x) => x ?? ""));
   }
   return rows;
+}
+
+/**
+ * Every visible worksheet of an Excel workbook, in the workbook's own order, with its name, as rows of cell text
+ * (shared and inline strings, and numbers). Audit D17 (2026-11-10): only the first sheet used to be read, so a plan
+ * kept as one sheet per day lost every day but the first. Hidden sheets are left out. A workbook without its list of
+ * sheets is read by its sheet files' numbers.
+ */
+export async function readXlsxSheets(bytes: Uint8Array, inflate: Inflate): Promise<Sheet[]> {
+  const shared = (await zipRead(bytes, "xl/sharedStrings.xml", inflate)) ?? "";
+  const strings = (shared.match(/<si[\s>][\s\S]*?<\/si>/g) ?? []).map((si) => decodeXml((si.match(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, "")).join("")));
+  const workbook = (await zipRead(bytes, "xl/workbook.xml", inflate)) ?? "";
+  const rels = (await zipRead(bytes, "xl/_rels/workbook.xml.rels", inflate)) ?? "";
+  const targets = new Map<string, string>();
+  for (const r of rels.match(/<Relationship\s[^>]*>/g) ?? []) {
+    const id = /\bId="([^"]+)"/.exec(r)?.[1], target = /\bTarget="([^"]+)"/.exec(r)?.[1];
+    // Only parts inside this file: a link to anything outside it (External, a URL, "..") is never followed or fetched.
+    if (!id || !target || /\bTargetMode="External"/i.test(r) || /^[a-z][a-z0-9+.-]*:|\.\.|\\/i.test(target)) continue;
+    targets.set(id, target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`);
+  }
+  const listed = (workbook.match(/<sheet\s[^>]*>/g) ?? []).flatMap((tag) => {
+    if (/\bstate="(?:hidden|veryHidden)"/.test(tag)) return [];
+    const name = decodeXml(/\bname="([^"]*)"/.exec(tag)?.[1] ?? "");
+    const target = targets.get(/\br:id="([^"]+)"/.exec(tag)?.[1] ?? "");
+    return target ? [{ name, path: target }] : [];
+  });
+  const parts = listed.length ? listed : zipNames(bytes)
+    .map((n) => /^xl\/worksheets\/sheet(\d+)\.xml$/.exec(n))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .sort((a, b) => Number(a[1]) - Number(b[1]))
+    .map((m) => ({ name: `Sheet${m[1]}`, path: m[0] }));
+  if (parts.length === 0) throw new PlanFileError("This workbook has no sheet to read.");
+  const sheets: Sheet[] = [];
+  let rowsRead = 0, xmlRead = 0;
+  for (const part of parts.slice(0, MAX_SHEETS)) {
+    const xml = await zipRead(bytes, part.path, inflate);
+    if (xml === null) continue;
+    // Each part is limited on its own; together they're limited too, so twenty large sheets can't exhaust the tab.
+    xmlRead += xml.length;
+    if (xmlRead > 2 * FILE_LIMITS.maxEntryBytes) throw new PlanFileError("This workbook is too large to read safely.");
+    const rows = sheetRows(xml, strings).slice(0, FILE_LIMITS.maxRows - rowsRead);
+    rowsRead += rows.length;
+    sheets.push({ name: part.name.trim().slice(0, 80), rows });
+    if (rowsRead >= FILE_LIMITS.maxRows) break;
+  }
+  if (sheets.length === 0) throw new PlanFileError("This workbook has no sheet to read.");
+  return sheets;
+}
+
+/** The workbook's first visible sheet, as rows of cell text. */
+export async function readXlsx(bytes: Uint8Array, inflate: Inflate): Promise<string[][]> {
+  return (await readXlsxSheets(bytes, inflate))[0].rows;
 }
 
 /** CSV or TSV with quoted fields; the delimiter is whichever of comma, semicolon or tab the first line uses most. */

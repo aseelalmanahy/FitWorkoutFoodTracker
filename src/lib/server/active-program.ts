@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/server/db";
 import { HttpError } from "@/lib/server/api";
 import { buildWeek, proposeWeekdays, scheduleChanges, scheduleVersion } from "@/lib/active-program";
+import { startRunOnActivation, type Duration } from "./program-runs";
 
 /**
  * UI-06: one active training program per person (Profile.activeProgramId). Making a program active is always
@@ -36,11 +37,11 @@ export async function activationPreview(userId: string, programId: string) {
 }
 
 /** Confirm: refuses a stale preview (409), a day too full, or another person's program; otherwise sets both at once. */
-export async function activateProgram(userId: string, programId: string, input: { weekdays: Record<string, number[]>; version: string }) {
+export async function activateProgram(userId: string, programId: string, input: { weekdays: Record<string, number[]>; version: string; duration?: Duration }) {
   return prisma.$transaction(async (tx) => {
     // One confirmation at a time per person: the profile row is the lock.
     await tx.$queryRaw`SELECT "userId" FROM "Profile" WHERE "userId" = ${userId} FOR UPDATE`;
-    const program = await tx.workoutProgram.findFirst({ where: { id: programId, userId }, select: { id: true, templates: { orderBy: [{ programPosition: "asc" }, { name: "asc" }], select: { id: true } } } });
+    const program = await tx.workoutProgram.findFirst({ where: { id: programId, userId }, select: { id: true, name: true, templates: { orderBy: [{ programPosition: "asc" }, { name: "asc" }], select: { id: true, name: true } } } });
     if (!program) throw new HttpError(404, "Program not found");
     const slots = await tx.scheduleSlot.findMany({ where: { userId }, select: { weekday: true, position: true, templateId: true } });
     if (scheduleVersion(slots) !== input.version) throw new HttpError(409, "Your schedule changed since this preview was shown. Review the updated preview, then confirm again.");
@@ -52,8 +53,10 @@ export async function activateProgram(userId: string, programId: string, input: 
     const changes = scheduleChanges(slots, week);
     await tx.scheduleSlot.deleteMany({ where: { userId } });
     await tx.scheduleSlot.createMany({ data: week.flatMap((ids, weekday) => ids.map((templateId, position) => ({ userId, weekday, templateId, position }))) });
-    await tx.profile.update({ where: { userId }, data: { activeProgramId: program.id } });
-    return { ok: true, ...changes };
+    const profile = await tx.profile.update({ where: { userId }, data: { activeProgramId: program.id } });
+    // CR-0027: a timed choice starts a program period; ongoing (the default) doesn't, exactly as before.
+    const run = await startRunOnActivation(tx, userId, program, week, new Map(program.templates.map((t) => [t.id, t.name])), input.duration, profile.timezone);
+    return { ok: true, ...changes, runId: run?.id ?? null };
   });
 }
 

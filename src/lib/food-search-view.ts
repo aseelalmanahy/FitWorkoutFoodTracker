@@ -72,8 +72,14 @@ type SourceError = SearchResponse["errors"][number];
  */
 export function sourcesFor(filter: Filter, query?: string): SearchSource[] {
   if (query !== undefined && query.trim().length < MIN_EXTERNAL_QUERY_LENGTH) return ["CUSTOM"];
-  return filter === "ALL" ? [...SOURCE_ORDER] : filter === "CUSTOM" ? ["CUSTOM"] : ["CUSTOM", filter];
+  const sources: SearchSource[] = filter === "ALL" ? [...SOURCE_ORDER] : filter === "CUSTOM" ? ["CUSTOM"] : ["CUSTOM", filter];
+  // A3 (audit, 2026-11-10): USDA has no barcodes, so a barcode is never sent to it, and the page never says it was
+  // searched there ("No product matches barcode ... in USDA foods" used to be shown).
+  return query !== undefined && isBarcodeQuery(query) ? sources.filter((s) => s !== "USDA") : sources;
 }
+
+/** The same rule as the server's: 8 to 14 digits is a barcode, looked up in Open Food Facts and the person's own foods. */
+export const isBarcodeQuery = (query: string) => /^\d{8,14}$/.test(query.trim());
 
 /** The search request for a query and filter. Only the filter's sources are named, so only they are searched. */
 export function searchPath(query: string, filter: Filter): string {
@@ -113,6 +119,7 @@ export function searchView(args: { query: string; filter: Filter; data: SearchRe
   const title = kind === "unavailable"
     ? `${args.filter === "ALL" ? "Food sources" : SOURCE_LABEL[args.filter]} couldn't be searched right now`
     : kind === "partly" ? "Search is partly unavailable"
+    : data.barcode && args.filter === "USDA" ? `USDA foods can't be searched by barcode. Try Packaged foods or All sources`
     : data.barcode ? `No product matches barcode ${q}${args.filter === "ALL" ? "" : ` in ${SOURCE_LABEL[args.filter]}`}`
     : NO_MATCH[args.filter](q);
   return { state: "empty", kind, title, unavailable, elsewhere, unsearched, counts, tooShortForProviders: q.length < MIN_EXTERNAL_QUERY_LENGTH };

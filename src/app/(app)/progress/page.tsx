@@ -208,7 +208,7 @@ function ExerciseRow({ e, date, timeZone, unitSystem }: { e: ProgressExerciseRow
 /** Exercise progress: the original Progress page, unchanged (owner decision, UI-02). */
 async function ExercisesView({ userId, timeZone, unitSystem }: { userId: string; timeZone: string; unitSystem: UnitSystem }) {
   const performed = await prisma.sessionExercise.findMany({
-    where: { session: { userId, status: "COMPLETED" } },
+    where: { sets: { some: {} }, session: { userId, status: "COMPLETED" } },
     distinct: ["exerciseId"],
     select: { exercise: true },
   });

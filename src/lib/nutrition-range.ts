@@ -1,7 +1,7 @@
-import { addDays, fromIsoDate, isIsoDate, mondayOf } from "./nutrition";
+import { addDays, fromIsoDate, isIsoDate, weekStartOf } from "./nutrition";
 
 /**
- * UI-08: the period Nutrition history shows: a Monday-to-Sunday week (the default, as before), or a custom range the
+ * UI-08: the period Nutrition history shows: a Sunday-to-Saturday week (the default, as before), or a custom range the
  * person picked. Dates are local calendar dates ("YYYY-MM-DD") in the person's time zone, kept as strings.
  */
 export const MAX_RANGE_DAYS = 92;
@@ -25,11 +25,11 @@ export function rangeProblem(from: string | undefined, to: string | undefined, t
 
 /** The period from the address: ?from&to when valid, else ?week (a week up to this one), else this week. */
 export function resolvePeriod(q: { from?: string; to?: string; week?: string }, today: string): { period: Period; error: string | null } {
-  const thisWeek = mondayOf(today);
+  const thisWeek = weekStartOf(today);
   const asked = q.from !== undefined || q.to !== undefined;
   const error = asked ? rangeProblem(q.from, q.to, today) : null;
   if (asked && !error) return { period: { kind: "range", from: q.from!, to: q.to! }, error: null };
-  const week = q.week && isIsoDate(q.week) ? (mondayOf(q.week) > thisWeek ? thisWeek : mondayOf(q.week)) : thisWeek;
+  const week = q.week && isIsoDate(q.week) ? (weekStartOf(q.week) > thisWeek ? thisWeek : weekStartOf(q.week)) : thisWeek;
   return { period: { kind: "week", from: week, to: addDays(week, 6), thisWeek: week === thisWeek }, error };
 }
 
@@ -37,8 +37,8 @@ export function resolvePeriod(q: { from?: string; to?: string; week?: string }, 
 export function shiftPeriod(p: Period, weeks: number, today: string): string | null {
   if (p.kind === "week") {
     const week = addDays(p.from, weeks * 7);
-    if (week > mondayOf(today)) return null;
-    return week === mondayOf(today) ? "/nutrition/history" : `/nutrition/history?week=${week}`;
+    if (week > weekStartOf(today)) return null;
+    return week === weekStartOf(today) ? "/nutrition/history" : `/nutrition/history?week=${week}`;
   }
   const from = addDays(p.from, weeks * 7);
   const to = addDays(p.to, weeks * 7);

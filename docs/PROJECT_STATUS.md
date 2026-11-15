@@ -61,3 +61,87 @@ Two permanent environments only. Temporary databases are for automated tests, ne
 3. **Owner:** test on real phones against staging, then run the UX-01 and GYM-ACCEPT checklists (A9; [MANUAL_UI_TESTING_GUIDE.md](MANUAL_UI_TESTING_GUIDE.md)).
 4. **Owner:** start the legal review of the draft notice (NOTICE-B), with the open decisions it needs ([DECISION_REGISTER.md](DECISION_REGISTER.md) §2).
 5. **Claude, recommended:** add the unit tests and the type check to CI. Today **no workflow runs them**; they run only on the owner's PC ([DECISION_REGISTER.md](DECISION_REGISTER.md) TD-CI).
+
+## Update 2026-11-10: Food Architecture V2.6.1
+
+- **Selected target design:** Food Architecture V2.6.1 (owner directive). Approved for implementation, not for deployment.
+- **Stage 1 and the schema-independent part of Stage 3 are built,** uncommitted on `feature/owner-fixes`, and pending independent code review: the unified resolver, candidates, nutrition profiles, GTIN validation, revision-bound saves and edit versions. Details: `docs/architecture/FOOD_V2.6.1_IMPLEMENTATION.md`.
+- **Stage 2 (the migration) is designed only:** `docs/architecture/FOOD_V2.6.1_MIGRATION_PLAN.md`. The product review recommends postponing it until after the beta. Owner decision.
+- **Recognition (BUG-01, MEAL-AI-03) is unchanged and unresolved.** Plan: `docs/architecture/RECOGNITION_ENGINE_EVALUATION_PLAN.md`. Any engine trial needs approval.
+- **Release:** NOT READY.
+
+## Update 2026-11-10: CR-0014, barcode and manual search
+
+- **Scope:** barcode and manual search only, end to end to the diary. Label OCR, meal photos and PDF import deferred (code kept, hidden unless configured).
+- **Fixed:** FOOD-261-5, CR14-1 to CR14-8, CR14-10 and CR14-11 (BUG_TRACKER); CR14-9 is hardening. Uncommitted on `feature/owner-fixes`, pending independent review.
+- **Acceptance** (real Open Food Facts and USDA, flag on, isolated database, build `TfKP6iAW-9Abt0j6-3ryd`): 75 passed, 0 failed. Physical-phone camera: **BLOCKED** (no phone reachable).
+- **Guarded suites** on the same build: 19 / 19 pass with the flag on for every app; 19 / 19 pass with it off.
+- **Verdict reported:** BLOCKED. Not owner-accepted. `FOOD_RESOLVER_V2` remains off outside the isolated QA environment.
+
+## Update 2026-11-10: CR-0015, database-first food lookup
+
+- **Done:** CR15-1 to CR15-7 (BUG_TRACKER). Uncommitted, pending independent review.
+- **Provider requests** over the same 33 measured scenarios: **32 → 17** with the flag on, **34 → 17** with it off. Lookups answered without a provider request: 40.0% → 70.0% (flag on), 36.0% → 70.0% (flag off).
+- **Regression** on build `C80ENWt04t-f6gmC_mFSa`: 13 / 13 pass (food-v261 after its fixture fix) with the flag on; 13 / 13 pass (food-v261 after its fixture fix) with it off; unit 2,585 passed, 4 skipped, 0 failed; real browser 10 of 10 passed: stub-backed (environment, UI1–UI3, clean-up) and real providers (environment, RP1–RP3, clean-up).
+- **Result reported:** PASS (CR-0015's database-first acceptance criteria). The release remains NOT READY: physical-phone camera BLOCKED (from CR-0014), owner acceptance pending.. The release is still **NOT READY**: physical-phone camera BLOCKED (CR-0014), owner acceptance pending.
+
+## Update 2026-11-10: physical-iPhone preview prepared
+
+- `scripts/qa-phone-preview.cjs`: the latest build on `fitdb_test_isolated`, port 3410, loopback only, for `tailscale serve` (never Funnel). A disposable, onboarded QA account was made (credentials in the git-ignored `qa-test-accounts.local.md`).
+- HTTPS preflight through a local stand-in: 9/9, after fixing PHONE-1 (a signed-out redirect to `localhost`).
+- **BLOCKED on the owner:** Tailscale isn't installed on this PC. Then the same checks run through the real name, then the owner's iPhone test (guide section "Physical iPhone").
+
+## Update 2026-11-10: CR-0018, real iPhone feedback
+
+- **Ice cream (P0):** the record (85 g = 90 kcal) differs from the package (87 g = 100 kcal). The app's arithmetic was right. A person can now make their own version from a record; 3 × 87 g logs exactly 300 kcal. No entry or record was changed.
+- **Units and diary (P2):** US fluid ounces for ml foods; clearer diary rows.
+- **Swipe (P3):** swipe-left Edit and Delete, with Delete confirmed.
+- **Import (P4/P5):** three-column plans read by column; OCR fragments moved to closed technical details; manual entry.
+- **Camera (P6):** the barcode camera is full screen.
+- **Calorie calculator (P7):** postponed by product review; document only.
+- **Preview sign-up:** the owner's private phone preview can open sign-up (owner's decision), hardened after an independent security review.
+- **Verification:** final build `qvTfFhARpKinuCnKm24uO`; 17 / 17 guarded suites pass (flag off and on); 2,633 unit tests pass.
+- **Result: BLOCKED** on owner acceptance (iPhone, the original plan, the pint's barcode). Uncommitted.
+
+## Update 2026-11-10: CR-0018 reconciliation
+
+- **Labne root cause: the provider.** The Open Food Facts record contradicts itself and flags itself; our normalization and UI were faithful.
+- **New:**
+  - "Nutrition incorrect?" on food details: a private corrected version, or a report;
+  - only trustworthy values prefilled;
+  - consistency warnings;
+  - editing your own foods without changing your diary's history;
+  - versions found by name and barcode, labelled, with nothing chosen silently.
+- **Independently tested:** 4 bugs found and fixed.
+- **Final build** `GhNqXkaflWbyfYOOA3zdu`: 20 / 20 guarded suites and 2,663 unit tests pass.
+- **Label OCR is not fixed** (2 / 7).
+- **BLOCKED** on owner acceptance. Uncommitted.
+
+## Update 2026-11-11: CR-0020, consolidated architecture and feature review
+
+- **One review** of Food V2.6.1, F-01–F-08, I-01–I-03, M-01–M-03, the calorie calculator and security, with a status and evidence for every requirement: `docs/qa-evidence/CR-0020/CONSOLIDATED_ARCHITECTURE_AND_FEATURE_REVIEW.md`.
+- **No architectural compliance failure.** The temporary compatibility (correction link in `dataType`, `updatedAt` as the edit version, the idempotency key as the receipt) is documented and owed to the Food migration.
+- **Fixed:**
+  - **CR20-D1:** your own corrected version found by any form of its barcode (12 or 13 digits), with the flag off too.
+  - **CR20-D2:** editing a food, a new serving size clears the old size's values.
+  - **CR20-D3:** delete your own food in the app, confirmed; the diary keeps its entries.
+- **Corrected:** label reading on the owner's photo is 6 of 7, 0 wrong, not "2 of 7". The photo sets are unchanged from CR-0012, and the reader is still the limit (owner's decision).
+- **Verification:**
+  - final build `w-55t2ybo1Z2NFPPKqXGM`;
+  - 2,667 unit tests pass;
+  - guarded suites: flag off 13 / 13, flag on 6 / 6;
+  - protected data unchanged.
+- **Result: BLOCKED** on owner acceptance (iPhone, the pint, the original plan), the label-reader decision and the pre-beta safeguards. Uncommitted.
+
+## Update 2026-11-11: CR-0020 addendum (exercise search and manual fallback)
+
+- **Product-reviewed, then approved by the owner as scoped:**
+  - the exercise list is complete past 200;
+  - one shared search for the picker and imports, understanding gym shorthand through reviewed aliases ("RDL", "DB Bench", "Lat Pull Down", "Seated Hamstring Curl");
+  - an equipment filter;
+  - the searchable picker in the import review;
+  - **New program → Build the days here,** with no file, plus Add a day and reordering; a failed file offers "Enter the plan by hand".
+- **A workout can be built and saved completely without any file.** Browser-tested in three engines; schedule untouched.
+- **Library expansion:** a classification of 108 candidates (81 to add) awaits the owner's approval. Nothing has been added or seeded.
+- **Hardening suite** no longer fails across midnight (test fix).
+- **Build** `LlAoLl0NY3zF-FJy1_ny2` on the phone preview. Uncommitted. BLOCKED on owner acceptance.

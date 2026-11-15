@@ -1,8 +1,9 @@
 // The real Anthropic SDK with a fake fetch: request and response handling run for real, and nothing
 // can reach the network or be billed.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { goodLabel } from "@/test/label-fixtures";
-import { labelExtractionSchema, parseLabelExtraction } from "@/lib/label-extraction";
+import { count, goodLabel, nutrient, per100g, perServing, serving, text } from "@/test/label-fixtures";
+import { holdBackUnsupported, labelExtractionSchema, parseLabelExtraction } from "@/lib/label-extraction";
+import { buildReviewDraft } from "@/lib/label-review";
 import { createAnthropicLabelExtractor, LABEL_JSON_SCHEMA, LABEL_SYSTEM_PROMPT } from "./anthropic";
 import { getLabelExtractor, LabelExtractionError, runLabelExtraction, type LabelExtractionFailure, type LabelExtractor } from "./extractor";
 
@@ -314,5 +315,38 @@ describe("the deadline around any extractor", () => {
   it("passes through a result and an extractor's own failure code", async () => {
     expect(await runLabelExtraction(extractorThat(async () => "ok"), IMAGE)).toBe("ok");
     await expect(runLabelExtraction(extractorThat(async () => { throw new LabelExtractionError("refused"); }), IMAGE)).rejects.toMatchObject({ code: "refused" });
+  });
+});
+
+describe("the provider's reading, end to end with a mocked answer (2026-11-10, round 2; nothing sent, nothing billed)", () => {
+  it("only values the label supports are filled in for review: per serving and per 100 g apart, kJ not taken as kcal, a misread decimal left empty", async () => {
+    // What a model could answer for a European label: kJ only per 100 g, fibre cut off per serving, and one misread
+    // value (8.3 g read as 83) that its own printed text contradicts.
+    const reading = goodLabel({
+      productName: text("Rolled Oats"),
+      servingSize: serving(30, "g", "Per serving (30 g)"),
+      servingsPerContainer: count(16, "16 servings"),
+      columns: [
+        perServing({ fiber: { status: "unreadable", value: null, unit: null, printed: null, reason: "Cut off at the edge" } }),
+        per100g({ kcal: nutrient(1674, "1674 kJ", "kJ"), fat: nutrient(83, "8.3 g") }),
+      ],
+    });
+    const { extractor, calls } = extractorWith(() => message([textBlock(JSON.stringify(reading))]));
+    const raw = await extractor.extract(IMAGE, signal());
+    expect(calls).toHaveLength(1);
+    const parsed = parseLabelExtraction(raw);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const draft = buildReviewDraft(holdBackUnsupported(parsed.extraction));
+    const values = draft.columns.map((c) => [c.basis, c.nutrients.kcal.value, c.nutrients.protein.value, c.nutrients.carbs.value, c.nutrients.fat.value, c.nutrients.fiber.value]);
+    expect(values).toEqual([
+      ["per_serving", "120", "4", "20", "2.5", ""],
+      ["per_100g", "", "13.3", "66.7", "", "10"],
+      ["per_serving", "", "", "", "", ""], // the column to enter values by hand
+    ]);
+    expect([draft.servingAmount.value, draft.servingUnit, draft.servingsPerContainer.value]).toEqual(["30", "G", "16"]);
+    expect(draft.columns[1].nutrients.kcal.note).toMatch(/not in kcal/);
+    expect(draft.columns[1].nutrients.fat.note).toMatch(/isn't in the label's printed text/);
+    expect(draft.columns[0].nutrients.fiber.note).toBe("Cut off at the edge");
   });
 });

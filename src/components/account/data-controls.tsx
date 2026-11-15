@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ApiError, api, isUncertainFailure } from "@/lib/client/api";
 import { Sheet } from "@/components/nutrition/sheet";
 import { Button, Card, ErrorText, Field, Input, SectionTitle } from "@/components/ui";
+import { DataReport } from "./data-report";
+import type { ExportDoc } from "@/lib/data-report";
 
 const CONFIRM_WORD = "DELETE";
 /** Longer than the server allows for the work itself, so its own answer normally arrives first. */
@@ -18,7 +20,8 @@ function deleteFailure(err: unknown): string {
   return (err as Error).message;
 }
 
-async function downloadExport(password: string): Promise<void> {
+/** The export request itself, shared by the JSON download and the PDF report (CR-0034): same password, same limits. */
+async function requestExport(password: string): Promise<Response> {
   let res: Response;
   try {
     res = await fetch("/api/account/export", {
@@ -35,6 +38,11 @@ async function downloadExport(password: string): Promise<void> {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.details);
   }
+  return res;
+}
+
+async function downloadExport(password: string): Promise<void> {
+  const res = await requestExport(password);
   // Read whole before offering it, so a dropped connection reports a failure rather than saving part of a file.
   let blob: Blob;
   try {
@@ -53,16 +61,27 @@ async function downloadExport(password: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** CR-0034: the same export, read into memory for the report. It's never stored by the app. */
+async function loadReport(password: string): Promise<ExportDoc> {
+  const res = await requestExport(password);
+  try {
+    return (await res.json()) as ExportDoc;
+  } catch {
+    throw new ApiError(0, NO_ANSWER);
+  }
+}
+
 export function AccountDataControls({ email }: { email: string }) {
   const router = useRouter();
-  const [open, setOpen] = useState<"export" | "delete" | null>(null);
+  const [open, setOpen] = useState<"export" | "report" | "delete" | null>(null);
+  const [report, setReport] = useState<ExportDoc | null>(null);
   const [password, setPassword] = useState("");
   const [word, setWord] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const show = (which: "export" | "delete") => {
+  const show = (which: "export" | "report" | "delete") => {
     setPassword("");
     setWord("");
     setError(null);
@@ -82,9 +101,15 @@ export function AccountDataControls({ email }: { email: string }) {
     if (!password) return setError("Enter your password.");
     setBusy(true);
     try {
-      await downloadExport(password);
-      close();
-      setDone(true);
+      if (open === "report") {
+        const doc = await loadReport(password);
+        close();
+        setReport(doc);
+      } else {
+        await downloadExport(password);
+        close();
+        setDone(true);
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -112,8 +137,9 @@ export function AccountDataControls({ email }: { email: string }) {
     <>
       <SectionTitle>Your data</SectionTitle>
       <Card className="space-y-3 p-4">
-        <p className="text-sm text-muted">Download everything stored for {email} as one JSON file: your profile, workouts, food log and targets.</p>
-        <Button variant="secondary" className="w-full" onClick={() => show("export")}>Download my data</Button>
+        <p className="text-sm text-muted">Download everything stored for {email} as one JSON file: your profile, workouts, food log and targets. Or get the same data as a readable report to save as a PDF.</p>
+        <Button variant="secondary" className="w-full" onClick={() => show("export")}>Download my data (JSON)</Button>
+        <Button variant="secondary" className="w-full" onClick={() => show("report")} data-testid="report-open">Download a PDF report</Button>
         {done && <p role="status" className="text-sm text-up">Your download has started.</p>}
       </Card>
 
@@ -123,16 +149,18 @@ export function AccountDataControls({ email }: { email: string }) {
         <Button variant="danger" className="w-full" onClick={() => show("delete")}>Delete my account</Button>
       </Card>
 
-      {open === "export" && (
-        <Sheet open title="Download your data" locked={busy} onClose={close}>
+      {(open === "export" || open === "report") && (
+        <Sheet open title={open === "report" ? "Your data as a PDF report" : "Download your data"} locked={busy} onClose={close}>
           <form onSubmit={runExport} className="space-y-3" noValidate>
             <p className="text-sm text-muted">Enter your password to confirm it&apos;s you. The file holds personal information, so keep it somewhere safe.</p>
             <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <ErrorText>{error}</ErrorText>
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Preparing…" : "Download"}</Button>
+            <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Preparing…" : open === "report" ? "Open the report" : "Download"}</Button>
           </form>
         </Sheet>
       )}
+
+      {report && <DataReport doc={report} onClose={() => setReport(null)} />}
 
       {open === "delete" && (
         <Sheet open title="Delete your account?" locked={busy} onClose={close}>

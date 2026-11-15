@@ -15,6 +15,12 @@ export interface PreviousPerformance {
 
 export const visibleExercises = (userId: string) => ({ OR: [{ userId: null }, { userId }] });
 
+/**
+ * CR-0022 (review): the same exercise name, ignoring case. A database `equals … mode: "insensitive"` is ILIKE, where
+ * "_" and "%" match any characters, so its rows are only candidates to confirm with this.
+ */
+export const sameNameIgnoringCase = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 export async function assertExercisesVisible(userId: string, ids: string[]): Promise<void> {
   const unique = [...new Set(ids)];
   if (!unique.length) return;
@@ -125,8 +131,7 @@ export async function finishSession(userId: string, sessionId: string, changes: 
     if ((await lockSession(tx, userId, sessionId)) === "COMPLETED") throw new HttpError(409, "Workout already finished");
     const sets = await tx.setEntry.count({ where: { sessionExercise: { sessionId } } });
     if (sets === 0) throw new HttpError(400, "Log at least one set before finishing");
-    // Drop exercises that were planned but never performed.
-    await tx.sessionExercise.deleteMany({ where: { sessionId, sets: { none: {} } } });
+    // CR-0026: every exercise stays, including ones not started, so the finished workout shows what was planned.
     return tx.workoutSession.update({ where: { id: sessionId }, data: { ...changes, status: "COMPLETED", endedAt: new Date() } });
   });
 }
@@ -203,7 +208,8 @@ export async function getPreviousPerformances(
  */
 export async function getExerciseHistories(userId: string, exerciseIds: string[], { gymEquipmentId = null }: { gymEquipmentId?: string | null } = {}): Promise<Map<string, SessionPerformance[]>> {
   const rows = await prisma.sessionExercise.findMany({
-    where: { exerciseId: { in: exerciseIds }, gymEquipmentId, session: { userId, status: "COMPLETED" } },
+    // Only exercises that were performed: one kept as Not started (CR-0026) isn't a session of it.
+    where: { exerciseId: { in: exerciseIds }, gymEquipmentId, sets: { some: {} }, session: { userId, status: "COMPLETED" } },
     include: { session: { select: { id: true, startedAt: true } }, sets: { orderBy: { setNumber: "asc" } } },
     orderBy: [{ session: { startedAt: "asc" } }, { position: "asc" }],
   });
@@ -221,7 +227,7 @@ export async function getExerciseHistories(userId: string, exerciseIds: string[]
 /** Every completed session exercise, in every context (machine or none), for the Progress list (WT-03). */
 export async function getAllExerciseSessions(userId: string) {
   const rows = await prisma.sessionExercise.findMany({
-    where: { session: { userId, status: "COMPLETED" } },
+    where: { sets: { some: {} }, session: { userId, status: "COMPLETED" } },
     select: { exerciseId: true, gymEquipmentId: true, session: { select: { id: true, startedAt: true } }, sets: { orderBy: { setNumber: "asc" } } },
     orderBy: [{ session: { startedAt: "asc" } }, { position: "asc" }],
   });

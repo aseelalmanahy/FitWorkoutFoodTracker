@@ -1036,3 +1036,12 @@ Not a product feature, and it changes nothing in the application.
 ## 9. Items outside this tracker
 
 `docs/BUNNY_AGENT_DESIGN.md` is an untracked file belonging to the owner. It hasn't been read or evaluated, and it isn't counted here as planned work.
+
+## S-28 update (CR-0018, 2026-11-10; the row above is unchanged and stays NOT STARTED)
+
+A separate, deliberate opening, approved by the owner ("This is just my phone it is local I'm the only one using it, you can allow it"): `scripts/qa-phone-preview.cjs --open-signup`, through `isTailnetPreviewSignup`. It applies only on loopback `fitdb_test_isolated`, with `FIT_LOCAL_TEST_SERVER`, `FIT_TEST_OPEN_REGISTRATION` and `FIT_TAILNET_PREVIEW_SIGNUP`, and an HTTPS `*.ts.net` origin.
+
+- On that path, "nobody could finish signing up" no longer holds: the script shows where each sign-up and reset link is, so whoever uses that machine can finish.
+- The app can't tell Serve from Funnel. Privacy rests on the script's Funnel check (at start and every 20 seconds) and the tailnet's own access rules.
+- **Owner, recommended:** remove the `funnel` node attribute for this machine from the tailnet policy, and confirm the machine isn't shared and has no other tailnet members.
+- **Exit condition unchanged.** A future fix that refuses non-loopback hosts must exempt this preview explicitly, or remove it.

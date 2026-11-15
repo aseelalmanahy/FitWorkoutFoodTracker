@@ -1,4 +1,5 @@
 import { BottomNav, SideNav } from "@/components/bottom-nav";
+import { NavTracker } from "@/components/back-link";
 import { requireProfile } from "@/lib/server/profile";
 
 // One responsive shell, by CSS breakpoints only:
@@ -9,6 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await requireProfile();
   return (
     <>
+      <NavTracker />
       <SideNav />
       <div className="lg:pl-60">
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:max-w-3xl md:px-6 lg:max-w-[1200px] lg:px-10 lg:pb-12">

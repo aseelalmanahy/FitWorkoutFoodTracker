@@ -1,7 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { IMAGE_LIMITS } from "@/lib/image-limits";
+import { productCode } from "@/lib/barcode";
+import { getBarcodeDetector } from "@/lib/client/barcode-detect";
+import { barcodeDraftKey, clearDraft, PHOTO_OPTION_TEXT, recordKey } from "@/lib/food/correction-draft";
+import { judgeIdentity, type IdentityResult } from "@/lib/label-review";
+import type { MealType } from "@/lib/nutrition";
+import type { FoodDto } from "@/lib/server/foods/service";
 import { describePreparation, FULL_CROP, isFullCrop, JPEG_QUALITY_STEPS, planPreparation, sniffFileKind, type CropShare, type FileKind } from "@/lib/label-image";
 import type { LabelExtraction } from "@/lib/label-extraction";
 import { LABEL_COPY, type ImageProcessing, type LabelSource } from "@/lib/processing";
@@ -9,7 +16,7 @@ import { browserPdfOptions, loadPdfLibrary } from "@/lib/client/pdf-browser";
 import { checkPdfBlob, openPdf, type PdfSession } from "@/lib/pdf/document";
 import type { LabelSection } from "@/lib/pdf/label-text";
 import { PDF_MESSAGES, PdfError } from "@/lib/pdf/limits";
-import { Button, Card, ErrorText } from "@/components/ui";
+import { Button, buttonClass, Card, ErrorText } from "@/components/ui";
 import { LabelReview } from "./label-review";
 import { PdfPagePicker, type PdfPagePreview } from "./pdf-page-picker";
 
@@ -100,9 +107,78 @@ function Cropper({ opened, crop, onChange }: { opened: Opened; crop: CropShare; 
 type Stage = "pick" | "pdf" | "crop" | "review" | "scanning" | "result";
 const canvasPng = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
 
-/** `processing`: where this server reads a scan (RC-07), or null when scanning isn't set up. */
-export function LabelScanner({ processing }: { processing: ImageProcessing | null }) {
+/**
+ * CR-0023 (F4): a provider's record being corrected from its label. The record is loaded and checked on the server
+ * (scan/page.tsx), as are the day, the meal and the number of servings the corrected food is headed for.
+ */
+export interface ScanCorrection {
+  record: FoodDto;
+  date: string;
+  meal: MealType;
+  qty: string | null;
+  /** Back to the meal the food was being added to. */
+  addHref: string;
+  /** The manual form for the same record, which opens with this correction's draft. */
+  manualHref: string;
+}
+
+/** CR-0024: a new food for a barcode no provider knows, made from its label. Checked on the server (scan/page.tsx). */
+export interface ScanNewFood {
+  barcode: string;
+  date: string;
+  meal: MealType;
+  /** Back to the meal the food was being added to. */
+  addHref: string;
+  /** The manual form for the same new food, which opens with this barcode's draft. */
+  manualHref: string;
+}
+
+const PDF_NOT_FOR_CORRECTION = "Choose a photo of the label (JPEG, PNG or WebP). A PDF can't be used to correct a product.";
+
+/**
+ * CR-0023 (F-c9): the product barcodes in the ORIGINAL photo (not the crop), found on this device by the reader the
+ * barcode scanner already uses. Nothing about the photo leaves the page: only the digits come back. A whole-package photo
+ * is tried reduced first (a very large canvas can fail on a phone), then at up to its own size, as bars are thin.
+ */
+async function barcodesIn(image: HTMLImageElement, width: number, height: number): Promise<string[]> {
+  const detector = await getBarcodeDetector();
+  const found = new Set<string>();
+  for (const longest of [2000, 4000]) {
+    const scale = Math.min(1, longest / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas");
+    try {
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const d of await detector.detect(canvas)) {
+        const code = productCode(d.rawValue, d.format);
+        if (code) found.add(code);
+      }
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    if (found.size > 0 || scale === 1) break;
+  }
+  return [...found];
+}
+
+/**
+ * `processing`: where this server reads a scan (RC-07), or null when scanning isn't set up.
+ * `correction` (CR-0023): the provider's record this label corrects. Without it, this is the plain scan it always was.
+ */
+export function LabelScanner({ processing, correction = null, newFood = null }: { processing: ImageProcessing | null; correction?: ScanCorrection | null; newFood?: ScanNewFood | null }) {
   const copy = processing ? LABEL_COPY[processing] : null;
+  // CR-0023 (F-c9): the record's barcode, and whether the original photo shows it.
+  const recordCode = correction ? correction.record.barcode ?? (correction.record.source === "OPEN_FOOD_FACTS" && /^\d{6,14}$/.test(correction.record.sourceId) ? correction.record.sourceId : null) : null;
+  const [identity, setIdentity] = useState<IdentityResult>({ state: "checking", codes: [] });
+  const identityRun = useRef(0);
+  // CR-0023 (F4): a label that wasn't read, in a correction: the way on is another photo, or the manual form. "photo":
+  // this photo couldn't be read. "service": the reader couldn't be reached, or its daily limit is used up, which a
+  // sharper photo wouldn't change, and the card doesn't pretend it would.
+  const [unreadable, setUnreadable] = useState<"photo" | "service" | null>(null);
   const [stage, setStage] = useState<Stage>("pick");
   const [opened, setOpened] = useState<Opened | null>(null);
   const [crop, setCrop] = useState<CropShare>(FULL_CROP);
@@ -146,6 +222,22 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
     setPdfPage(null);
     setPdfPreview(null);
     setFromText(false);
+    identityRun.current++; // an answer still on its way for the earlier photo is dropped
+    setIdentity({ state: "checking", codes: [] });
+    setUnreadable(null);
+  };
+
+  /** CR-0023 (F-c9): looks for the record's barcode in the photo as it was chosen. It changes nothing else, whatever it finds. */
+  const checkIdentity = async (image: HTMLImageElement, width: number, height: number) => {
+    const run = ++identityRun.current;
+    if (!recordCode) { setIdentity(judgeIdentity(null, [])); return; }
+    setIdentity({ state: "checking", codes: [] });
+    try {
+      const found = await barcodesIn(image, width, height);
+      if (run === identityRun.current) setIdentity(judgeIdentity(recordCode, found));
+    } catch {
+      if (run === identityRun.current) setIdentity({ state: "failed", codes: [] });
+    }
   };
 
   const openPdfFile = async (file: File) => {
@@ -266,6 +358,8 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
     setError(null);
     const kind = sniffFileKind(new Uint8Array(await file.slice(0, 32).arrayBuffer()));
     if (kind === "pdf") {
+      // CR-0023 (critique B2): a correction is made from a photo of the package only.
+      if (correction) { setError(PDF_NOT_FOR_CORRECTION); return; }
       void openPdfFile(file);
       return;
     }
@@ -278,6 +372,7 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
     image.onload = () => {
       setOpened({ file, url, kind, image, width: image.naturalWidth, height: image.naturalHeight });
       setStage("crop");
+      if (correction) void checkIdentity(image, image.naturalWidth, image.naturalHeight);
     };
     // Some browsers decode HEIC and some don't, so trying is the only reliable test.
     image.onerror = () => setError(kind === "heic" ? HEIC_HELP : OPEN_FAILED);
@@ -318,12 +413,14 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
     if (!prepared || scanning.current) return; // two clicks can land before the button is disabled, and each scan can be billed
     scanning.current = true;
     setError(null);
+    setUnreadable(null);
     setStage("scanning");
     try {
       const response = await fetch("/api/nutrition/label-scans", { method: "POST", headers: { "Content-Type": prepared.blob.type }, body: prepared.blob });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         setError(body?.error ?? "The label couldn't be scanned. Try again later.");
+        setUnreadable([429, 503, 504].includes(response.status) ? "service" : "photo");
         setStage("review");
         return;
       }
@@ -332,6 +429,7 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
       setStage("result");
     } catch {
       setError("The label couldn't be scanned. Check your connection and try again.");
+      setUnreadable("service");
       setStage("review");
     } finally {
       scanning.current = false;
@@ -340,11 +438,37 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
 
   return (
     <div className="space-y-4">
-      {stage === "pick" && (
+      {stage === "pick" && !correction && (
         <Card className="p-4">
           <label className="block text-sm font-medium" htmlFor="label-photo">Photo or PDF of a nutrition label</label>
           <p className="mb-3 mt-1 text-sm text-muted">JPEG, PNG, WebP or PDF. For a photo, fill the frame with the label, in good light.</p>
           <input ref={fileInput} id="label-photo" type="file" disabled={working} accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </Card>
+      )}
+
+      {stage === "pick" && newFood && (
+        <div className="flex flex-wrap gap-2" data-testid="new-food-pick">
+          <Link href={newFood.manualHref} className={buttonClass("secondary", "sm")} data-testid="new-food-enter-manually">Enter manually instead</Link>
+          {/* Cancelling clears this new food's draft, as saving does. */}
+          <Link href={newFood.addHref} className={buttonClass("ghost", "sm")} onClick={() => clearDraft(barcodeDraftKey(newFood.barcode))} data-testid="new-food-cancel">Cancel</Link>
+        </div>
+      )}
+
+      {stage === "pick" && correction && (
+        // CR-0023 (F4): the label of the product being corrected, from a photo only. Where it's read is said by the
+        // reader's own sentence (processing.ts), before anything is sent.
+        <Card className="space-y-3 p-4" data-testid="correction-pick">
+          <div>
+            <label className="block text-sm font-medium" htmlFor="label-photo">Photo of this product&apos;s nutrition label</label>
+            <p className="mt-1 text-sm text-muted">JPEG, PNG or WebP. Fill the frame with the label, in good light. {PHOTO_OPTION_TEXT}</p>
+          </div>
+          <input ref={fileInput} id="label-photo" type="file" disabled={working} accept="image/jpeg,image/png,image/webp" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+          {copy && <p className="text-xs text-muted" data-testid="correction-processing-note">{copy.beforeScan}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Link href={correction.manualHref} className={buttonClass("secondary", "sm")} data-testid="correction-enter-manually">Enter manually instead</Link>
+            {/* Cancelling clears the correction's draft, as saving does. */}
+            <Link href={correction.addHref} className={buttonClass("ghost", "sm")} onClick={() => clearDraft(recordKey(correction.record))} data-testid="correction-cancel">Cancel</Link>
+          </div>
         </Card>
       )}
 
@@ -402,12 +526,27 @@ export function LabelScanner({ processing }: { processing: ImageProcessing | nul
         </>
       )}
 
+      {correction && unreadable && stage === "review" && (
+        // CR-0023 (F4): the label wasn't read. The reason is below; the two ways on are here. Nothing is lost: what was
+        // typed so far stays in the correction's draft, and the manual form opens with it.
+        <Card className="space-y-2 border-warn/60 p-4" data-testid="correction-unreadable" data-reason={unreadable}>
+          <p className="text-sm font-medium">{unreadable === "photo" ? "This photo couldn't be read." : "The label couldn't be read just now."}</p>
+          <p className="text-sm text-muted">{unreadable === "photo" ? "Try a closer, sharper photo of the nutrition label, or enter the values yourself." : "You can try again in a while, or enter the values yourself."} Nothing has been saved. The reason is below.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={reset} data-testid="correction-try-another">Try another photo</Button>
+            <Link href={correction.manualHref} className={buttonClass("secondary")} data-testid="correction-unreadable-manual">Enter manually</Link>
+          </div>
+        </Card>
+      )}
+
       {stage === "result" && result && prepared && opened && (
         <LabelReview
           extraction={result.extraction}
           notice={result.notice}
           source={result.source}
-          rescanNote={copy?.rescan ?? null}
+          correction={correction ? { ...correction, identity } : null}
+          newFood={newFood}
+          rescanNote={(correction ? copy?.rescanCorrection : copy?.rescan) ?? null}
           preparedUrl={prepared.url}
           originalUrl={prepared.changed ? opened.url : null}
           rescanLabel={fromText ? "Scan this page image instead" : undefined}

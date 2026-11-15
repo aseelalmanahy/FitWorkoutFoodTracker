@@ -163,6 +163,21 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+/* iPhone Safari gives date fields a built-in minimum width, so two side by side overflowed their columns and
+   overlapped; an empty one also lost its height. Every date field now fits its column and keeps a 44px height. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: center;
+  min-height: 1.5em;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -171,3 +186,36 @@ input[type="number"] {
     animation-duration: 0.01ms !important;
   }
 }
+/* CR-0034: printing (Save as PDF) the data report shows only the report, in its light colours, without its controls. */
+@media print {
+  body.printing-report > *:not(#data-report) { display: none !important; }
+  body.printing-report { background: #fff !important; }
+  #data-report { position: static !important; inset: auto !important; overflow: visible !important; }
+  #data-report .report-controls { display: none !important; }
+  #data-report h2, #data-report h3 { break-after: avoid; }
+  #data-report tr { break-inside: avoid; }
+  @page { margin: 14mm; }
+}
+/* CR-0027: printing (Save as PDF) a program report: light colours, no app navigation or report buttons. */
+@media print {
+  body.printing-program-report {
+    --bg: #ffffff; --surface: #ffffff; --surface-2: #eef1f5; --fg: #111111; --muted: #4a5361; --line: #d5dae1; --line-strong: #8892a1;
+    --accent: #3f5f86; --accent-fg: #ffffff; --accent-ink: #2f4a6b; --accent-soft: #e3eaf3; --up: #2f6b4f; --down: #8a531f; --chart-1: #3f5f86;
+    background: #ffffff !important; color: #111111;
+  }
+  body.printing-program-report nav, body.printing-program-report .no-print { display: none !important; }
+  body.printing-program-report main { padding-bottom: 0 !important; }
+  body.printing-program-report .lg\:pl-60 { padding-left: 0 !important; }
+  #program-report section, #program-report tr { break-inside: avoid; }
+  @page { margin: 12mm; }
+}
+/* Sheets rise from the bottom over a fading backdrop; the range calendar's months slide in the direction you move.
+   Reduced motion shortens all of these to nothing (above). */
+@keyframes sheet-fade { from { opacity: 0; } }
+@keyframes sheet-rise { from { transform: translateY(100%); } }
+@keyframes cal-from-right { from { transform: translateX(24%); opacity: 0; } }
+@keyframes cal-from-left { from { transform: translateX(-24%); opacity: 0; } }
+.sheet-backdrop { animation: sheet-fade 200ms ease-out; }
+.sheet-panel { animation: sheet-rise 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cal-in-next { animation: cal-from-right 240ms ease-out; }
+.cal-in-prev { animation: cal-from-left 240ms ease-out; }

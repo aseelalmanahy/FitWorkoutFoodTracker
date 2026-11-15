@@ -51,10 +51,56 @@ const FOODS: [string, MealCategory][] = [
 ];
 // Things a photo might show instead of food, so "no food here" can be said rather than a dish forced.
 const NOT_FOOD = ["a document or receipt", "a person's face", "a pet", "a landscape", "a room", "an empty plate", "a screenshot"];
+/**
+ * MEAL-AI-01 to 03 (reviews GR-0007 to GR-0009): what a photo shows when it isn't a meal to name. The first pass ranks
+ * dishes exactly as before (LABELS); a second pass asks the same photo against the same choices plus these kinds, and
+ * the photo is a meal only if the second pass's first choice is a dish or a meal in a container. No photo is singled
+ * out: these are kinds of things, and their words were chosen on the development photos (see the evaluation notes in
+ * docs/qa-evidence/CR-0010/).
+ */
+export const NON_MEAL_KINDS = {
+  /** Sealed product packaging, including a package printed with a picture of food, which isn't a meal. */
+  packaging: ["a food package", "a box or bag of packaged food", "a package with a picture of food printed on it"],
+  /** Nutrition labels, ingredient lists and barcodes. */
+  label: ["a nutrition facts label", "the printed text on a food package", "a product label", "a barcode"],
+  /** Menus, and food printed in an advertisement, a poster or a book, rather than photographed on a table. */
+  printed: ["a restaurant menu", "a printed advertisement or poster with food", "a page of a cookbook or magazine"],
+  /** Things and places that aren't food. */
+  scene: ["a vehicle", "a bicycle", "a plant or flower", "a building or a shop", "a drawing or an illustration", "an object", "supermarket shelves with products"],
+} as const;
+/** A genuine meal that a container is part of: these count as food, so a lunch box isn't rejected for its box (MEAL-AI-02). */
+export const MEAL_IN_CONTAINER = ["a lunch box with food in it", "a tray with a meal on it", "a takeaway container with food in it", "an airline meal"];
+/** Kept for existing callers: every packaging and label choice. */
+export const PACKAGING = [...NON_MEAL_KINDS.packaging, ...NON_MEAL_KINDS.label];
 export const LOCAL_MEAL_FOODS = FOODS.map(([name]) => name);
 
+/**
+ * MEAL-AI-03: when the first pass's best dish has less than this probability, no dish is named: the person is told the
+ * meal couldn't be identified and adds the foods. Chosen on the development photos only (CR-0010), never on the
+ * independent validation set: there, at 0.2, wrong dish names fell from 10 to 6 and right ones from 23 to 21, and
+ * non-meals named as a dish from 14 to 9, while 24 of 65 meals were left for the person (0.25 left 30 of 65).
+ */
+export const DISH_MIN_PROBABILITY = 0.2;
+
+/**
+ * GR-0011: the dishes after the first are offered too, as choices, when at least this likely. On V3 (now development
+ * data) the right dish was second in 9 of the 24 wrong first names; nothing is chosen for the person.
+ */
+export const ALTERNATIVE_MIN_PROBABILITY = 0.05;
+/**
+ * GR-0011: a second food on the plate (MEAL-AI-04, mixed meals). The model names one dish for the whole photo, so the
+ * photo is also read in five overlapping parts (its four corners and its centre, each 60% of each side); a dish that is
+ * the clear first choice of a part, at least this likely, and isn't already among the photo's own choices, is offered
+ * as another food, up to two. Chosen on V3, now development data (GR-0011): at 0.5, 2 of 105 meals got another food,
+ * both doubtful; at 0.3, 11 did, with french fries beside fish and chips, rice beside a curry, oysters in a bento, and
+ * also wrong ones (peking duck beside ramen, lobster bisque beside paella). They are offered, never chosen.
+ */
+export const PART_MIN_PROBABILITY = 0.3;
+const MAX_EXTRA_FOODS = 2;
+
 type Classifier = (image: unknown, labels: string[], options: { hypothesis_template: string }) => Promise<{ label: string; score: number }[]>;
-let ready: Promise<{ classify: Classifier; RawImage: { fromBlob(b: Blob): Promise<unknown> } }> | null = null;
+type Raw = { width: number; height: number; crop(box: [number, number, number, number]): Promise<Raw> };
+let ready: Promise<{ classify: Classifier; RawImage: { fromBlob(b: Blob): Promise<Raw> } }> | null = null;
 
 function load() {
   ready ??= (async () => {
@@ -64,36 +110,102 @@ function load() {
     env.cacheDir = path.join(process.cwd(), ".cache", "models");
     env.allowRemoteModels = false; // never a download at run time
     const classify = (await pipeline("zero-shot-image-classification", SPEC.model, { revision: SPEC.revision, dtype: SPEC.dtype as "q8" })) as unknown as Classifier;
-    return { classify, RawImage: RawImage as unknown as { fromBlob(b: Blob): Promise<unknown> } };
+    return { classify, RawImage: RawImage as unknown as { fromBlob(b: Blob): Promise<Raw> } };
   })().catch((err) => { ready = null; throw err; });
   return ready;
 }
 
 const LABELS = [...FOODS.map(([name]) => `${name}, a type of food`), ...NOT_FOOD];
+const NON_MEAL = (Object.entries(NON_MEAL_KINDS) as [keyof typeof NON_MEAL_KINDS, readonly string[]][]).flatMap(([kind, labels]) => labels.map((label) => [label, kind] as const));
+const SECOND_PASS = [...LABELS, ...NON_MEAL.map(([label]) => label), ...MEAL_IN_CONTAINER];
+const dishOf = (label: string) => label.replace(/, a type of food$/, "");
+
+/** What the photo is taken to be: classification (meal or not, and what kind) apart from identification (which dish). */
+export type MealPhotoReading = {
+  kind: "meal" | "meal_in_container" | "not_food" | keyof typeof NON_MEAL_KINDS;
+  /** The dish named, or null: not a meal, or abstained because no dish was likely enough. */
+  dish: string | null;
+  abstained: boolean;
+  /** For evaluation: the first pass's best three dishes and their probabilities, and the second pass's first choice. */
+  ranked: { dish: string; p: number }[];
+  secondPass: string;
+  /** GR-0011: other foods, each the clear first choice of part of the photo (mixed meals). Empty unless a dish is named. */
+  extras: { dish: string; p: number }[];
+  /** For evaluation: each part's first dish and its probability (empty unless a dish is named). */
+  parts: { dish: string; p: number }[];
+};
+
+/** The four corners and the centre, each 60% of each side. */
+const PARTS: [number, number][] = [[0, 0], [0.4, 0], [0, 0.4], [0.4, 0.4], [0.2, 0.2]];
+async function partsOf(raw: Raw, classify: Classifier, exclude: string[], signal: AbortSignal): Promise<{ extras: { dish: string; p: number }[]; parts: { dish: string; p: number }[] }> {
+  const found = new Map<string, number>();
+  const parts: { dish: string; p: number }[] = [];
+  for (const [fx, fy] of PARTS) {
+    const x0 = Math.round(raw.width * fx), y0 = Math.round(raw.height * fy);
+    const part = await raw.crop([x0, y0, Math.min(raw.width - 1, x0 + Math.round(raw.width * 0.6) - 1), Math.min(raw.height - 1, y0 + Math.round(raw.height * 0.6) - 1)]);
+    const result = await classify(part, LABELS, { hypothesis_template: "a photo of {}." });
+    if (signal.aborted) throw new Error("aborted");
+    const top = result[0];
+    parts.push({ dish: NOT_FOOD.includes(top.label) ? top.label : dishOf(top.label), p: top.score });
+    if (NOT_FOOD.includes(top.label) || top.score < PART_MIN_PROBABILITY) continue;
+    const dish = dishOf(top.label);
+    if (exclude.includes(dish)) continue;
+    found.set(dish, Math.max(found.get(dish) ?? 0, top.score));
+  }
+  return { extras: [...found].map(([dish, p]) => ({ dish, p })).sort((a, b) => b.p - a.p).slice(0, MAX_EXTRA_FOODS), parts };
+}
+
+export async function classifyMealPhoto(image: LabelImage, signal: AbortSignal): Promise<MealPhotoReading> {
+  const { classify, RawImage } = await load();
+  if (signal.aborted) throw new Error("aborted");
+  const raw = await RawImage.fromBlob(new Blob([new Uint8Array(image.bytes)], { type: image.mediaType }));
+  // The original ranking, unchanged: dishes and the original "not food" choices.
+  const first = await classify(raw, LABELS, { hypothesis_template: "a photo of {}." });
+  if (signal.aborted) throw new Error("aborted");
+  const ranked = first.filter((r) => !NOT_FOOD.includes(r.label)).slice(0, 3).map((r) => ({ dish: dishOf(r.label), p: r.score }));
+  if (NOT_FOOD.includes(first[0].label)) return { kind: "not_food", dish: null, abstained: false, ranked, secondPass: first[0].label, extras: [], parts: [] };
+  const second = await classify(raw, SECOND_PASS, { hypothesis_template: "a photo of {}." });
+  if (signal.aborted) throw new Error("aborted");
+  const top = second[0].label;
+  const nonMeal = NON_MEAL.find(([label]) => label === top);
+  if (nonMeal) return { kind: nonMeal[1], dish: null, abstained: false, ranked, secondPass: top, extras: [], parts: [] };
+  if (NOT_FOOD.includes(top)) return { kind: "not_food", dish: null, abstained: false, ranked, secondPass: top, extras: [], parts: [] };
+  const kind = MEAL_IN_CONTAINER.includes(top) ? "meal_in_container" : "meal";
+  // Identification: the best dish is named only if it's likely enough; otherwise the meal is left for the person.
+  if (ranked[0].p < DISH_MIN_PROBABILITY) return { kind, dish: null, abstained: true, ranked, secondPass: top, extras: [], parts: [] };
+  const { extras, parts } = await partsOf(raw as Raw, classify, ranked.map((r) => r.dish), signal);
+  return { kind, dish: ranked[0].dish, abstained: false, ranked, secondPass: top, extras, parts };
+}
 
 export function createLocalMealIdentifier(): MealIdentifier {
   return {
     id: LOCAL_MEAL_ID,
     async identify(image: LabelImage, signal: AbortSignal): Promise<unknown> {
-      const { classify, RawImage } = await load();
-      if (signal.aborted) throw new Error("aborted");
-      const raw = await RawImage.fromBlob(new Blob([new Uint8Array(image.bytes)], { type: image.mediaType }));
-      const ranked = (await classify(raw, LABELS, { hypothesis_template: "a photo of {}." })).map((r) => r.label);
-      if (signal.aborted) throw new Error("aborted");
-      if (NOT_FOOD.includes(ranked[0])) return { containsFood: false, items: [] };
-      const foods = ranked.filter((l) => !NOT_FOOD.includes(l)).map((l) => l.replace(/, a type of food$/, ""));
-      const [best, ...rest] = foods;
-      const category = FOODS.find(([name]) => name === best)?.[1] ?? "unknown";
+      const r = await classifyMealPhoto(image, signal);
+      if (r.kind !== "meal" && r.kind !== "meal_in_container") return { containsFood: false, items: [] };
+      // Abstained: a meal, but no dish likely enough to name. The review says so, and the person adds the foods.
+      if (!r.dish) return { containsFood: true, items: [] };
+      const categoryOf = (dish: string) => FOODS.find(([name]) => name === dish)?.[1] ?? "unknown";
+      const alternatives = r.ranked.slice(1).filter((x) => x.p >= ALTERNATIVE_MIN_PROBABILITY).map((x) => x.dish);
       return {
         containsFood: true,
-        items: [{
-          name: best,
-          category,
-          certainty: "possible",
-          observation: `Looks most like ${best}; close alternatives are ${rest[0]} and ${rest[1]}. Only the main dish is recognized, so add anything else on the plate yourself.`,
-          possibleIngredients: [],
-          preparation: null,
-        }],
+        items: [
+          {
+            name: r.dish,
+            category: categoryOf(r.dish),
+            certainty: "possible",
+            observation: "The main dish the model sees, among the dishes it knows. It may be wrong, and it can't recognize every dish.",
+            possibleIngredients: [],
+            preparation: null,
+            alternatives,
+          },
+          // Another food seen in part of the photo: offered on its own, never merged into the main dish.
+          ...r.extras.map((x) => ({
+            name: x.dish, category: categoryOf(x.dish), certainty: "possible" as const,
+            observation: "Seen in part of the photo, so it may be another food on the plate. It may be wrong.",
+            possibleIngredients: [], preparation: null, alternatives: [],
+          })),
+        ],
       };
     },
   };

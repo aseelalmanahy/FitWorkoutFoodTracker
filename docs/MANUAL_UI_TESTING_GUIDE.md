@@ -175,11 +175,11 @@ It says `Running at http://localhost:3001 (127.0.0.1 only) from …FitWorkoutFoo
 |---|---|---|---|
 | X.1 | Login page, on a wide window | Look at it | A slate brand panel on the left, the same form on the right. On a phone, a small header above the form |
 | X.2 | Add food, before typing | Look under the search box | "Type at least 2 characters to search", and what the chosen source means. Recent foods are listed |
-| X.3 | Add food | Search **large egg** | "Whole egg (demo)" under My foods, as its serving is "1 large" |
+| X.3 | Add food | Search **large egg** | Since BUG-02 (2026-11-10), the made-up "(demo)" foods are no longer offered in search. A custom food you make yourself with the serving "1 large" is found by it |
 | X.4 | Add food | Search **egg**, then choose **USDA foods** | "No USDA results for "egg"", "Found in My foods (1)", and **Show all sources**, which brings it back |
 | X.5 | Add food | Search **banana**, then try each source | Each source shows only its own results, with its count on the chip. The test-data note is shown |
 | X.6 | Add food | Search **eggs** or **oatmeal** | Nothing found, and it says so plainly: the demo has no such records |
-| X.7 | Add food → Whole egg (demo) | Choose 2 servings, and add it | The sheet shows 1 large, and logging adds it to the meal |
+| X.7 | Add food → a USDA egg, or your own custom food | Choose 2 servings, and add it | The sheet shows the serving, and logging adds it to the meal. ("(demo)" foods are no longer offered: BUG-02) |
 | X.8 | Every page, at 1440, 820 and 390 px | Look at it | Side bar on desktop, bottom bar below that. No sideways scrolling |
 | X.9 | Progress → an exercise, and Progress → Weight log | Look at the charts | Muted slate charts with a legend. Improved, Matched and Down keep their icons and words |
 | X.10 | Nutrition → History | Look at the charts | Calorie bars with a dashed target, and the trend with protein dashed |
@@ -214,13 +214,42 @@ Wait for `Running at http://localhost:3003`. **Meal photos need their model once
 | R.5 | Nutrition → Add → **Scan a nutrition label** | Photograph or upload a clear, straight nutrition label, Continue, then **Use this** | In a second or two, the review screen. It says the values were read **by text recognition on this server**. Nothing leaves this computer |
 | R.6 | The review screen | Compare every number with the label | Each is either exactly what's printed or empty with a reason. **A number that's different from the label is a defect: please report it with the photo.** The product name is empty for you to type |
 | R.7 | The review screen | Correct a value, type the name, check the confirmation, save, then **Add to diary** | The food is saved once, then logged like any of your foods |
-| R.8 | Nutrition → Add → **Identify foods in a photo** | Upload a photo of one dish (a pizza, a salad, a bowl of rice), then **Identify foods** | In about a second: "Possibly …", the two closest alternatives, and a notice that a model on this server names only the main dish. No amount or calorie appears anywhere |
-| R.9 | The suggestion | Accept it or correct the name, then **Find this food**, choose a meal and a food, type how much you had, and add it | The food's values come from the record you chose, for the amount you typed. Anything else on the plate: **Add a food the AI missed** |
+| R.8 | Nutrition → Add → **Identify foods in a photo** | Upload a photo of one dish (a pizza, a bowl of pho), then **Identify foods** | In about a second: up to three guesses as buttons, marked **Experimental**, most likely first. **The name box is empty** and there's no **Find this food** yet: nothing is searched until you pick or type. No amount or calorie appears anywhere |
+| R.9 | The guesses | Pick the right guess (or type the food and press **Use this name**), then **Find this food**, choose a meal and a food, type how much you had, and add it | Only the name you picked or typed is searched. The food's values come from the record you chose, for the amount you typed. Anything else on the plate: **Add a food the AI missed** |
+| R.9b | A dish it doesn't know (pierogi, jollof rice) | Upload it | Wrong guesses or none: type the food yourself. Nothing is filled in either way |
 | R.10 | Identify a meal | Upload a photo with no food (a document, a room) | It says it found no food, rather than naming a dish |
 
-**What to expect from label reading:** it's ordinary text recognition, not AI. Every label is read twice, two different ways, and only the numbers both readings agree on are filled in; the rest are left empty with both readings shown in the reason. It reads clean, flat, well-lit, printed labels well. **On real packets it leaves most values for you:** measured on 21 real photos from Open Food Facts, it recognized 9 as labels and filled in only 5 values, none wrong. Curved or glossy packets, light text on dark panels, and labels in several languages side by side are the hardest. It never fills in a value it couldn't read.
+**What to expect from label reading (2026-11-10, round 8):** it's ordinary text recognition on this server, not AI.
 
-**What to expect from meal photos:** the model compares the whole photo with a list of 116 dishes and foods. On 35 real photos it named the right food first in 23 and among its three in 30. It can't count, weigh or see more than the main dish: you choose the foods and amounts.
+**How it reads:**
+- It straightens a tilted label and removes a table's lines.
+- It reads the label several ways: at two or three sizes, without the lines, in black and white, and each nutrient line on its own.
+- **A number is filled in only when at least two readings agree on it**, and no other number was read as often. The rest are left empty, with a reason.
+
+**Measured:**
+- **On your Real Good Foods photo:** 6 of 7 values filled in (5 servings, 170 kcal, protein 23 g, carbohydrate 5 g, fat 6 g, fibre 1 g), none wrong. Type the serving size (112 g).
+- **On 40 new photos it was never adjusted on** (Open Food Facts, every value checked by eye by an independent annotator):
+  - **38 of 217 printed values read right, none wrong.** The previous reader managed 18.
+  - 28 of 38 legible labels recognized.
+- **It still leaves most values for you.**
+
+**Hardest cases:**
+- curved bottles and jars;
+- small panels on a whole package;
+- glossy or blurred print;
+- fonts where "g" looks like "9". Those values stay empty rather than risk a wrong number.
+
+It never fills in a value it couldn't read.
+
+**What to expect from meal photos:**
+- **How it guesses:** the model compares the photo, and five parts of it, with a list of 116 dishes and foods. It shows up to three guesses for the main dish, and sometimes another food it saw in part of the plate, all marked **Experimental**. Nothing is filled in or searched until you pick a guess or type the food.
+- **Measured on 116 new photos (2026-11-10):**
+  - **Single dishes it knows:** the right dish was among its guesses for all 25 it named.
+  - **First guesses:** right for 30 of 36.
+  - **Meals with no guess:** 31 of 87.
+  - **Dishes it doesn't know** (22 photos): no guess for 14, wrong guesses for 8.
+  - **Non-meals:** 3 of 28 still got a guess.
+- **It can't count or weigh:** you choose the foods and amounts.
 
 **On your phones (not yet possible):** once Tailscale is approved and installed (tracker section 2j, group E), start the server with `--origin=https://<your-pc>.<your-tailnet>.ts.net` and open that address on the phone. The server stays on this computer only; Tailscale carries it to your own signed-in devices. While `--origin` is set, use that address on this computer too.
 
@@ -332,6 +361,9 @@ On http://localhost:3400, once MIG-ACTIVE is applied. Your existing schedule is 
 | A.19 | Any page → **Feedback** in the bottom bar (phone) or side bar | Then **Back** | Feedback opens; Back returns to the page you were on |
 | A.20 | Nutrition → add a food measured in grams → **ounces (oz)**, amount 4 | Look at the total, then Cancel or Add | "4 oz = 113.4 g (1 oz = 28.35 g)" with calories and macros. A drink measured in ml offers ml, not ounces |
 | A.21 | Your program's page on a phone (320 px) | Look at the title and the bottom | The full title wraps; nothing is hidden under the bottom bar |
+| A.22 | Nutrition → Add food → **Scan a label** | Choose the Realgood photo (the whole back of the bag), then **Use this** | It's read as a label: calories 170 and 5 servings per container are filled in; the other amounts are empty, marked **Couldn't read** (never "Not on label", nor "Not found on photo": they are printed; text recognition couldn't read them; changed 2026-11-10 for review GR-0008), for you to type from the photo. Nothing shows a different number |
+| A.23 | Scan a label | Choose a photo that isn't a label (a workout plan, say) | "This doesn't look like a nutrition label…", as before |
+| A.24 | Add food (signed in as the demo account) | Search **chicken breast**, **banana**, and look at Recent | Only USDA and Open Food Facts records (and any food you made yourself); no "(demo)" food |
 | N.1 | Nutrition → the date in the middle | Pick another day, then **Jump to today** | That day's meals and totals load; Jump to today returns |
 | N.2 | Nutrition → History → the period in the middle | Choose a start after the end | It says the start is after the end, and Apply is disabled |
 | N.3 | The same, with a valid range of a few weeks | Apply | "Averages for this period", that period's days and chart (labelled by date); the trend still says 8 weeks, with its dates. **Back to this week** returns |
@@ -354,3 +386,147 @@ Say which step from this guide, what you did, what you expected, what happened, 
 ## For each new phase
 
 New features add a section here, and demo data to `scripts/lib/demo-account-data.cjs`. A phase isn't accepted until the owner has tried it and said so. See `DEVELOPMENT_WORKFLOW.md`.
+
+## Import fixes, round 2 (2026-11-10): what to try by hand
+
+1. **Lost save answer.** Import a CSV plan. With the browser's developer tools set to Offline just after pressing **Save**, or by unplugging, see "We can't tell whether this was saved".
+   - Reconnect and press **Save** without changes: the saved screen appears, and only one program exists.
+   - Repeat, but change a value before pressing **Save**: a card says the earlier save went through, your change is still on screen, and **Save my changes as a separate program** makes a second program with it.
+2. **Unclear text.** Import a photo of a plan with a misread row. It says **Unclear text**, "Read from the image, not clearly". **New exercise (type its name)** has an empty name.
+3. **Coloured headings.** Import a plan image with coloured day headings: each heading is its own day.
+4. **Workbook sheets.** Import an XLSX with one sheet per day: the days carry the sheet names. **Sheets to import** offers one sheet.
+5. **A long day.** Import a text plan with more than 30 exercises in a day: a warning names the day. **Add as an exercise** on a full day says it wasn't added.
+6. **Label values the label doesn't support.** Scan a label whose columns disagree, for example per serving and per 100 g: that value is empty in both, with "The label's columns disagree about this value".
+
+## Round 4 (2026-11-10): what to try by hand
+
+1. **A package in the meal photo screen.** Nutrition → Add food → Identify foods in a photo, with a photo of a food package: no dish is named. The message says to scan its barcode or nutrition label. A photo of a plated meal still gets "Possibly …".
+2. **The owner's package photo in the label scan.** Calories and servings per container are filled in. Protein and carbohydrate say "Couldn't read", with a reason; serving size, fat and fibre say "Couldn't read" too ("couldn't be read from the photo"; until GR-0008 they said "Not found on photo"). Enter them from the package to save.
+3. **A new exercise changed after a lost save.** Import a CSV with an exercise the library doesn't have; make it a New exercise, with a muscle. Lose the connection while saving, change its muscle, and press Save: the app says the earlier save went through, and nothing is overwritten.
+
+## Food V2.6.1 (2026-11-10): changed foods, edits from another tab, barcode choices
+
+**Status:** not owner-accepted. Steps the owner can follow on the local app:
+
+| # | Where | Do | Expect |
+|---|---|---|---|
+| V.1 | Nutrition → Add → open a provider food. In normal use, its record changes only when the provider refreshes it (at most every 30 days), and the app has no screen to change a food, so this can't be done by hand. The automated browser check V261-CHANGED-IN-PLACE does it by changing the serving in the test database while the dialog is open | Press **Add** | **Nothing is added.** A notice says the food's details were updated, lists what changed in plain words (for example "1 cup: was 245 g, now 250 g"), and shows the current values. Press **Add** again to log the new values |
+| V.2 | Nutrition → Today, in two tabs | Change an entry's amount in tab 1 and save. Then, in tab 2 (not reloaded), change the same entry and save | Tab 2 says the entry was changed **in another tab or on another device**, and keeps tab 1's change. Reload tab 2 to edit the latest |
+| V.3 | Same as V.2, but press Save twice quickly on a slow connection | — | It's saved once. A repeat of your own save isn't refused |
+| V.4 | Barcode lookup, only with `FOOD_RESOLVER_V2=1` (off by default) | Type a barcode with a wrong last digit | "This barcode's last digit doesn't match the others…": nothing is looked up |
+| V.5 | The same, with your own food carrying a provider product's barcode, but different values | Look up that barcode | **Both** are listed, yours first; nothing is chosen for you. Values within rounding of each other (5%) aren't shown as a choice |
+
+## CR-0014 (2026-11-10): barcode and manual search, with `FOOD_RESOLVER_V2` on
+
+**Status:** not owner-accepted. Run on the isolated QA server (`127.0.0.1:3410`, flag on), never on 3400. These supersede V.2's "reload tab 2": the dialog now reloads in place.
+
+| # | Do | Expect |
+|---|---|---|
+| B.1 | Nutrition → Add | **Scan barcode** first, then the search box. No label, meal-photo or PDF buttons (they appear only where those readers are set up) |
+| B.2 | Scan barcode → type `3017620422003` → Look up | Nutella, Ferrero, Open Food Facts, 539 kcal per 100 g. "Yes, choose an amount" → pick grams, ounces or a serving → Add. The diary shows it; reload: the same |
+| B.3 | Type `3017620422004` (last digit wrong) | "That isn't a valid product barcode …" on the screen; nothing is looked up |
+| B.4 | Type `0000000000017` | "No product with barcode … was found." Nothing guessed; "Create my own food" offered |
+| B.5 | Type `04963406` (a UPC-E, as printed on small cans) | The 12 fl oz Coca-Cola can (looked up as 049000006346) |
+| B.6 | Create your own food with barcode `5449000000996` and different values; then scan that code | **Two records**, yours and Open Food Facts', none chosen. The one you pick is the one logged |
+| B.7 | Scan a real package with a phone camera | It's read on the phone and the product shown. **Not yet tested on a physical phone** (BLOCKED) |
+| S.1 | Search `chicken breast` | USDA and packaged results, each with its source; open one, pick a serving or grams, Add; reload; edit the amount; delete |
+| S.2 | Search `xqzvtt` | "No results for "xqzvtt"", with what to try next and "Create custom food" |
+| S.3 | Open an entry in two tabs; save a change in tab 1, then in tab 2 | Tab 2 shows tab 1's values in place and says so; saving again in tab 2 works |
+
+## CR-0015 (2026-11-10): what a person can notice
+
+**Status:** not owner-accepted. Most of CR-0015 is invisible (fewer provider requests). What can be seen:
+
+| # | Do | Expect |
+|---|---|---|
+| C.1 | Look up a barcode, then look it up again (or type it in the search box) | The second time is near-instant: it comes from this app's database |
+| C.2 | With the internet off (or a provider down), search for a food you opened before | A note: "Saved earlier in this app. … couldn't be searched just now, so these aren't every match." Your saved food is listed, and logs normally. One older than 30 days says "May be out of date" |
+
+## Physical iPhone (2026-11-10): barcode → diary through Tailscale Serve
+
+**Status:** not owner-accepted. Setup, commands and the private address: `docs/qa-evidence/PHONE-PREVIEW/README.md`.
+
+**Correction to "On your phones" above:** `--origin` is an option of `scripts/review-server.cjs` (fitdb_review, port 3003), **not** of `scripts/demo-server.cjs`, which accepts only `--confirm=fitdb_test`, `--port` and `--app-dir`. For this test, use `scripts/qa-phone-preview.cjs --origin=https://<machine>.<tailnet>.ts.net` (fitdb_test_isolated, port 3410).
+
+Sign in with the QA account in `qa-test-accounts.local.md`. Use real packages you have at hand.
+
+| # | Do | Expect |
+|---|---|---|
+| P.1 | Open `https://<machine>.<tailnet>.ts.net/dashboard` while signed out | You land on that address's own `/login`, never `localhost` |
+| P.2 | Sign in; Nutrition → + → **Scan barcode** | Safari asks for the camera once; the live picture shows with the box |
+| P.3 | An **EAN-13** package (13 digits, most European products) | It's read within a few seconds; the product, brand, source and per-100 values are shown; check them against the package |
+| P.4 | A **UPC-A** package (12 digits, most US/Canadian products) | Found (it may show the 13-digit form with a leading 0) |
+| P.5 | A **UPC-E** package (8 digits, small cans and packs) | Found, as its 12/13-digit form |
+| P.6 | A package the database doesn't know | "No product with barcode … was found", nothing guessed; Create my own food offered |
+| P.7 | Found product → **Yes, choose an amount** → pick a serving, grams or ml → **Add** | The diary shows it once, with the kcal you saw. Reload: the same |
+| P.8 | Tap the entry → change the amount → **Save changes**; then **Delete** | The diary updates; after Delete it's gone, also after a reload |
+| P.9 | Scan the same package again | Found at once (from this app's database, no new lookup) |
+| P.10 | Deny the camera once (Safari settings), then scan | A clear message, and typed entry still works |
+
+Report anything wrong with the product name, brand, values or serving against the package itself.
+
+## CR-0018 (2026-11-10): your iPhone feedback, what to try by hand
+
+**Status:** not owner-accepted. Evidence and what each change does: `docs/qa-evidence/CR-0018/REVIEW_RESPONSE.md`; your checklist: `docs/qa-evidence/CR-0018/OWNER_FEEDBACK_ACCEPTANCE.md`. On the phone, use the Tailscale preview (P.1–P.2), started with `--open-signup` so you can **create your own account** there (`docs/qa-evidence/CR-0018/OWNER_FEEDBACK_ACCEPTANCE.md`, "Before you start": the sign-up link is a file on the PC; never paste it into Claude Code or ChatGPT). The protected demo account isn't changed in this round (the directive forbids it).
+
+| # | Do | Expect |
+|---|---|---|
+| F.1 | Scan or search your ice cream; open it | Its serving is named once ("1 serving (85 g)"), with the record's values. Below **Add**: "Doesn't match your package? Create your own version" |
+| F.2 | Tap that link (shown for packaged records only) | "Your own version", filled in from the record, with where each value came from, and "Still the record's values, not your label's: …". Anything the record doesn't have is empty, not 0 |
+| F.3 | Change the serving size to 87 | The record's calories and macros are cleared (they were per 85 g), the record's values stay shown as a reference, and you type each from your label: kcal 100, protein, carbs, fat; servings per container 3 |
+| F.3b | Look at the preview | Live: "One serving (87 g): 100 kcal …" and "Whole container (3 servings = 261 g): 300 kcal …". The changed fields are listed |
+| F.4 | **Save and log it** → 3 servings → Add | "This entry · 3 × 87 g = 261 g", 300 kcal. The diary: "3 × 1 serving (87 g) = 261 g · 100 kcal each", 300 kcal |
+| F.5 | Instead, **Save to my foods only** | "Saved … to your foods. It isn't logged." Nothing added to the diary |
+| F.6 | Scan the same barcode again | Both your version and the record, none chosen for you (they disagree); pick yours |
+| F.7 | Your earlier entries of the record | Unchanged (270 kcal stays 270 kcal: nothing is corrected silently) |
+| F.8 | A drink (measured in ml) → serving size list | "US fluid ounces (fl oz)"; 8 US fl oz = 236.6 ml. A food weighed in grams offers ounces, never fl oz |
+| F.9 | In the diary, **swipe a row left** | Edit and Delete appear. Delete asks first, naming the entry; Cancel keeps it. Scrolling up and down never opens a row, and closes an open one; a tap still opens the entry. Also check a swipe near the right edge doesn't make Safari go back or forward |
+| F.10 | Nutrition → + → **Scan barcode** | The camera fills the screen, inside the notch and home bar, with a box to aim at, a × to close, and typing the code below. Switch to another app and back: the camera indicator goes off, then the camera restarts. Close: it goes off. Deny the camera: the reason, and typing still works |
+| W.1 | Workouts → Import → your PUSH / PULL / FULL BODY plan (PDF, screenshot or photo) | "Read 15 exercises in 3 days …"; three days, each with its own exercises and sets × reps; nothing from one column joined to another |
+| W.2 | The plank (30 sec) | Sets 3, reps empty, and "The plan gives a time (30 sec), not repetitions. This app counts repetitions only …". Nothing is filled in for you: type a number (counted as repetitions) or skip it |
+| W.3 | Text the reader couldn't use | Under "Technical details" (closed), with nothing in it to add as an exercise. A line that names an exercise without sets is under "Found without sets and repetitions", with a day to add it to |
+| W.4 | A photo too poor to read | "No exercises … could be read", and **Enter the plan by hand** |
+| W.5 | Any day | **Add an exercise** adds an empty row to fill in; nothing is saved until **Save** |
+
+### CR-0018 reconciliation: incorrect nutrition (Labne and any record)
+
+Steps N.1–N.12 are in `docs/qa-evidence/CR-0018/OWNER_FEEDBACK_ACCEPTANCE.md`. In short:
+- Scan the Labne (0603608000931): it's flagged before you choose it.
+- **Nutrition incorrect?** → **Create a corrected version** (no values prefilled from a self-contradicting record) or **Report it**.
+- Your version is labelled, found by name and barcode beside the original, with nothing chosen for you.
+- **Edit this food** changes it from now on; your diary keeps what was logged.
+- Label photo reading is **not** fixed: on your photo it reads 6 of the 7 values, none wrong, and leaves the serving size for you. (Corrected in CR-0020: the "2 of 7" here before was an out-of-date figure.)
+
+### CR-0020: your own foods by any barcode form, the serving-size notice, and deleting a food
+
+On your phone preview (it runs this round's build). Any account of yours works: the protected demo account isn't changed in this round, and none of these steps needs it.
+
+| Step | Do this | You should see |
+|---|---|---|
+| G.1 | Make your own version of a packaged US product from its record (**Nutrition incorrect?** → **Create a corrected version**), with values that differ from the record. Then scan the package's barcode, or type the 12 digits printed on it | Your version **and** the record, yours first, labelled, and **nothing chosen** for you. Typing the record's 13-digit code (a 0 in front) gives the same |
+| G.2 | Open one of your own foods → **Edit this food** → change **Size** | The values per serving are cleared, with "The serving size changed from … g, so the values for that size don't apply …". Put the size back: they return. Type a calorie value, then change the size again: your typed value stays, the rest clear. Close without saving: the food is unchanged |
+| G.3 | Open one of your own foods that you've logged → **Edit this food** → **Delete this food** | It asks first. **Keep it** does nothing. **Delete**: "Deleted "…" from your foods"; it's gone from search and Recent; **your diary still shows what you logged from it, with the same calories** |
+
+### CR-0020 addendum: building a workout program by hand, and searching the exercise library
+
+On your phone preview (build `LlAoLl0NY3zF-FJy1_ny2`). Any account of yours works.
+
+| Step | Do this | You should see |
+|---|---|---|
+| E.1 | **Workouts → New program** | Three choices: **Build the days here**, **Group workouts you already have** (greyed if you have no single plans), **Import from a file** |
+| E.2 | **Build the days here**: name the program; name Day 1 "Push"; tap the exercise and search **db bench**, then **OHP**; fill sets, reps, weight, rest; **Add an exercise** and choose **New exercise** for one the library lacks; **Move up** / **Move down**; **Add a day** "Pull" and search **lat pull down**; **Save** | Search finds Dumbbell Bench Press ("matches “DB Bench”"), Overhead Press ("matches “OHP”") and Lat Pulldown. Nothing is saved until Save. Then: "Saved the program …", "Your weekly schedule wasn't changed". On Workouts the program **isn't** marked "Imported". Open it and a day: exactly what you typed, in your order |
+| E.3 | In any **Add exercise** search, try **RDL**, **seated hamstring curl**, **leg raises**, **pull down**; use the equipment filter beside the search | Each finds the right exercise, saying why when it's another name ("matches “RDL”"). The search box stays full width on the phone |
+| E.4 | **Import** a file that isn't readable (e.g. a broken image) | The reason, and **Enter the plan by hand**, which opens the same editor with nothing saved. In a file's review, tapping an exercise opens the same search, with the file's suggestions first, plus **Skip** and **New exercise** |
+
+### CR-0022: the expanded exercise library (128 built-in exercises)
+
+On your phone preview (build `H5rCLVN2FaLorQB1jtwJP`, your private phone-preview address). Any account of yours works.
+
+| Step | Do this | You should see |
+|---|---|---|
+| L.1 | **Workouts → New program → Build the days here**, tap the exercise, and search **pec deck**, **hex bar deadlift**, **pendlay row**, **goblet squat**, **preacher curl** | Pec Deck Fly; Trap-Bar Deadlift ("matches “Hex Bar Deadlift”"); Barbell Row ("matches “Pendlay Row”"); both **Dumbbell** and **Kettlebell Goblet Squat**; both **EZ-Bar** and **Machine Preacher Curl** |
+| L.2 | Same search, set the equipment filter to **Machine**, then **Barbell** | Smith machine exercises under Machine; EZ-bar, T-bar and trap-bar exercises under Barbell |
+| L.3 | **Remove this day** on the only day | "No days left in this program" with **Add a day**; your program name is kept |
+| L.4 | Choose **New exercise**, name it **Lat Pulldown**, muscle **Shoulders**, equipment **Band** | "Needs: “Lat Pulldown” is already in the library as Back · Cable: choose it, or give the new one another name". Save stays unavailable until you change it |
+| L.5 | Start a workout with Barbell Bench Press at a gym whose equipment lists Machine but not Barbell, and open **Swap** | Smith Machine Bench Press says "needs a Smith machine, which this gym's list can't confirm" and is never shown as available |
+| L.6 | Open a workout or program you made before today | Unchanged: the same exercises, sets and history |

@@ -14,6 +14,7 @@ const BASE = target.baseUrl;
 const ORIGIN = new URL(BASE).origin;
 const LOG = process.env.STUB_LOG_FILE;
 const run = Date.now();
+const withCheckDigit = (body) => { let s = 0; for (let i = 0; i < body.length; i++) s += Number(body[body.length - 1 - i]) * (i % 2 === 0 ? 3 : 1); return body + ((10 - (s % 10)) % 10); }; // a valid GTIN (FOOD-261-5)
 const hits = (re) => (LOG && fs.existsSync(LOG) ? fs.readFileSync(LOG, "utf8").split("\n").filter((l) => re.test(l)).length : NaN);
 
 function client() {
@@ -90,18 +91,18 @@ test("global budget: OFF search capped at 10/min for the whole app, reported as 
 test("per-user limit on barcode/resolve: 6 product lookups per minute → 429 with Retry-After", async () => {
   const before = hits(/api\/v2\/product/);
   for (let i = 0; i < 6; i++) {
-    const r = await users.p5.get(`/api/foods/barcode/${String(900000000000 + i)}`); // unknown → provider 404
+    const r = await users.p5.get(`/api/foods/barcode/${withCheckDigit(String(90000000000 + i))}`); // unknown → provider 404
     assert.equal(r.status, 404, `lookup ${i + 1}`);
   }
-  const over = await users.p5.get("/api/foods/barcode/900000000099");
+  const over = await users.p5.get(`/api/foods/barcode/${withCheckDigit("90000000009")}`);
   assert.equal(over.status, 429);
   assert.equal(over.body.details.kind, "user_rate_limited");
   assert.ok(Number(over.headers.get("retry-after")) > 0, "Retry-After header set");
-  const resolve = await users.p5.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: "900000000098" });
+  const resolve = await users.p5.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: withCheckDigit("90000000008") });
   assert.equal(resolve.status, 429, "resolve shares the same product budget");
   assert.equal(hits(/api\/v2\/product/) - before, 6);
   // Another user is unaffected.
-  assert.equal((await users.p6.get("/api/foods/barcode/3017624010966")).status, 200);
+  assert.equal((await users.p6.get("/api/foods/barcode/3017624010961")).status, 200);
 });
 
 test("backoff: a provider 429 with Retry-After stops calls for everyone until it expires", async () => {
@@ -120,11 +121,11 @@ test("backoff: a provider 429 with Retry-After stops calls for everyone until it
 });
 
 test("backoff: 3 consecutive provider failures open the circuit", async () => {
-  // p6 has product budget left; barcode 0000000000500 → provider 500.
-  const before = hits(/product\/0000000000500/);
-  for (let i = 0; i < 3; i++) assert.equal((await users.p6.get("/api/foods/barcode/0000000000500")).status, 502);
-  const r = await users.p6.get("/api/foods/barcode/0000000000500");
+  // p6 has product budget left; barcode 0000000000505 → provider 500.
+  const before = hits(/product\/0000000000505/);
+  for (let i = 0; i < 3; i++) assert.equal((await users.p6.get("/api/foods/barcode/0000000000505")).status, 502);
+  const r = await users.p6.get("/api/foods/barcode/0000000000505");
   assert.equal(r.status, 503);
   assert.equal(r.body.details.kind, "unavailable");
-  assert.equal(hits(/product\/0000000000500/) - before, 3, "4th lookup not sent to the provider");
+  assert.equal(hits(/product\/0000000000505/) - before, 3, "4th lookup not sent to the provider");
 });

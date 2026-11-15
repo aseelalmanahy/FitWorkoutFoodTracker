@@ -783,3 +783,94 @@ ChatGPT's review listed these as missing. **Each was checked in the code first, 
 | Implementation complexity | S alongside reminders |
 | Dependencies | Reminder system |
 | Privacy and security | Settings and push subscriptions are personal data, included in export and deletion. Notification text stays generic |
+
+## Food Architecture V2.6.1: product review (2026-11-10)
+
+**What this is:** the read-only `product-strategy-agent`'s review, run under CLAUDE.md. **It isn't approval:** the owner approved V2.6.1 for implementation, not for deployment, and decides everything below.
+
+**Agent's access:** it couldn't read the `-ux2` worktree, so it worked from a brief and the main checkout's code.
+
+| Part | Verdict | What was done about it |
+|---|---|---|
+| **The schema-independent stage** (resolver, revision binding, edit versions, barcode choice behind `FOOD_RESOLVER_V2`) | **MODIFY**, P2 | **Applied:**<br>• the changed-food refusal reloads the food in place and says what changed; nothing is saved without a fresh Add;<br>• an edit retried after its answer was lost succeeds when the entry already has those values;<br>• the wording "in another tab or on another device";<br>• an edit keeping the same serving keeps its logged grams;<br>• the person's own food is listed first, and rounding differences (within max(1, 5%)) aren't a conflict;<br>• UPC-E codes validate;<br>• the check digit gates only the provider lookup, never the person's own foods.<br>**Not yet applied:**<br>• binding to the chosen serving only, not the whole food;<br>• stale marking on the non-barcode paths;<br>• the same in-place reload for `serving_removed`;<br>• moving test fixtures to valid GTINs before the flag is turned on |
+| **The migration stage** (FoodRevision, per-serving profiles, LogReceipt) | **POSTPONE**: per-serving profiles P2 if the beta shows a need; LogReceipt "leaning REJECT", as it duplicates the derived-key idempotency | Designed only (`docs/architecture/FOOD_V2.6.1_MIGRATION_PLAN.md`); **not applied**. Owner decision |
+| **`FOOD_RESOLVER_V2`** | Keep it off until fixtures use valid GTINs, tests run with it on and off, and the owner accepts the UI | Off by default |
+
+## CR-0014 (2026-11-10): release scope narrowed to barcode and manual search
+
+**Owner's decision (directive CR-0014), not a new feature.** The product-strategy agent wasn't run: this narrows scope and fixes defects; the only UI change is the order the owner asked for (Scan barcode, then Search food). The earlier review's conditions for `FOOD_RESOLVER_V2` are now met except the last: valid GTIN fixtures (done), tests with the flag on and off (done), **the owner's acceptance of the UI (pending)**.
+
+## CR-0018 (2026-11-10): real iPhone feedback, product review
+
+**What this is:** the read-only `product-strategy-agent`'s review of CR-0018, run under CLAUDE.md. **It isn't approval:** the owner decides everything below. **Process note:** the review ran after items 1–5 were built (uncommitted), not before as `DEVELOPMENT_WORKFLOW.md` asks. Its changes were applied before the final build. The agent couldn't read the `-ux2` worktree, so it worked from a brief.
+
+| Item | Verdict | What was done about it |
+|---|---|---|
+| P0/P1 "Your own version" of a packaged food | **MODIFY**, P1, MVP essential. Prefilled nutrients could be stored as a different serving's values ("85 g figures as 87 g") | **Applied:**<br>• changing the serving size clears every nutrient the person hasn't typed; at the record's size, its values return<br>• the record's values stay shown as a reference<br>• "Still the record's values: …" lists what wasn't retyped<br>• offered only for packaged records (Open Food Facts, USDA Branded)<br>• servings per container accepts decimals<br><br>**Not done:**<br>• opening an existing version instead of making another, since custom foods can't be edited (follow-up)<br>• a "Your version" label in the barcode choice; the person's food is already listed first, as "My food" |
+| P2 units and diary wording | **BUILD**, P2 | **Applied:**<br>• labelled "US fluid ounces" / "fl oz (US)"<br>• missing calories read "kcal not reported", never 0 |
+| P3 swipe Edit/Delete | **BUILD**, P3 | **Applied:**<br>• one row open at a time<br>• scrolling closes an open row<br>• actions hidden while closed<br><br>**Owner to check:** a swipe at the screen edge doesn't trigger Safari's back/forward |
+| P4/P5 import by columns, review screen | **BUILD** (fixes silent loss of 10 of 15 exercises) | **Applied:**<br>• a read summary ("Read N exercises in M days; K pieces of text …")<br>• added rows start empty<br>• regression tests for one list with right-aligned sets, and two non-day columns<br><br>**Note:** the agent read plan import as POSTPONE in main's `FEATURE_DECISIONS.md`. In `-ux2` it's the Phase 3 import already built and reviewed in earlier rounds; the owner confirms its status |
+| P4b "Count 1 hold per set" | **MODIFY: remove.** It's the app's number, counted as real repetitions in progress and records | **Removed.** The hint now says the app counts repetitions only, and whatever is entered counts as repetitions. Timed exercises are a **known gap**, needing a duration field (a migration and its own review) |
+| P6 full-screen camera | **BUILD**, P2 | **Applied:**<br>• the camera stops while the page is hidden, and on close<br>• typed entry works without camera access<br><br>**Owner to check** on the iPhone |
+| P7 calorie calculator | **POSTPONE** (future) | **Not built.** `docs/qa-evidence/CR-0018/CALORIE_CALCULATOR_PROPOSAL.md` records the verdict. The earlier option-B specification is out of date (TD-03, TD-12, J-06, R-02, R-12, `stage-a.test.ts`) |
+
+**Preview sign-up (owner's decision, not a product feature):** the owner asked to sign up on the private phone preview. Approved: "This is just my phone it is local I'm the only one using it, you can allow it." It opens only on that preview: `--open-signup`, `fitdb_test_isolated`, a private `*.ts.net` HTTPS origin, and Funnel off. Independent security review: see `REVIEW_RESPONSE.md`.
+
+## CR-0018 reconciliation (2026-11-10): incorrect provider nutrition, product review before implementation
+
+**What this is:** the `product-strategy-agent`'s review of the owner's reconciliation directive, run **before** this scope was built. Recommendations only: the owner decides. The agent couldn't read the `-ux2` worktree.
+
+| Item | Verdict | What was done |
+|---|---|---|
+| Energy consistency check | **MODIFY**, P1, MVP essential (the severe warning only) | **Applied:**<br>• protein and fat only (carbs excluded: polyols, erythritol and allulose are carbs with ~0 kcal);<br>• runs only when calories, protein and fat are all reported (a missing value is never read as 0);<br>• per 100 g/ml for records;<br>• "usually supplies about N", never "at least";<br>• the weight rule dropped (`implausibleNutrients` already does it);<br>• the "too high" note only in the entry form;<br>• search badge "Values contradict each other".<br><br>**Not merged** with `energy_macro_mismatch` (label scans), which serves another situation (OCR'd values, both directions). Recorded as debt |
+| "Nutrition incorrect?" and the corrected version | **MODIFY**, P2. The agent proposed "Doesn't match your package?" for Open Food Facts and a neutral action for USDA | **The owner's directive names "Nutrition incorrect?", so that label stays,** on every provider record. Inside it:<br>• Open Food Facts: "Create a corrected version" and "Report it";<br>• USDA: "Make my own version", with Report only when the check fires.<br><br>**Applied:**<br>• a self-contradicting record prefills **no** nutrient, not even fibre;<br>• the openfoodfacts.org link only for records from the real provider, in a new tab, with no referrer and an outside-site note |
+| "Report it" through beta feedback | **MODIFY**, P3, beta only | **Applied:**<br>• the wording says it won't change the record, with the Open Food Facts link first;<br>• only the record's public facts are sent, nothing from the diary (tested);<br>• prefix "Food data:" (no new category: that's an enum, so it would need a migration);<br>• a browser prefill only, with no new server code |
+| Linking the version through `dataType` | **MODIFY**, P2 | **Applied:**<br>• the server writes the link only after finding the record, provider-made and trusted, by source and code; otherwise 400;<br>• a client-sent `dataType` is ignored;<br>• one strict reader (`^Correction:(OPEN_FOOD_FACTS\|USDA):\d{1,20}$`);<br>• `dataType` in `sameFood`;<br>• the link is dropped when the barcode moves off an Open Food Facts product;<br>• the provenance detail keeps "No one has independently checked them".<br><br>**Not applied:** the badge keeps "My corrected version", the directive's own term, because the detail line says the values are the person's. **Debt:** two proper columns at the next Food migration |
+| Barcode resolution | **MERGE** | **Applied:**<br>• one decision function (`decideAmong`, `ownFirst` in `resolver.ts`) used by the V2 resolver and the legacy route: the person's versions first, newest first, then the provider's; one chosen only when all agree;<br>• the person's own foods are still found when Open Food Facts fails (tested).<br><br>**Callers in `-ux2`:** `barcode-scan.tsx`, which already handles the choice |
+| Editing a custom food | **MODIFY**, P2 | **Applied:**<br>• PATCH `/api/foods/{id}` (own CUSTOM only, else 404);<br>• no g↔ml change (400);<br>• bound to the content revision (409 `food_changed` with the current food);<br>• a repeated completed edit returns 200;<br>• the row is locked;<br>• servings updated in place;<br>• the same validation as create;<br>• the form says logged entries keep their values;<br>• an old entry keeps its snapshot after its serving is re-chosen (tested) |
+
+## CR-0020 addendum: exercise library expansion and manual workout fallback (product review, 2026-11-11)
+
+**Status: APPROVED by the owner on 2026-11-11, for the reviewed scope:** build the cap fix, shared matching with aliases, the picker in the import review, and by-hand entry with a New program start screen; then bring the owner the classification table before any built-in exercise is added; the equipment filter last, if time allows. The owner's answers: "Reviewed scope (Recommended)"; seeding `fitdb_test_isolated`: "Yes, after I approve the list". Proposed by ChatGPT, relayed by the owner (review 17). The product-strategy-agent reviewed it, using facts Claude Code verified in the `-ux2` worktree. The audit is in `docs/OUTSTANDING_REQUIREMENTS_REGISTER.md`, section 6.
+
+| Part | Recommendation | Priority | Why |
+|---|---|---|---|
+| The 200-row cap on `GET /api/exercises` (picker, its search, import matching) | **BUILD** (a bug fix) | P0 | Exercises past the 200th silently vanish. The unfiltered list should return everything the person can see; the `q` path stays bounded |
+| One shared name matcher (normalization, abbreviations, a small reviewed alias table) for picker search **and** import | **MODIFY** | P1 | Most listed failures are spacing, word order or abbreviations, not missing exercises. Each alias is `exact` or `suggest` (`suggest` by default); `exact` only for the same equipment and the same one- or two-side form, and unique across the library. "Leg Raises", and "RDL" once a dumbbell RDL exists, stay suggestions. Tests catch an alias that becomes ambiguous |
+| The import review's exercise choice | **MERGE** into the existing `ExercisePicker` | P1 | One search interface. Keep the import's save-on-Save behaviour: no custom exercise is created until Save |
+| "Enter the plan by hand" from every import failure, and one "New program" start screen (build the days here / group existing workouts / import a file) | **MODIFY** | P1 | The editor and its save path exist but can't be reached without a file. Reopening and editing stay on the existing pages; the schedule changes only if ticked |
+| Built-in library expansion | **MODIFY** | P2 | No "~113" target. First a disposition table for every candidate (add / alias of X / variant note / excluded as timed, assisted, band or enum / deferred as uncommon), approved by the owner. Rules: distinct movement; different equipment or one side versus both is a separate exercise; reps with load in kg; a truthful muscle and equipment in today's enums (OTHER is allowed; a wrong specific group isn't); common; a pattern shared by 2 or more, or an explicit "none". The seed only adds. Check people's own exercises for name clashes before seeding |
+| Equipment filter in the picker | **MODIFY** | P3 | Search matches equipment and muscle labels; then one compact equipment select |
+| Timed and distance exercises (Side Plank, Hollow Body Hold, Farmer's Carry…) | **POSTPONE** | — | Reps are required (1–100); needs the duration and distance migration (which would also fix Plank) |
+| Band-resisted built-ins; new Equipment or MuscleGroup values | **POSTPONE** | — | No honest load in kg; new values need a migration |
+| Assisted machines; grip or attachment variants as separate built-ins; single-member patterns; exercise instructions; user-defined aliases; "all ~110" as a goal | **REJECT** for now | — | Assistance would read as load (false records); variants split history; content ownership (open decision 11) is undecided |
+
+**Needs separate approval:** seeding `fitdb_test_isolated` (it backs the owner's phone preview). `fitdb_test` (demo) stays untouched; the demonstration would use the phone preview.
+
+**Noted by the reviewer:** this worktree contradicts two records on `main` (plan import shown as POSTPONED; curated substitutions as expert content "not proposed"). They need updating at merge. The scope shouldn't displace the pre-beta safeguards.
+
+## CR-0023 (2026-11-11): label-photo correction and workout-image import, product review and the owner's decisions
+
+**What this is:** the `product-strategy-agent`'s review of the owner's directive CR-0023, run **before** implementation, from a brief (it can't read the `-ux2` worktree), followed by the owner's final decisions the same day. The review is a recommendation; the decisions are the owner's. Full texts: `docs/qa-evidence/CR-0023/trace/critique-v2_1add61a7*.md` (review) and `docs/qa-evidence/CR-0023/DESIGN_V2.md` (the contract, with a disposition for every critique finding).
+
+| Item | Review verdict | Owner's decision | Applied as |
+|---|---|---|---|
+| Enable the on-device label reader on the private phone preview | **BUILD** (preview only) | F-5: enable the existing local reader if safe; no PaddleOCR, no model download | `LABEL_OCR=local` in `scripts/qa-phone-preview.cjs` |
+| Photo as the primary correction button | **MODIFY**: unjustified at a 17.5% read rate | F-1: **two equal options**, "Photograph nutrition label" and "Enter manually"; switching keeps what was entered | Two equal buttons; one correction draft shared by both editors |
+| Comparison of label and record | **MODIFY**: never assume a serving; don't call rounding gaps contradictions | F-3: correct normalization across per serving, per 100 g, per 100 ml, whole container, several servings; never g to ml | `src/lib/food/compare.ts` |
+| Barcode identity check on the photo | **MODIFY**: low yield; "match" is not verification | (directive: check identity where possible) | Kept small, existing decoder only, wording "same barcode as the product you scanned" |
+| Required confirmation | **BUILD** | F-2: both paths need explicit confirmation | Required tick on both, fixed "the app can't verify a label" line |
+| "Photo-backed" vs "unverified manual" classification | **MODIFY**: not a trust tier; both are the person's unchecked entry | F-2: **no "verified" badge; per-field origin shown; existing corrections never classified as typed; no misuse of `Food.dataType`; persistence only through an approved migration** | Per-field origin in the review and saved confirmation only. **Nothing stored.** `MIGRATION_PROPOSAL.md` pending approval |
+| Photos never stored | **BUILD** | (directive: process and delete) | Unchanged: read in memory, discarded; no retention feature |
+| Label reader fixes with the current engine | **MODIFY**: time-box; held-out run once; report coverage, not only zero wrong | F-5: report detected, missed, wrong, seconds, memory; don't hide poor coverage | F7 in the contract |
+| Nutrients the app can't store | (noted) | F-6: an explicit architecture gap; not discarded silently, not persisted falsely; additive schema proposal only | A sentence in the review; proposal document |
+| Several readings of a workout image, cross-checked | **MODIFY**: correlated readings are not confidence; show every row seen | W-4: no silent change of a number; show uncertainty or require confirmation | Disagreement → empty with its reason; low recognizer confidence → confirm with one tap |
+| Parser hardening; columns as days | **BUILD** (state the default in the summary) | W-4 | OCR mode only; columns are days only with a heading row |
+| More aliases | **MODIFY**: an alias is still an automatic choice; show it | W-3: auto-select only safe, unambiguous matches; easy inline resolution | Exact only where the text names one exercise and its equipment; the rest are one-tap suggestions; the plan's text stays on every row |
+| Compact, day-by-day review | **BUILD**, trimmed | W-1, W-2, W-5: populated days, compact rows, optional fields on edit; same program model and save path | W5 in the contract |
+
+**Review's priorities, recorded:** label-photo correction MODIFY, P1, MVP essential; workout image review MODIFY, P2, post-MVP. The owner sets both as P0 acceptance requirements; the owner's priority stands.
+
+**Review's conditions:** no trust tier (applied); a read-rate floor before photo-first (moot: equal options); nothing saved unseen (applied: every day is listed before Save, and record values kept in a manual correction are marked); `dataType` is at its limit (applied: nothing added); pre-beta safeguards stay first (unchanged).
+
+**Pending the owner's approval, not built:** the additive migration for per-field provenance and for the ten label nutrients (`docs/qa-evidence/CR-0023/MIGRATION_PROPOSAL.md`); a stronger recognition engine (PaddleOCR trial or the paid reader).

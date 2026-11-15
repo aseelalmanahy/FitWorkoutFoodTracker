@@ -3,14 +3,14 @@ import { requireProfile } from "@/lib/server/profile";
 import { getIndividualPlans, getPrograms } from "@/lib/server/programs";
 import { getSchedule } from "@/lib/server/stats";
 import { scheduleExceptions } from "@/lib/active-program";
-import { WEEKDAYS_SHORT } from "@/lib/time";
+import { WEEKDAYS_SHORT, weekPos } from "@/lib/time";
 import { PageHeader } from "@/components/ui";
 import { Page } from "@/components/page";
 import { ProgramManager } from "@/components/workouts/program-manager";
 
 export const metadata = { title: "Program" };
 
-const weekdaysOf = (slots: { weekday: number }[]) => (slots.length ? slots.map((s) => WEEKDAYS_SHORT[s.weekday]).join(", ") : "Not scheduled");
+const weekdaysOf = (slots: { weekday: number }[]) => (slots.length ? [...slots].sort((a, b) => weekPos(a.weekday) - weekPos(b.weekday)).map((s) => WEEKDAYS_SHORT[s.weekday]).join(", ") : "Not scheduled");
 
 export default async function ProgramPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ add?: string }> }) {
   const { id } = await params;

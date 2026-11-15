@@ -6,9 +6,18 @@ import { _resetGuard } from "./guard";
 import { SingleFlight, searchKey } from "./http";
 import { _resetUsdaCache, searchUsda } from "./usda";
 import { _resetOffCache, searchOff } from "./openfoodfacts";
-import { SEARCH_CANDIDATES, SEARCH_SHOWN, searchFoods } from "./service";
+import { _resetFoodLookups, SEARCH_CANDIDATES, SEARCH_SHOWN, searchFoods } from "./service";
 
-const db = vi.hoisted(() => ({ prisma: { food: { findMany: vi.fn() } } }));
+// CR-0015: a barcode search now reads PostgreSQL first and stores what the provider returns, so the cached-row lookup
+// and the upsert are faked too (nothing is saved: these are in-memory doubles).
+const db = vi.hoisted(() => {
+  let stored: Record<string, unknown> | null = null;
+  const tx = {
+    food: { upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => (stored = { ...create, id: "food-1", userId: null })), findUniqueOrThrow: vi.fn(async () => ({ ...stored, servings: [] })) },
+    foodServing: { findMany: vi.fn(async () => []), create: vi.fn(async () => ({})), update: vi.fn(), deleteMany: vi.fn() },
+  };
+  return { tx, prisma: { food: { findMany: vi.fn(), findUnique: vi.fn() }, $transaction: vi.fn(async (run: (t: typeof tx) => unknown) => run(tx)) } };
+});
 vi.mock("@/lib/server/db", () => ({ prisma: db.prisma }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -26,6 +35,8 @@ beforeEach(() => {
   process.env.OFF_BASE_URL = "https://off.test";
   _resetUsdaCache(); _resetOffCache(); _resetGuard();
   db.prisma.food.findMany.mockReset().mockResolvedValue([]);
+  db.prisma.food.findUnique.mockReset().mockResolvedValue(null);
+  _resetFoodLookups();
   calls = [];
   gate = null;
   usdaFoods = [usdaFood(1, "Milk, whole")];

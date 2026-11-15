@@ -32,6 +32,8 @@ export interface PdfPageSummary {
   reading: PageReading;
   /** The page's text lines, each as its cells (phase 3 reads workout plans from them). Empty for a scanned page. */
   lines: PageLine[];
+  /** CR-0018: the page's text pieces with their positions, so a plan laid out in columns can be read column by column. */
+  items: TextItem[];
 }
 
 export interface PdfSession {
@@ -122,7 +124,8 @@ export async function openPdf(pdfjs: PdfLibrary, bytes: Uint8Array, extraOptions
       total += chars;
       if (chars > limits.maxTextCharsPerPage || total > limits.maxTextCharsTotal) throw new PdfError("too_much_text");
       const lines = linesFromTextItems(reading);
-      pages.push({ number, reading: readPage(lines), lines });
+      const items = reading.filter((i) => typeof i.str === "string" && i.str.trim() !== "").map(({ str, transform, width, height }) => ({ str, transform, width, height }));
+      pages.push({ number, reading: readPage(lines), lines, items });
     }
 
     return {

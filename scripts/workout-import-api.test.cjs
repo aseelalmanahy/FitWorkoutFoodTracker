@@ -144,6 +144,171 @@ test("a retried save with the same key returns the first one's plans and makes n
   assert.equal(await prisma.workoutProgram.count({ where: { userId: user.id } }), 1);
 });
 
+test("D16: a retry carrying changes made after a lost answer is refused, names the saved program, and changes nothing", async () => {
+  const { user, c } = await newUser("d16");
+  const body = { programName: "P", schedule: true, days: [{ name: "A", weekday: 4, exercises: [ex(bench.id)] }, { name: "B", weekday: null, exercises: [ex(squat.id)] }] };
+  const key = { "Idempotency-Key": `d16-${run}-abcdefghijklmnop` };
+  const first = await c.post("/api/workouts/import", body, key);
+  assert.equal(first.status, 200);
+  // The answer was lost: the same save again is the same save, and says what it scheduled the first time.
+  const same = await c.post("/api/workouts/import", body, key);
+  assert.equal(same.status, 200);
+  assert.equal(same.body.repeated, true);
+  assert.deepEqual(same.body.scheduled, [{ name: "A", weekday: 4 }], "the first save's schedule, not \"wasn't changed\"");
+  const before = await counts(user.id);
+  const stored = async () => (await prisma.templateExercise.findMany({ where: { template: { userId: user.id } }, orderBy: [{ template: { programPosition: "asc" } }, { position: "asc" }] })).map((e) => [e.targetSets, e.targetRepsMin, e.targetRepsMax, e.targetWeightKg, e.notes]);
+  const original = await stored();
+  // Edited in between: sets, a weight, a note, a day removed, the program renamed, the schedule turned off.
+  const edits = [
+    { ...body, days: [{ ...body.days[0], exercises: [ex(bench.id, { targetSets: 5 })] }, body.days[1]] },
+    { ...body, days: [{ ...body.days[0], exercises: [ex(bench.id, { targetWeightKg: 60, notes: "Pause" })] }, body.days[1]] },
+    { ...body, days: [body.days[0]] },
+    { ...body, programName: "Renamed" },
+    { ...body, schedule: false },
+  ];
+  for (const edited of edits) {
+    const r = await c.post("/api/workouts/import", edited, key);
+    assert.equal(r.status, 409, JSON.stringify(edited));
+    assert.equal(r.body.details.reason, "idempotency_conflict");
+    assert.equal(r.body.details.program.id, first.body.program.id, "it names the program that was saved");
+    assert.match(r.body.error, /weren't saved/);
+  }
+  assert.deepEqual(await counts(user.id), before, "nothing made, nothing scheduled");
+  assert.deepEqual(await stored(), original, "nothing overwritten");
+  assert.equal(await prisma.workoutProgram.count({ where: { userId: user.id } }), 1);
+  // Saving the changes on purpose, as a separate program, is a new key.
+  const separate = await c.post("/api/workouts/import", edits[0], { "Idempotency-Key": `d16b-${run}-abcdefghijklmnop` });
+  assert.equal(separate.status, 200);
+  assert.notEqual(separate.body.program.id, first.body.program.id);
+  assert.equal((await prisma.templateExercise.findFirst({ where: { templateId: separate.body.templates[0].id } })).targetSets, 5);
+});
+
+test("D16: a retry of a save with a new exercise is the same save", async () => {
+  const { user, c } = await newUser("d16new");
+  const body = { programName: "N", days: [{ name: "A", weekday: null, exercises: [{ newExercise: { name: "Zercher Carry", primaryMuscle: "FULL_BODY", equipment: "BARBELL" }, targetSets: 3, targetRepsMin: 1, targetRepsMax: 1 }] }] };
+  const key = { "Idempotency-Key": `d16n-${run}-abcdefghijklmnop` };
+  assert.equal((await c.post("/api/workouts/import", body, key)).status, 200);
+  const again = await c.post("/api/workouts/import", body, key);
+  assert.equal(again.status, 200);
+  assert.equal(again.body.repeated, true);
+  assert.equal(await prisma.exercise.count({ where: { userId: user.id } }), 1);
+});
+
+test("D16 (review 2): saves sent at the same time with one key make one program and one new exercise; a different payload racing it is refused, never written over it", async () => {
+  const { user, c } = await newUser("d16race");
+  const body = { programName: "Race", schedule: true, days: [{ name: "A", weekday: 1, exercises: [ex(bench.id), { newExercise: { name: "Race Carry", primaryMuscle: "FULL_BODY", equipment: "BARBELL" }, targetSets: 3, targetRepsMin: 1, targetRepsMax: 1 }] }] };
+  const key = { "Idempotency-Key": `d16r-${run}-abcdefghijklmnop` };
+  const same = await Promise.all(Array.from({ length: 5 }, () => c.post("/api/workouts/import", body, key)));
+  assert.deepEqual(same.map((r) => r.status), [200, 200, 200, 200, 200], JSON.stringify(same.map((r) => r.body)));
+  assert.equal(new Set(same.map((r) => r.body.program.id)).size, 1, "every answer names the same program");
+  assert.equal(same.filter((r) => r.body.repeated === false).length, 1, "exactly one of them saved it");
+  assert.deepEqual(await counts(user.id), { templates: 1, slots: 1, exercises: 1 }, "one plan, one schedule slot, one new exercise");
+  assert.equal(await prisma.workoutProgram.count({ where: { userId: user.id } }), 1);
+
+  // Two different payloads at once with one new key: whichever lands first is saved; the other is refused, and the
+  // stored values are exactly the saved one's.
+  const key2 = { "Idempotency-Key": `d16r2-${run}-abcdefghijklmnop` };
+  const a = { programName: "Race 2", days: [{ name: "A", weekday: null, exercises: [ex(bench.id, { targetSets: 3 })] }] };
+  const b = { programName: "Race 2", days: [{ name: "A", weekday: null, exercises: [ex(bench.id, { targetSets: 6 })] }] };
+  const [ra, rb] = await Promise.all([c.post("/api/workouts/import", a, key2), c.post("/api/workouts/import", b, key2)]);
+  assert.deepEqual([ra.status, rb.status].sort(), [200, 409], JSON.stringify([ra.body, rb.body]));
+  const won = ra.status === 200 ? a : b;
+  const saved = ra.status === 200 ? ra.body : rb.body;
+  const stored = await prisma.templateExercise.findMany({ where: { template: { programId: saved.program.id } } });
+  assert.deepEqual(stored.map((x) => x.targetSets), [won.days[0].exercises[0].targetSets]);
+  assert.equal(await prisma.workoutProgram.count({ where: { userId: user.id, name: "Race 2" } }), 1);
+});
+
+test("WI-D16b (review GR-0007): a retry that changes a created exercise's muscle or equipment is refused; nothing is changed", async () => {
+  const { user, c } = await newUser("d16b");
+  const carry = (over = {}) => ({ newExercise: { name: "D16b Carry", primaryMuscle: "FULL_BODY", equipment: "BARBELL", ...over }, targetSets: 3, targetRepsMin: 1, targetRepsMax: 1 });
+  const body = (over) => ({ programName: "B", days: [{ name: "A", weekday: null, exercises: [carry(over)] }] });
+  const key = { "Idempotency-Key": `d16b-${run}-abcdefghijklmnop` };
+  const first = await c.post("/api/workouts/import", body(), key);
+  assert.equal(first.status, 200);
+  const same = await c.post("/api/workouts/import", body(), key);
+  assert.equal(same.status, 200);
+  assert.equal(same.body.repeated, true, "the same values are the same save");
+  for (const change of [{ primaryMuscle: "CHEST" }, { equipment: "DUMBBELL" }, { name: "d16b carry", primaryMuscle: "BACK" }]) {
+    const r = await c.post("/api/workouts/import", body(change), key);
+    assert.equal(r.status, 409, JSON.stringify(change));
+    assert.equal(r.body.details.reason, "idempotency_conflict");
+    assert.equal(r.body.details.program.id, first.body.program.id);
+  }
+  const mine = await prisma.exercise.findMany({ where: { userId: user.id } });
+  assert.deepEqual(mine.map((x) => [x.name, x.primaryMuscle, x.equipment]), [["D16b Carry", "FULL_BODY", "BARBELL"]], "nothing changed, nothing more made");
+  assert.equal(await prisma.workoutProgram.count({ where: { userId: user.id } }), 1);
+});
+
+test("CR-0022 (review F3): a new exercise named like an existing one with another muscle or equipment is refused, never silently replaced; nothing is saved", async () => {
+  const { user, c } = await newUser("f3");
+  const owned = await prisma.exercise.create({ data: { userId: user.id, name: "Owned Press", primaryMuscle: "SHOULDERS", equipment: "DUMBBELL" } });
+  const body = (rows) => ({ programName: "F3", days: [{ name: "A", weekday: null, exercises: rows.map((newExercise) => ({ newExercise, targetSets: 3, targetRepsMin: 8, targetRepsMax: 8 })) }] });
+  const before = await counts(user.id);
+  // The person's own exercise, with another muscle and equipment.
+  const own = await c.post("/api/workouts/import", body([{ name: "owned press", primaryMuscle: "CHEST", equipment: "BARBELL" }]));
+  assert.equal(own.status, 409, own.text);
+  assert.equal(own.body.details?.reason ?? own.body.reason, "exercise_exists");
+  assert.match(own.body.error ?? own.text, /Owned Press.*one of your exercises.*Shoulders.*Dumbbell/);
+  // A built-in one (Lat Pulldown is BACK, CABLE).
+  const built = await c.post("/api/workouts/import", body([{ name: "lat pulldown", primaryMuscle: "SHOULDERS", equipment: "MACHINE" }]));
+  assert.equal(built.status, 409, built.text);
+  assert.match(built.body.error ?? built.text, /Lat Pulldown.*in the exercise library.*Back.*Cable/);
+  // The same new name twice in one save, with different values.
+  const twice = await c.post("/api/workouts/import", body([{ name: "Zottman Curl", primaryMuscle: "BICEPS", equipment: "DUMBBELL" }, { name: "zottman curl", primaryMuscle: "FOREARMS", equipment: "DUMBBELL" }]));
+  assert.equal(twice.status, 400, twice.text);
+  assert.deepEqual(await counts(user.id), before, "nothing saved");
+  assert.deepEqual(await prisma.exercise.findUnique({ where: { id: owned.id }, select: { primaryMuscle: true, equipment: true } }), { primaryMuscle: "SHOULDERS", equipment: "DUMBBELL" });
+  // Review (CR-0022): the database's case-insensitive match is ILIKE, where "_" and "%" are wildcards. A name with them
+  // is its own exercise: never a library one in its place ("Lat_Pulldown" with Lat Pulldown's values), never refused.
+  const wild = await c.post("/api/workouts/import", body([{ name: "Lat_Pulldown", primaryMuscle: "BACK", equipment: "CABLE" }]));
+  assert.equal(wild.status, 200, wild.text);
+  const made = await prisma.exercise.findFirst({ where: { userId: user.id, name: "Lat_Pulldown" } });
+  assert.ok(made, "made as the person's own exercise");
+  const stored = await prisma.templateExercise.findFirst({ where: { templateId: wild.body.templates[0].id } });
+  assert.equal(stored.exerciseId, made.id, "not Lat Pulldown");
+  const created = await c.post("/api/exercises", { name: "Lat%", primaryMuscle: "BACK", equipment: "CABLE" });
+  assert.equal(created.status, 200, created.text);
+  const clash = await c.post("/api/exercises", { name: "LAT%", primaryMuscle: "BACK", equipment: "CABLE" });
+  assert.equal(clash.status, 409, "the same name in another case is still a duplicate");
+});
+
+test("WI-D16b: an exercise the save reused (the person's own, or the library's) with the same muscle and equipment: reused, never duplicated or changed, and a retry is the same save", async () => {
+  const { user, c } = await newUser("d16breuse");
+  const owned = await prisma.exercise.create({ data: { userId: user.id, name: "Owned Press", primaryMuscle: "SHOULDERS", equipment: "DUMBBELL" } });
+  const body = () => ({ programName: "R", days: [{ name: "A", weekday: null, exercises: [
+    { newExercise: { name: "owned press", primaryMuscle: "SHOULDERS", equipment: "DUMBBELL" }, targetSets: 3, targetRepsMin: 8, targetRepsMax: 8 },
+    { newExercise: { name: "barbell bench press", primaryMuscle: "CHEST", equipment: "BARBELL" }, targetSets: 3, targetRepsMin: 8, targetRepsMax: 8 },
+  ] }] });
+  const key = { "Idempotency-Key": `d16br-${run}-abcdefghijklmnop` };
+  const first = await c.post("/api/workouts/import", body(), key);
+  assert.equal(first.status, 200, first.text);
+  const stored = await prisma.templateExercise.findMany({ where: { templateId: first.body.templates[0].id }, orderBy: { position: "asc" } });
+  assert.deepEqual(stored.map((x) => x.exerciseId), [owned.id, bench.id], "reused, not duplicated");
+  const again = await c.post("/api/workouts/import", body(), key);
+  assert.equal(again.status, 200);
+  assert.equal(again.body.repeated, true);
+  assert.deepEqual(await prisma.exercise.findUnique({ where: { id: owned.id }, select: { primaryMuscle: true, equipment: true } }), { primaryMuscle: "SHOULDERS", equipment: "DUMBBELL" });
+  assert.equal(await prisma.exercise.count({ where: { userId: user.id } }), 1);
+});
+
+test("WI-D16b concurrency: saves racing on one key that differ only in a new exercise's muscle: one is saved, the other refused, and the exercise is the saved one's", async () => {
+  const { user, c } = await newUser("d16brace");
+  const body = (muscle) => ({ programName: "M", days: [{ name: "A", weekday: null, exercises: [{ newExercise: { name: "Race Row", primaryMuscle: muscle, equipment: "CABLE" }, targetSets: 3, targetRepsMin: 10, targetRepsMax: 12 }] }] });
+  const key = { "Idempotency-Key": `d16bc-${run}-abcdefghijklmnop` };
+  const [a, b] = await Promise.all([c.post("/api/workouts/import", body("BACK"), key), c.post("/api/workouts/import", body("BICEPS"), key)]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409], JSON.stringify([a.body, b.body]));
+  const won = a.status === 200 ? "BACK" : "BICEPS";
+  const mine = await prisma.exercise.findMany({ where: { userId: user.id } });
+  assert.deepEqual(mine.map((x) => [x.name, x.primaryMuscle]), [["Race Row", won]]);
+  // And five identical ones at once: one exercise, one program.
+  const key2 = { "Idempotency-Key": `d16bc2-${run}-abcdefghijklmnop` };
+  const five = await Promise.all(Array.from({ length: 5 }, () => c.post("/api/workouts/import", { ...body("BACK"), programName: "M2", days: [{ ...body("BACK").days[0], exercises: [{ ...body("BACK").days[0].exercises[0], newExercise: { name: "Race Row Two", primaryMuscle: "BACK", equipment: "CABLE" } }] }] }, key2)));
+  assert.deepEqual(five.map((r) => r.status), [200, 200, 200, 200, 200]);
+  assert.equal(await prisma.exercise.count({ where: { userId: user.id, name: "Race Row Two" } }), 1);
+  assert.equal(await prisma.workoutProgram.count({ where: { userId: user.id, name: "M2" } }), 1);
+});
+
 test("UI-01: a program can be renamed, reordered and ungrouped; plans, schedule and logged workouts are kept", async () => {
   const { user, c } = await newUser("prog");
   const r = await c.post("/api/workouts/import", { programName: "Full Body", schedule: true, days: [
@@ -273,7 +438,10 @@ test("a plan's screenshot is read as text on the server, with nothing stored; ot
   const before = await counts(user.id);
   const r = await c.post("/api/workouts/import/ocr", png, { "Content-Type": "image/png" });
   assert.equal(r.status, 200, r.text);
+  // CR-0023 (U-c2): the image is read several times and compared. A clean screenshot leaves nothing in doubt, so the
+  // answer is the text alone, with no mark in it; `doubts` is only there when a reading is unsure of something.
   assert.deepEqual(Object.keys(r.body), ["text"]);
+  assert.doesNotMatch(r.body.text, /\[\?(?:sets|reps|weight|rest|day)\]/, "nothing is marked as unread in a clean screenshot");
   assert.match(r.body.text, /Bench Press/i);
   assert.match(r.body.text, /4\s*x\s*6/i);
   assert.deepEqual(await counts(user.id), before, "reading stores nothing");
@@ -341,4 +509,38 @@ test("UI-05B/05C: an individual plan is added at a chosen place without copies; 
   // Added back to where it was.
   const back = await c.call("PATCH", `/api/programs/${pid}`, { templateIds: [upper.id, lower.id] });
   assert.deepEqual(back.body.program.templates.map((t) => t.name), ["Upper", "Lower"]);
+});
+
+test("CR-0020 (X-2): the exercise list without a search is complete past 200, and never another person's; a search stays bounded", async () => {
+  const { user, c } = await newUser("cap");
+  const other = await newUser("capother");
+  await prisma.exercise.create({ data: { userId: other.user.id, name: `Zz other ${run}`, primaryMuscle: "CORE", equipment: "OTHER" } });
+  const builtIn = await prisma.exercise.count({ where: { userId: null } });
+  const own = 205; // more than 200 of the person's own: past the old cap, and more than a bounded search returns
+  await prisma.exercise.createMany({ data: Array.from({ length: own }, (_, i) => ({ userId: user.id, name: `Mine ${String(i).padStart(3, "0")} ${run}`, primaryMuscle: "OTHER", equipment: "OTHER" })) });
+  await prisma.exercise.create({ data: { userId: user.id, name: `Zzz last ${run}`, primaryMuscle: "OTHER", equipment: "OTHER" } });
+  const all = await c.call("GET", "/api/exercises");
+  assert.equal(all.status, 200, all.text);
+  assert.equal(all.body.exercises.length, builtIn + own + 1, "every built-in and every one of the person's own");
+  assert.ok(all.body.exercises.length > 200);
+  assert.equal(all.body.exercises.at(-1).name, `Zzz last ${run}`, "the last one by name is there (it was cut at 200 before)");
+  assert.equal(all.body.exercises.some((e) => e.userId === other.user.id), false, "never another person's");
+  const searched = await c.call("GET", `/api/exercises?q=${encodeURIComponent(`${run}`)}`);
+  assert.equal(searched.status, 200);
+  assert.equal(searched.body.exercises.length, 200, "a search on the server stays bounded");
+});
+
+test("CR-0020: a program built by hand is the person's own (not \"Imported\"), schedules nothing, and the source is checked", async () => {
+  const { user, c } = await newUser("hand");
+  const days = [{ name: "Push", weekday: null, exercises: [ex(bench.id)] }, { name: "Pull", weekday: null, exercises: [ex(squat.id)] }];
+  const hand = await c.post("/api/workouts/import", { programName: `By hand ${run}`, days, source: "hand" });
+  assert.equal(hand.status, 200, hand.text);
+  const saved = await prisma.workoutProgram.findUnique({ where: { id: hand.body.program.id }, include: { templates: { orderBy: { programPosition: "asc" } } } });
+  assert.deepEqual([saved.origin, saved.templates.map((t) => t.name)], ["manual", ["Push", "Pull"]]);
+  assert.deepEqual(hand.body.scheduled, []);
+  assert.equal(await prisma.scheduleSlot.count({ where: { userId: user.id } }), 0, "the schedule isn't touched");
+  const file = await c.post("/api/workouts/import", { programName: `From a file ${run}`, days });
+  assert.equal(file.status, 200, file.text);
+  assert.equal((await prisma.workoutProgram.findUnique({ where: { id: file.body.program.id } })).origin, "import", "without a source, it's an import, as before");
+  assert.equal((await c.post("/api/workouts/import", { programName: "Bad", days, source: "robot" })).status, 400);
 });

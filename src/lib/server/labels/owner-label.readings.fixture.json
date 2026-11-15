@@ -1,0 +1,221 @@
+{
+ "_about": "CR-0023 (F-c8, F7): raw text the on-device recognizer gave for the owner's package label, copied from docs/qa-evidence/CR-0023/before/label-owner-raw-ocr.txt and docs/qa-evidence/CR-0023/trace/label-owner-{rules-widths,variants,cropped}-raw*.txt (recorded 2026-11-11, before the change); croppedEnlarged: the photo cropped to its panel, read at the panel path's enlargements too (docs/qa-evidence/CR-0023/after/label-reader-step-d-owner-raw-ocr.txt, 2026-11-11, with F7.4). Text only: the photo itself is never committed. Printed on the label: 5 servings per container; serving size 4oz (112g); calories 170; total fat 6g; total carbohydrate 5g; dietary fiber 1g; protein 23g.",
+ "panelReadings": [
+  {
+   "what": "reading | grey at 1206 px",
+   "text": "Nutrition Facts| REAL F¢\n5 servings per container\n\nServing size                   doz (1 129)\n\nAmount Per Serving\n\nCalories              170\n——————\n\nest          % Daily Value*\n\nTowiFatbg 8%\n\n~ Saturale j Fal 0.59 EEE\" 3%\nCholesterol 60m _   w%\nSodium 310mg SE ale     13%\nTotal Carbohydrate 5g              2%\n\"Dietary Fer 1g if          4%\n\n“chides 7 Ae Sugars    p=       0%                            tc\n\nProten 2\n\n——— TT TaT—\n\nVitamnDOmeg              0%\n\nCalcium 40mg                        4%\n\nIron 03mg                         2%\n\nrami ———o¢| ContactUs@\nR—— TT —————\n\nINGREDEXTS: Chicken Breast with Rib Meat.\n\n- Ohoigea Flour, Whey Protein                1. OPEN bag\noncentrate. a1, Paprika, Onion Powder.                            :\n\nGare Powder, Back Pepper, Whole Egg.                 - Microwave\nse n Grapeseed ON, Safflower Of,                 3. TURN strij\n\nurfower 0d, andor Non\n\nCONTAINS: WILK_ EGG.                               ENJOY!\n\nDistributed by Real Good Food Co. LLC\n\nCherry Hl. WJ 08002                                   1"
+  },
+  {
+   "what": "reading | lines alone at 1206 px",
+   "text": "5 servings per container\nSenvingsize_    doz (1129)\nAmount Per Serving\nCalories 170\nTotal Fat 6g        ]                               8%\nTotal Carbohydrate 5g                 2%\nProten 235\npeiaior Mero | 1 OfENibeg"
+  },
+  {
+   "what": "reading | rules removed at 1206 px",
+   "text": "Nutrition Facts| REAL F¢\n5 servings per container\ning si                doz (11\nAmount Per Serving\ncalories 170\nove\nTotal Fat 69                          8%\nSaturated Fat 0.59                      3%\nCholesterol 60mg                        20%\nSodium 310mg                          13%\nTotal Carbohydrate 59                    2%\nDietary Fier 1g                        4%\nToiSuganly _____\nincludes Og Added Sugars           0%                             tc\nPownzis\na —\nViamoDOmeg ~~ 0%\nColcumdomg ~~~ 4%\nWon0dmg 0 2%\nCE —    ContactUs@\nwey od cores bo ay at 1 ns      de\n1 SC for general mutrion advice                                                                |\n—_—\nINGREDBNTS: Chicken Breast with Rib Meat\nWater. Cnckoea Flour, Whey Protein                  1. OPEN bag\nConoentitz 52, Paprika, Onion Powder,                       :\nGare Pvc, Back Pepper, Whole Eg,        |      2. Microwave\nFred in Gapeseed O1, Safflower Oi,         3. TURN strij\nSurfows Ol. andor Non-GMO Canola Oil         te         &\nDsvbsely RloodfoodCo. LIC |\nChen Hl. NJ 08002                                                      ‘"
+  },
+  {
+   "what": "reading | grey at 1056 px",
+   "text": "Nutrition Facts| REAL F¢\n5 servings per container\n\nAmount Per Serving\n\nCalories              170\nDaly Va”\n\nTotal Fat6g   -   EE\n\n“SatvaledFat0Sg 3%\n\nEholesterol 60mg _ BB wn\nSodum3iomg 13%\nTowiCabohydrate5g 2%\n\n“Deenfoely 4%\n\nProtein 23g\n\n| ean RRS\n\nViamnDOmes ~~ 0%\n\nCalcumdomg 4%\n\niron 0.3mg                   2%\nrename] ContactUs@\nTTT —————\n\nINGREDENTS: Chicken Breast with Rib Meat\n\nWater (nckoea Flour, Whey Protein                1. OPEN bag\nConcentrate S21, Paprika, Onion Powder.                           i\n\nGarfe Powder, Black Pepper, Whole Egg.              & Microwave\nFred Gages 4, Safflower 0,                      3. TURN strij\nSurfower Oi. andor Non-GMO Canola Oil.                      temperatu\nCONTAINS: MILK, EGG.                           ENJOY!\n\nDistriuted by Real Good Food Co. LLC\n\nChey Hi WJ 08002                                             :"
+  },
+  {
+   "what": "reading | lines alone at 1056 px",
+   "text": "5 servings per container\nAmount Per Serving\nCalories 170\n\n“Sa “Saturated Fat 059           3%\nProtein 23g\nWate Ocgafiow Whey Poten ~~~ | 1. OPEN bag"
+  },
+  {
+   "what": "reading | rules removed at 1056 px",
+   "text": "Nutrition Facts| REAL F¢\nservings per container\ndoz (11\n\nServing size _ —\n\nCalories      LAS\n——    % Daily Vaiue®\nTotal Fat 6g               8%\n\nSaturated Fat 0.50                            3%\n\nTrans Fal 0g\nCholesterol 60mg            20%\nSodium 310mg             13%\nTotal Carbohydrate 59          2%\n\nDietary Foor 1g            4%\n\nTotal Sugars \\g\n\nIncludes 0g Added Sugars      0%              tc\n\nProtein23g    Sh\n\n     —        —\n\nVitamin D Ome            0%\n\nCalcium 40mg             4%\n\nIron 0.3mg              2%  C   t\n\nPotassum 300mg          =| ContactUs@\n|\n+The Daly Value (DV) tells you how much a nutrient in a           TT.\nSara me |          |\nNGRDENS Chicken Breast wth Rb Meat, |\n\nWater Oroioea Flour. Whey Protein               1. OPEN bag\nConcentrate Sat, Paprika, Onion Powder,        2. Microw,\nGari Pvc Back Pepper, Whole Egg.      -\nFred i Grapeseed OR, Safflower OF,           3. TURN strij\nSurbove OL. nd Non-GMO Canola 0. |     temperaty\nCONTANS MLK, G5.             | ENJOY!\n\nDistributed by. Rea Good Food Co, LLC        CT]\nChery Hl IJ 08002                           LU"
+  },
+  {
+   "what": "reading | grey at 905 px",
+   "text": "Nutrition Facts] REAL F¢\n5 servings per container\nServing size                 doz (1 129)\nAmount Per Serving\nCalories              170\nA we\nTomfatbg 8%\n“SawatedFal0Sg 0 3%\nholesterol 60mg _  EEE\nSodum3tomg 13%\nTowiCatohydrateSg ~~ 2%\nWe etary = TI.      4%\nProtein 239\nsr mr e—\nVitamin DOmeg                0%\nCalcumdbmg ~~ 4%\nTron 0.3mg                         2%\nren ——| ContactUs@\n——T ee ——————\nINGREDENTS: Chicken Breast with Rib Meat\n- ickgea Four, Whey Protein                 1. OPEN bag\noncentraie. S21, Paprika, Onion Powder,                             i\nGare Powder, Back Pepper, Whole Egg.                 2 Microwave\nFried in Grapeseed ON, Safflower Oil,                      3. TURN strij\nSurfowe 01. andlor Non-GMO Canola Oil,                     temperaty\nCONTI: MLK, EGG.                              ENJOY!\nDisirted by. Rea Good Food Co. LLC\nChey Hi WJ 0802                                                J"
+  },
+  {
+   "what": "reading | lines alone at 905 px",
+   "text": "5 servings per container\nServing I.           doz (1 129)\nAmount Per Serving\nCalories 170\n\nProtein 239\na iialir Wer | 1 OF"
+  },
+  {
+   "what": "reading | rules removed at 905 px",
+   "text": "Nutrition Facts] REAL F(\n\n5 servings per container\n\nServing —— f= (112g)\n\nAmount Per Serving      ==\n\nCalories 170\n\n———— Sea\n\nTotal Fat 6g         8%\n\nSaturated Fat 0.59                           3%\n\nCholesterol 60mg    20%\n\nSodium 310mg        13%\n\nTowlCamohydrate sy 2%\n\nDietary Fer 1g       4%\n\nToalSugasly\n\nIncludes 0g Added Sugars   0%         tc\n\nProten 23g    EES\n\ncc\n\nViamnDOmg ~~ 0%\n\nColcumdomg ~~ 4%\n\nMon03mg ~~ 0 2%\n\nFam o| ContactUs@\n\n00 Va (OV ws you row ma net           pr\na   |\n\nINGREDBNTS: Chicken Breast with Rib Meat, |    Lani\n\nWater, Chsgea Flour, Whey Protein              1. OPEN bag\n\nConcentra Sat. Paprika, Onion Powder,\n\nGach Bock Pope, Whoe Egg, | > Microwave\n\nFred in Grapeseed OW, Safiower Oi,      3. TURN strij\n\nSudowe OL andlor Non-GMO Canola OL. |    tu\n\nCONTAINS: WILK, EGG.        |  ENJOY!\n\nDevbsedby RlbondfoodCo.lC ~~ [~"
+  },
+  {
+   "what": "reading | black and white at 1206 px",
+   "text": "2 ahr w         LL      Se\nNutrition  Facts\n Amon! er Serving          1 70   |          MA  :\nCalories   |            rq\n| Tota =)                 oC   a   |      Arca\noo               200 |          a\nfon a          or\nh       |            i.               tc\nSree\n|\n:                   | ContactUs@\nfet A SA         1. OPEN bag\nCE Fe       2. Microwave\nDo TH eg             3. TURN strij\nSE Nem WT Tas          temperaty\n|\nCONTAINS MILK. £GG.                                      ENJOY!\n- } Si agingg NY                      '"
+  }
+ ],
+ "rulesRemoved": [
+  {
+   "what": "rules removed at 1005 px (2.5x)",
+   "text": "Nutrition Facts| REAL F¢\ndoz (1\nSevingsize doz (112g)\nAmount Per Serving\nCalories   170\n—    % Daily Value®\nTotal Fat 6g           8%\nSaturated Fat 0.59                            3%\n= Ta            20%\nSodium 310mg          13%\nTotal Carbohydrate 5g       2%\nDietary Fer 1g         4%\nTotal Sugars \\g\nIncludes 0g Added Sugars    0%           tc\nPrown2ig\nA  __]\nVitamin D Ome         0%\nCalcium 40mg         4%\nron 01            2%\nTm ——o| ContactUs@\nThe % Daly Vale (DV) ins you how much a nent i @            _— —\n| Rn  BR      Ny\n|\noo\nINGRJENS: Chicken Breast with Rb Meat,\nWater Ohigea Flour, Whey Protein             1. OPEN bag\nConcentra Sat, Paprika, Onion Powder,         :\nGach Back Peper, Whoe Egg. | > MICrOWave\nFed Gageseed OF, Satfower Oi,     ~~ 3. TURN strif\nSurfowe 01, andor Non-GMO Canola Oil.    temperatu\nCONTAINS: MILK, EGG.          |   ENJOY!\nDistt by Real Good Food Co, LLC    ST]\nChery Hl WJ 08002                    “"
+  },
+  {
+   "what": "rules removed at 804 px (2x)",
+   "text": "Nutrition Facts] REAL F¢\n5 servings per container                7\ndoz (1\nServing ooo — Aox( 129)\nAmount Per Serving\nCalories 170\n— sow\nTotal Fat 6               %\nSaturated Fat 0.5                           3%\nCholesterol 807g 20%\nTol CarbohydrateSg ~~ 2%\nDietary Fer 1g            %\n__InciudesOghooesSugars 0%              te\nPownzig    i\nLL               7\nViameDOmeg ~~ 0%\nCooumdomg ~~ 4%\nMon03mg ~~~ == 0 02%\nFon S07,     + | ContactUs@\npe\nSy        oo     |\nINGREDEXTS: Chicken Breast with Rib Meat,            Adm\nWater, Chea Flour, Whey Protein              1. OPEN bag\nConcent, 52, Paprika, Onion Powder,           :\nGari Powder, Back Pepper, Whole Egg.     2. Microwave\nFred in Grapeseed OF, Safflower Oi,              3. TURN strij\nSurfioue 01. andlor Non-GMO Canola Oil.     t      a\n|\nDisvutedy ea Good Food Co, LLC     —\nChery HI. NJ 03002             !            I"
+  },
+  {
+   "what": "rules removed at 704 px (1.75x)",
+   "text": "Nutrition Facts| REAL F¢\nBsenvingspercontainer |\nServingsize ~~ 4oz(112g)\nEE      —\nAmount Per Serving\nCalories     17 0\nee  % Daily Valo? |\nTowbatlg____ #%\nChoesteroléomg 20%\nSodum3tomg 13%\nToulConohydratesy ~~ 2%\nDietary Foor 1g       4%\n__ncdesyAeeSugas 0%        tc\nPownzdg  CR\nJ |\nViamnDoreg 0%\nCalcum 40mg       4%\nfron 0.\no_o ~   | ContactUs@\npre ot I\nwing of food contributes to 2 daly det 2000 calories a    I\n|e  pdt ||\nINGRIENS Chicken Breast with Rb Me, |\nWate or Flour, Whey Protein                   1. OPEN bag\nGt Bk Pr, Who pg   |  2. Microwave\nFred in Gapesed O, Safer Oi,      3. TURN strij\nSurbowe OL, andor Non-GMO Canola Oi     temperaty\nCONTANS: MIX, E66.          ENJOY!\n|\nDistrnted by. Rea Good Food Co, LLG   —   Ty\nChery Hi. WJ 0302       4"
+  },
+  {
+   "what": "rules removed at 603 px (1.5x)",
+   "text": "Nutrition Facts| REAL F¢\nGsevingsperconaner\nServing size     doz (112g)\nFount pe Serving        =\nCalories 170\nmT   Daily Valor’ |\nTowrae\nCholesterol 60mg         20%\nfodumstong 19%\nfoalCobohyomiesy 2%\n\nDietary For 1g         4%\n\nTotal Sugars \\y         —\n___ichdesOgAdGedSugars 0%          tc\nProtein 23g        a\n‘a              |\n\nVitamin D Omeg         0%\nCaicum 4mg         4%\n\n0.            2%\nmsn —o| ContactUs@\nRi Wm DR eR\n\n‘wring of food contrbutes 1 2 daly del. 2000 cares a  EE\n|e       |          |\n\nms    |\nINGREYBTS: Chicken Breast with Rib Meat,\nnc rie        1. OPEN bag\nConcentrate     Onion Powder,\nGute, Bk Pope, Wot Eg   |   2. Microwave\nFred Ggeseed OF, Safflower Oi,     ~~ 3. TURN strif\nStove OL, andr Non-GMO Canola Oi.      temperatu\nCONTAINS: WILK, EGG.            ENJOY!\nDisiued by: Fea Good Food Co. LLC    =         |\nCheny HL Wao          |         “\n\"     i"
+  }
+ ],
+ "exactCut": [
+  {
+   "what": "grey 2x psm4",
+   "text": "Nutrition Facts\n\n5 servings per container\n\nSodium 310mg\nToCwongaesy 2%\nDietary Fier\n\nTotal Suga\n\nValue (DV) tells you how much a nutrient in a\n00 contributes 1 a daly det 2.000 calories a\n5 0d for general nutron advice"
+  },
+  {
+   "what": "grey 2x psm6",
+   "text": ".\nNutrition Facts\nee ———\n5 servings per container\nServing size              doz (1 129)\nrho     170\nCalories\nEE ———————————\n* Daily Vaive®\nSaturated Fat 0.59 _                   3%\n“Tasfally\n_—\nCholesterol 50mg           20%\nSodium 310mg                  13%\nTou Canoydratesy 2%\nDietary Fer 1g                  4%\nTotal Sugars \\g\nProtein 239\nREECE FRR.\nIron 0.3mg                             2%    |\nPotassium 300mg                     6%\n+The Day Value (DV) tells you how much 2 trent nn a\nweg of food contributes 1 a dally det 2.000 calories a\nay 5 38 for general nutrition advice"
+  },
+  {
+   "what": "grey 2x psm11",
+   "text": "Nutrition Facts\n\n5 servings per container\n\nServing size           doz (129)\n\nAmount Per Serving\n\nCalories\n\n170\n\n% Daily Value*\n\nTotal Fat 60\n\nEY\n\nCholesterol 50mg\n\n13%\n\nSodium 310mg\n\nTotal Carbohydrate 59\n\nDietary Fiver\n\n4%\n\nTotal Suga\n\nincludes 0g Added\n\nSugars\n\nProtein 23g\n\nVitamin D Omg\n\n0%\n\nalcium 40\n\n4%\n\nIron 0\n\n2%\n\nPotassum\n\nVale (D\n\nfeds you how much a nurent in a\n\n00 contributes 1 a daly det 2.000 calories a\n\n5 0d for general nutron advice"
+  },
+  {
+   "what": "grey 3x psm4",
+   "text": "Nutrition Facts\n\n5 servings per container\n\nTotal Fat 6g\n\nSaturated Fat 0.5 _                _»\nas Fal Og\nCholesterol 60mg                 20%\nSodium 310mg                           13%\nTow Carbohydrate 2%\nDietary Fiver 19                       4%\n\nTotal Sugars \\g\n\n+The % Daly Value (DV) tells you how much 3 nutrent in a\nweg food contbutes © a daly det 2000 caiories a\n5 aa for general nutrtion advice"
+  },
+  {
+   "what": "grey 3x psm6",
+   "text": "Es\nNutrition Facts\n———————————————\n5 servings per container\nServing size                doz (1 129)\nlorie     17\nCalories        0\nEE ————————————\n% Daily Value®\nSatratedFatOSg = 3%\nFE\nCholesteoliomg 20%\nTotal CarbohydrateSg ~~ 2%\nTotalSugas'g ~~\nProtein 239\nsie ase)\nCalcium 40mg                           4%\nIron 0.3mg                                          2%      (\nPotassum 200mg                          6%\n+The % Daly Value (DV) tells you how much 3 nutrent in a\nweer of food contabudes © a daly det 2000 calories a\n“a 5 ad for general nutrition advice"
+  },
+  {
+   "what": "grey 3x psm11",
+   "text": "Nutrition Facts\n\n5 servings per container\n\nServing size          goz(iizg)\n\nAmount Per Serving\n\nCalories\n\n170\n\n% Daily Value®\n\nTotal Fat 6g\n\nSaturated Fat\n\nee eee\n\n=)\n\n-\n\ni\n\n=\n\na\n\nvy\n\n|\n\nCholesterol 60mg\n\nSodium 310mg\n\n13%\n\nTotal Carbohydrate 59\n\nDretary Fiver 1g\n\n4%\n\nTotal Sugars \\g\n\nncludes Og\n\nSugars                0%\n\nProtein 23g\n\nVitamin D Omeg\n\n0%\n\nCalcium 40\n\n4%\n\nIron 0.3mg\n\n2%\n\nPotassum\n\n6%\n\nTe % Daly Value (DV) tells you how much 2 natrent n a\n\nwher, of food contributes © a daly det 2 000 calories a\n\n“a 5 ad for general nutrition advice"
+  },
+  {
+   "what": "grey 4x psm4",
+   "text": "Nutrition Facts\n\nTotal Carbohydrate 59\nDietary Fier 1g                                              4%\nTotal Sugars \\g\n\nincludes 0g Added Sugars               0%\nProtein 239\n\n5 20d for general nutrition advice"
+  },
+  {
+   "what": "grey 4x psm6",
+   "text": "Nutrition Facts\ne—————————————\n5 servings per container\nAmount Per Serving                      1  7\nCalories        0\nJ ————\n* Daily Valve®\nSaturated Fat 0.59                       3%\n~ Tas Fallg\n—————————————————————————————\nBoeswoiiong 20%\nTowCatohydratesy 2%\nTotal Sugars \\g\nProtein 239\nEERE FE\nCalcium 40mg                              4%\nIron 0.3mg                                           2%       |\nPotassum 300mg                          6%\n~The * Dady Value (DV) tells you how much 2 natrent nn a\nweerg of food contributes 10 a daly det 2 000 calories 2\nWy 5 800 or general nutrion advice"
+  },
+  {
+   "what": "grey 4x psm11",
+   "text": "Nutrition Facts\n\n.\n\n5 servings per container\n\nServing size           doz (129)\n\nAmount Per Serving\n\nCalories\n\n170\n\n* Daily Valve®\n\nTotal Fat 69\n\nNY. [cP ageu na\n\n————————\n\n-Y\n\nCholesterol 60mg\n\nSodium 310mg\n\n13%\n\nTotal Carbohydrate 59\n\nDretary Fiber 1g\n\n4%\n\nTotal Sugars \\g\n\nincludes 0g Added Sugars               0%\n\nProtein 239\n\nitamin D Omog\n\n0%\n\nCalcium 4(\n\n4%\n\nIron 0.3mg\n\n2%\n\nPotassum\n\nay vale\n\nw\n\n00 contributes 1 a daly det 2000 calories a\n\nfeds you Now Much a nytrent n a\n\nWy 5 800 or general nutrion advice"
+  },
+  {
+   "what": "black and white (140) 3x psm6",
+   "text": "ag ®\nNutrition Facts\nes _— a\n5 sen GS oe’ container                  |\nServing size          40z (129)   |\nAmount Per Serving          1         |\nCalories               70   |\nCE\nDeny vae\nTowiFatic 8%\nJ: 1\nTholesterol LE Cw\nSodum lv: 13%\nTotal Carbohydrate 5;       2\nlevies as\nComm Cw\nProtein 23;\n|]\nVeam oe Tm                  0%\nCaic.m3img          4%\n[RE             Zo\nFlaten” re  CT 6%\nTe EE Ey Ek]\n.    TTT am et TM Lure"
+  },
+  {
+   "what": "black and white (Otsu) 3x psm6",
+   "text": "»\nNutrition Facts\n—\n5 servings per container\noe.     170\nCalories\nS——                   ~ Daily Vatue*\nTowFatsc 8%\nhosed mg 20%\nCel Fer ty                         4%\nToa Sugas’y\ninc aRS TX, ROY Sugars               0%\n—\nProtein 23g\n|]\nCalcum 40mg                           4%\n\\ron J dmg                                          2%      (\nPotassurm 300mg                        6%\nTe Tay ese Do otei gr tow ma ouvert 0 a\nWs ttaAes tg day de LC Sacred 8       |\nEAT Ned AUtrtOr ANCE"
+  },
+  {
+   "what": "rules removed 3x psm6",
+   "text": "|\nNutrition   Facts\n———— ee  ——\n5 servings per container i       |\n1\nperl                17\nCalories 170\n—————— Sa\nTowfateg 8%\n_SawratedFat0Sg 3%\nAT SERENE\nCholesterol 60mg                 20%\nSodium 310mg                  13%\nTotal CarbohydrateSg ~~ 2%\n_DenyFoertlg ~~ 4%\nTotal Sugars \\g       SR\nIncludes Og Added Sugars        0%\nProwin2dg ~~ 0\nC________ _]\nVitamin D Omg                 0%\nCalcium 40mg                  4%\nTron 0.3mg                    2%\n———\n“The * Day Value (DV) tes you how much 2 ntrent in a\n| Sere mn a ns\nny 5 and for general nutrion advice"
+  },
+  {
+   "what": "grey 3x psm6, not straightened",
+   "text": "[    .\nNutrition Facts\n5 servings per container\nServing size                      doz (1 129)\nAmount Per Serving                1 7\nCalories        0\n% Daily Value*\nTotal Fat 62                                           8%\nSaturated Fat 0.50                          3%\nSec TmCS————\nTrans Fat 00\nCholesterol 650mg                              20%\nSodium 310mg                                     13%\nTotal Carbohydrate 59                         2%\nDietary Fiver 19                                  4%\nTotal Sugars \\g\nincludes 0a Added Sugars                 0%\nProtein 230\nVitamin D 0meq                                  0%\nCalcium 40mg                                    4%\nJay  <®\nPotassium 300mg                               6%\n+The *% Daily Value (DV) feils you how much a nunent n a\nwréeg of food contributes to a dally det. 2/000 caiones 3         |\nta 5 58d for general nulntion advice"
+  }
+ ],
+ "croppedPhoto": [
+  {
+   "what": "orientation | 0° at 252 px",
+   "text": "Nutrition Facts\n5 servings per container\nserving size               doz (1120)\nmoon Fe Seng\nCalories              170\nEee EL\naay\nSirats 3%\nps\nBE T—\n —\nETE\nETI\nCT —\n| owsigesgas\nee —\na —\n1%\n —\nsun S07                 2"
+  },
+  {
+   "what": "reading | grey at 252 px",
+   "text": "Nutrition Facts\nSering size                doz (1 129)\nvee sev\nCalories                170\nAL SLA\nee SR\n\n[CT—                3\n Sahsaed F035)                   3\nEL\nosm 310mg                       5)\n| Total Carbohydrate 5g.                      2%\n[Dey Four ig                ~\n| Tot Suga\n\n‘Tnchu0es 0 hooed Sugars.          [3\nre\n—\nr=                     3\nCaloun. omg >a                    [2\nTonos                         =| |\nFl 5;      iY"
+  },
+  {
+   "what": "reading | lines alone at 252 px",
+   "text": "calories 170\nTotal Carbohydrate 59              2%"
+  },
+  {
+   "what": "reading | rules removed at 252 px",
+   "text": "Nutrition Facts\nSsevigsperconianer\nServing size    doz (1129)\n Amount pe senving       . |\nCalories     170\nsome]\nI I\nCSemimty ow\n[ray |\nCL EY\n[Sodium 310mg.        1%\nfocus 2a\nLT —\nToS\n| rossnmss ox\n| Proten 23g.\n[——       ox]\n| EE\nTL —— | 1]\nEE      3\nTTT\n| m——\"  |\nva"
+  },
+  {
+   "what": "reading | grey at 378 px",
+   "text": ":\nNutrition Facts\nINULTREFOS SSeS\n5 servings per container\nServing size              40z (1 129)\nAmount Per Serving\nCalories               170\na ———\nDuy ve\nSodumdtong 13%\nfowCototyoratesy 2%\nDeaioe’q 4%\nTotal Sugars 'g\n‘includes 0g Added Sugars          0%\nProtein 23g\nSr  — -  E——\nCalcium 40mg                    4%\nIron 0.3mg                       2%    |\nPosen 00m)                  6%\nwe of 0d conttutes boa aly det 2000 cores a   |\nrostral LL"
+  },
+  {
+   "what": "reading | lines alone at 378 px",
+   "text": "5 servings per container\n\nAmount Per Serving\nCalories 170\nProtein 239"
+  },
+  {
+   "what": "reading | rules removed at 378 px",
+   "text": "Nutrition Facts!\nEO  —_E\n5 servings per container\n\nServing size    doz (112g)\nLo           J\n‘Amount Per Serving    1\nCalories      70\newer\nLT OR\n‘Saturated Fat 0.59      3%\n“Tema\n Cholesterol 60mg       20%\nSodium 31        13%\nToniCototydratesy ~~ 2%\n| Dswnfbwlg ~~~ %\nTotal Sugars ly   a\n  Includes 0g Added Sugars   0%\n[=e     \"\n\n| Vitamin D Omog       0%)\nCalcun 40mg       5%\nTron 03mg       2%]\n| ess 0g      6%\n“The Duly Vat (DV) tes you how much a surest in 8 1\n| RaT a me——  |\nay 30 or general nutrion advice"
+  },
+  {
+   "what": "reading | black and white at 252 px",
+   "text": "Nutrition Facts\nseuss   Cio iz)\nCalories ’       170\nFan         Ce\npr               wn\nEST         |\n—"
+  }
+ ],
+ "croppedEnlarged": [
+  {
+   "what": "grey at 252 px",
+   "text": "Nutrition Facts\nSering size                doz (1 129)\nvee sev\nCalories                170\nAL SLA\nee SR\n\n[CT—                3\n Sahsaed F035)                   3\nEL\nosm 310mg                       5)\n| Total Carbohydrate 5g.                      2%\n[Dey Four ig                ~\n| Tot Suga\n\n‘Tnchu0es 0 hooed Sugars.          [3\nre\n—\nr=                     3\nCaloun. omg >a                    [2\nTonos                         =| |\nFl 5;      iY"
+  },
+  {
+   "what": "lines alone at 252 px",
+   "text": "calories 170\nTotal Carbohydrate 59              2%"
+  },
+  {
+   "what": "rules removed at 252 px",
+   "text": "Nutrition Facts\nSsevigsperconianer\nServing size    doz (1129)\n Amount pe senving       . |\nCalories     170\nsome]\nI I\nCSemimty ow\n[ray |\nCL EY\n[Sodium 310mg.        1%\nfocus 2a\nLT —\nToS\n| rossnmss ox\n| Proten 23g.\n[——       ox]\n| EE\nTL —— | 1]\nEE      3\nTTT\n| m——\"  |\nva"
+  },
+  {
+   "what": "grey at 378 px",
+   "text": ":\nNutrition Facts\nINULTREFOS SSeS\n5 servings per container\nServing size              40z (1 129)\nAmount Per Serving\nCalories               170\na ———\nDuy ve\nSodumdtong 13%\nfowCototyoratesy 2%\nDeaioe’q 4%\nTotal Sugars 'g\n‘includes 0g Added Sugars          0%\nProtein 23g\nSr  — -  E——\nCalcium 40mg                    4%\nIron 0.3mg                       2%    |\nPosen 00m)                  6%\nwe of 0d conttutes boa aly det 2000 cores a   |\nrostral LL"
+  },
+  {
+   "what": "lines alone at 378 px",
+   "text": "5 servings per container\n\nAmount Per Serving\nCalories 170\nProtein 239"
+  },
+  {
+   "what": "rules removed at 378 px",
+   "text": "Nutrition Facts!\nEO  —_E\n5 servings per container\n\nServing size    doz (112g)\nLo           J\n‘Amount Per Serving    1\nCalories      70\newer\nLT OR\n‘Saturated Fat 0.59      3%\n“Tema\n Cholesterol 60mg       20%\nSodium 31        13%\nToniCototydratesy ~~ 2%\n| Dswnfbwlg ~~~ %\nTotal Sugars ly   a\n  Includes 0g Added Sugars   0%\n[=e     \"\n\n| Vitamin D Omog       0%)\nCalcun 40mg       5%\nTron 03mg       2%]\n| ess 0g      6%\n“The Duly Vat (DV) tes you how much a surest in 8 1\n| RaT a me——  |\nay 30 or general nutrion advice"
+  },
+  {
+   "what": "grey at 756 px",
+   "text": "-\nNutrition Facts\n———————————————\n5 servings per container\nAmount Per Serving                     1  70\nCalories\n—                         * Daily Value*\nTr DR\nSodium 310mg                    13%\nTow CoobydrateSg 2%\nDietary Fiber 1g                 —\nIncludes 0g Added Sugars               0%\nIR. cried hai\nProtein 23g\n RSE PEE\nCalcium 40mg                         %\nron 0.9mg                             2%]\nPotassum 300mg                      6%\n+The * Davy Value (DV) tefls you how much 2 atrent in a\nwring of food contributes 10 a daly del 2.000 caries 2\nfy & 0 for general mutrion advice"
+  },
+  {
+   "what": "lines alone at 756 px",
+   "text": "5 servings per container\nGeos. 170\nCalories\n\nProtein 239"
+  },
+  {
+   "what": "rules removed at 756 px",
+   "text": "Nutrition Facts\nee — ee\n5 servings per container\n\nServing          doz (11\nSevingele doz (113g)\nAmount Per Serving          17\nCalories 170\nSa\nTotal Fat 6g                8%\nSaturated Fat 0.5¢            3%\nTrans Fat Og\n\nCholesterol 60mg             20%\n\nSodium 310mg              13%\n\nTotal Carbohydrate 59           2%\nDietary Fier 1g             4%\nTotal Sugars 1g\n\n| —\n\n|\n\n|| Vitamin D Omog                0%\nCalcwm 40mg              4%\nPessum30mg ~~ 6%\n\n So ———        3\n\n+The * Davy Value (DV) tes you how much 3 navent in a\n\n| Se mr a ns\nfy 5d for general nutrition advice"
+  },
+  {
+   "what": "grey at 662 px",
+   "text": "»\nNutrition Facts\n——————————————————\n5 servings per container\nSening size                 doz (1 129)\nlig    17\nCalories        0\n——— A i ete\n* Daily Value*\nSshrawdfal0Sg ~~ ¥%\nSodum 310mg      13%\nTosi CarbohydrateSg ~~ 2%\nDietary Fiver 1g                         =\nTom wmny\n__IncudesOghodedSugars 0%\nProtein 239\nSOE FT\n=\nIron 0.3mg                              2%     |\nPotassum 00mg                         6%\n+The * Daily Value (DV) tells you how much 3 nutrient in a\nwing of ood contributes © a daly det 2.000 calories a\nfay © 80 for general nutron advice"
+  },
+  {
+   "what": "lines alone at 662 px",
+   "text": "5 servings per container\n| Calories i           1 70\nTotal Carbohydrate 59              2%\nProtein 23g\nweng of 00d contributes 10 a dady det 2.000 calories a"
+  },
+  {
+   "what": "rules removed at 662 px",
+   "text": "Nutrition Facts\nPTE\n5 servings per container\nServingsize ~~ 40z (112g)\nE————————\nAmount Per Serving      170\nCalories ~~ 1/V\nTe\nTotal Fat 69        EE\nSaturated Fat 0.59         3%\nTrans Fat 0g\nCholesterol 60mg         20%\nSodium 310mg           13%\nTowCototydratesy 2%\nDietary Fiber 1g          4%\nTotal Sugars 1g        La\n(|_ Includes 0g Added Sugars     0%\n|| Protein 23g    oe   =\n|  oo  1\n|| Vitamin D Omog               0%\n| Calcium 40mg                 4%\n+The * Day Value (DV) tes you how much a natrent in a\nrT a  |\nfy 5 0d for general nutrion advice"
+  },
+  {
+   "what": "grey at 567 px",
+   "text": ".\nNutrition Facts\ni ame\n5 servings per container\nServing size               doz (1 20)\nOh ioe     17\nCalories         0\nEE ——————————\n* Daily Value*\nCholesterol 60mg                    20%\nToalCatohydratesy 2%\nDietary Fier 1g                     A\nTotal Von ON RRR SE\n__ncudesighotedSugars 0%\nProtein 23g\nSC ET =\nCalcium 40mg                         4%\nron 0.3mg                                        26]\nPotassum 00mg                     6%\n“The * Daly Value (DV) tes you how much 2 nrent n a\nwing of food contributes 10 a dally det 2.000 calories a\nny 5 ac for general mutriion advice"
+  },
+  {
+   "what": "lines alone at 567 px",
+   "text": "5 servings per container\n\nCalories 170\nProtein 239\nwring of ood contributes 10 a daly det 2.000 calories a"
+  },
+  {
+   "what": "rules removed at 567 px",
+   "text": "Nutrition Facts\nme ———\n5 servings per container\nSevingsze dox(i12g)\nFmontpeseving 170\nCalories 70\nTaam\nSwewrasly\nTras Fat 0g\nCholesterol 60mg         20%\nSodium 310mg          13%\nTotal Carbohydrate 5        2%\nDietary Fier 1g         4%\nTotal Sugars ig          2g\n(|__ Includes 0g Added Sugars    0%\n| Protein 239      ESE\nC      1\n(| Vitamin D Omeg               0%\n|| Calcium 40mg          4%\nTort           Ex\nol\n+The * Daly Value (DV) tes you how much 2 ntrent in 8\ner\nfay 5 3c for general nutron advice"
+  },
+  {
+   "what": "black and white at 252 px",
+   "text": "Nutrition Facts\nseuss   Cio iz)\nCalories ’       170\nFan         Ce\npr               wn\nEST         |\n—"
+  },
+  {
+   "what": "rules removed at 630 px",
+   "text": "Nutrition Facts\neo FTF\n5 servings per container\nSevingsize doz (112g)\nRe ——\ne170\nCalories ~~ 1 /\\\nCm\nTwig\nSaturated Fat 0.59        3%\nEy T_T\nGoeiwosong ao\nSodium 310mg          13%\nToulCartohydrateSg ~~ 2%\nDietary Fiber 1g         4%\nTotal Sugars \\g     ede\n|  Includes 0g Added Sugars    0%\na_i —\n|VtamnDOmeg 0%\n| Calum dmg          4%\nron 0.3mg           2%\n“The * Duly Value (DV) tes you how much 2 nent in a\neT\nfy © 2d for general nutron advice"
+  }
+ ]
+}

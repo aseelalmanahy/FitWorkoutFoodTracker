@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/server/db";
 import { requireProfile } from "@/lib/server/profile";
 import { getExerciseHistory, getMachinesUsedFor, visibleExercises } from "@/lib/server/workouts";
-import { compareToPrevious, computeRecords, RECORD_LABELS, summarizeSets, type RecordKind } from "@/lib/overload";
+import { compareToPrevious, computeRecords, RECORD_LABELS, summarizeSets, type RecordKind, type RecordValue } from "@/lib/overload";
+import { PrDetails, PrHelp } from "@/components/pr-details";
 import { formatLocalDate } from "@/lib/time";
 import { formatMass, formatVolume, massUnit, round, toDisplayMass } from "@/lib/units";
-import { Card, EmptyState, PageHeader, SectionTitle } from "@/components/ui";
-import { OverloadBadge, PrBadge } from "@/components/overload-badge";
+import { ButtonLink, Card, EmptyState, PageHeader, SectionTitle } from "@/components/ui";
+import { gymCountFor } from "@/lib/server/gym-compare";
+import { OverloadBadge } from "@/components/overload-badge";
 import { ExerciseChart } from "@/components/progress/exercise-chart";
 import { Page } from "@/components/page";
 
@@ -24,7 +26,7 @@ export default async function ExerciseProgressPage({ params, searchParams }: { p
 
   // Multi-gym: the shared history (no specific machine, including everything from before gyms) and each machine's
   // own history are kept apart: different machines aren't mechanically equivalent, so neither are their records.
-  const machines = await getMachinesUsedFor(user.id, exercise.id);
+  const [machines, gymCount] = await Promise.all([getMachinesUsedFor(user.id, exercise.id), gymCountFor(user.id, exercise.id)]);
   const machine = machineParam ? machines.find((m) => m.id === machineParam) : null;
   if (machineParam && !machine) notFound();
   const history = await getExerciseHistory(user.id, exercise.id, machine?.id ?? null);
@@ -41,12 +43,15 @@ export default async function ExerciseProgressPage({ params, searchParams }: { p
     reps: s.sum.totalReps,
   }));
 
-  const recordValue = (k: RecordKind, v: number) =>
-    k === "mostReps" ? `${v} reps` : k === "bestVolume" ? formatVolume(v, units) : formatMass(v, units);
+  const recordValue = (k: RecordKind, r: RecordValue) =>
+    k === "mostReps" ? `${r.value} rep${r.value === 1 ? "" : "s"}${r.set && r.set.weightKg > 0 ? ` at ${formatMass(r.set.weightKg, units)}` : ""}` : k === "bestVolume" ? formatVolume(r.value, units) : formatMass(r.value, units);
+  const recordHow = (k: RecordKind, r: RecordValue) =>
+    k === "bestE1rm" && r.set ? `${round(toDisplayMass(r.set.weightKg, units), 1)}×${r.set.reps}${r.set.reps === 1 ? ", actual weight" : ", Epley"}` : k === "bestVolume" && r.sets ? `${r.sets} working sets` : null;
 
   return (
     <Page width="wide">
-      <PageHeader title={exercise.name} subtitle={`${history.length} session${history.length === 1 ? "" : "s"} logged${machine ? ` on ${machine.name}` : ""}`} back="/progress" />
+      <PageHeader title={exercise.name} subtitle={`${history.length} session${history.length === 1 ? "" : "s"} logged${machine ? ` on ${machine.name}` : ""}`} back="/progress"
+        action={gymCount >= 2 ? <ButtonLink href={`/progress/${exercise.id}/compare`} variant="secondary" size="sm" data-testid="compare-gyms-link">Compare gyms</ButtonLink> : undefined} />
       {machines.length > 0 && (
         <nav aria-label="History context" className="mb-3 flex flex-wrap gap-1.5" data-testid="progress-contexts">
           <Link href={`/progress/${exercise.id}`} aria-current={!machine ? "page" : undefined} className={`rounded-full border px-3 py-1 text-xs ${!machine ? "border-accent bg-accent-soft font-semibold" : "border-line"}`}>No specific machine</Link>
@@ -75,16 +80,37 @@ export default async function ExerciseProgressPage({ params, searchParams }: { p
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-2">
             {(Object.keys(RECORD_LABELS) as RecordKind[]).map((k) => {
               const r = records.current[k];
+              if (k === "mostReps") {
+                // CR-0028A: the latest repetition PR, at its own weight, with the record it beat at that same weight.
+                const at = (reps: number) => `${reps} rep${reps === 1 ? "" : "s"}${r?.set && r.set.weightKg > 0 ? ` at ${formatMass(r.set.weightKg, units)}` : ""}`;
+                return (
+                  <Card key={k} className="p-3" data-testid="record-card" data-kind={k}>
+                    <p className="text-xs text-muted">Latest repetition PR</p>
+                    {r ? (
+                      <>
+                        <p className="num mt-0.5 text-lg font-bold" data-testid="rep-pr-value">{at(r.value)}</p>
+                        {r.previous != null && <p className="num text-xs text-muted" data-testid="rep-pr-previous">Previous: {at(r.previous)}</p>}
+                        <Link href={`/workouts/history/${r.sessionId}`} className="text-xs text-muted hover:underline" data-testid="rep-pr-date">Achieved: {formatLocalDate(r.date, tz, { month: "long", day: "numeric", year: "numeric" })}</Link>
+                      </>
+                    ) : (
+                      <p className="mt-0.5 text-sm text-muted" data-testid="rep-pr-none">None yet. Beat your reps at a weight you&apos;ve lifted before.</p>
+                    )}
+                    <p className="mt-1 text-[11px] text-muted">Each weight has its own record.</p>
+                  </Card>
+                );
+              }
               if (!r) return null;
               return (
-                <Card key={k} className="p-3">
+                <Card key={k} className="p-3" data-testid="record-card" data-kind={k}>
                   <p className="text-xs text-muted">{RECORD_LABELS[k]}</p>
-                  <p className="num mt-0.5 text-lg font-bold">{recordValue(k, r.value)}</p>
+                  <p className="num mt-0.5 text-lg font-bold" data-testid="record-value">{recordValue(k, r)}</p>
+                  {recordHow(k, r) && <p className="num text-xs text-muted">{recordHow(k, r)}</p>}
                   <Link href={`/workouts/history/${r.sessionId}`} className="text-xs text-muted hover:underline">{formatLocalDate(r.date, tz)}</Link>
                 </Card>
               );
             })}
           </div>
+          <PrHelp className="mt-2" />
           </section>
 
           <section className="min-w-0">
@@ -93,21 +119,22 @@ export default async function ExerciseProgressPage({ params, searchParams }: { p
             {[...summaries].reverse().map((s, i, arr) => {
               const prev = arr[i + 1];
               const cmp = compareToPrevious(prev ? prev.sum : null, s.sum);
-              const prs = records.prsBySession.get(s.sessionId) ?? [];
+              const prs = records.detailsBySession.get(s.sessionId) ?? [];
               const working = s.sets.filter((x) => !x.isWarmup);
               return (
                 <Link key={s.sessionId} href={`/workouts/history/${s.sessionId}`} className="block px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold">{formatLocalDate(s.date, tz, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</p>
-                    <div className="flex items-center gap-1.5">{prs.length > 0 && <PrBadge />}<OverloadBadge status={cmp.status} /></div>
+                    <div className="flex items-center gap-1.5"><OverloadBadge status={cmp.status} /></div>
                   </div>
                   <p className="num mt-1 text-sm text-muted">
                     {working.map((x) => (x.weightKg > 0 ? `${round(toDisplayMass(x.weightKg, units), 1)}×${x.reps}` : `${x.reps}`)).join(", ")}
                   </p>
                   <p className="num mt-0.5 text-xs text-muted">
                     {s.sum.workingSets} sets · {bodyweight ? `${s.sum.totalReps} reps` : formatVolume(s.sum.volumeKg, units)}
-                    {s.sum.bestE1rmKg != null && <> · e1RM {formatMass(s.sum.bestE1rmKg, units)}</>}
+                    {s.sum.bestE1rmKg != null && <> · Est. 1RM {formatMass(s.sum.bestE1rmKg, units)}</>}
                   </p>
+                  {prs.length > 0 && <PrDetails details={prs} units={units} />}
                 </Link>
               );
             })}

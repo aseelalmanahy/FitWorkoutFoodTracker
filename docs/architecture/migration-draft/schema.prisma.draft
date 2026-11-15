@@ -1,0 +1,114 @@
+// Food Architecture V2.6.1: the Prisma models matching food_v2_6_1.sql.draft. DRAFT, NOT in prisma/schema.prisma.
+// Merging these into prisma/schema.prisma and generating a migration needs the owner's explicit authorization.
+// Existing models gain only optional relations and nullable or defaulted fields; nothing existing is renamed or removed.
+
+enum NutritionBasis {
+  PER_100G
+  PER_100ML
+  PER_SERVING
+}
+
+/// An immutable revision of a food: a refresh that changes meaningful data adds one; none is ever updated.
+model FoodRevision {
+  id          String    @id @default(cuid())
+  foodId      String
+  number      Int
+  /// "rev_" + 24 hex: revisionOf() in src/lib/server/foods/revision.ts
+  fingerprint String
+  name        String
+  brand       String?
+  basisUnit   BasisUnit
+  origin      String?
+  fetchedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  food     Food               @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  profiles NutritionProfile[]
+  servings RevisionServing[]
+  entries  FoodEntry[]
+  receipts LogReceipt[]
+
+  @@unique([foodId, number])
+  @@unique([foodId, fingerprint])
+}
+
+/// Nutrition per 100 g, per 100 ml or per serving, as the source gave it, bound to one revision.
+/// The migration adds CHECK constraints this file can't express: NutritionProfile_serving_shape, NutritionProfile_non_negative.
+model NutritionProfile {
+  id            String         @id @default(cuid())
+  revisionId    String
+  basis         NutritionBasis
+  kcal          Decimal?       @db.Decimal(9, 3)
+  protein       Decimal?       @db.Decimal(9, 3)
+  carbs         Decimal?       @db.Decimal(9, 3)
+  fat           Decimal?       @db.Decimal(9, 3)
+  fiber         Decimal?       @db.Decimal(9, 3)
+  servingLabel  String?
+  servingAmount Decimal?       @db.Decimal(9, 3)
+  servingUnit   BasisUnit?
+  sourceValues  Json?
+
+  revision FoodRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@unique([revisionId, basis])
+}
+
+model RevisionServing {
+  id         String    @id @default(cuid())
+  revisionId String
+  label      String
+  amount     Decimal   @db.Decimal(9, 3)
+  unit       BasisUnit
+  isDefault  Boolean   @default(false)
+  position   Int       @default(0)
+
+  revision FoodRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@unique([revisionId, label])
+}
+
+/// One deliberate save, written in the same transaction as its FoodEntry. A retry finds it; a reused key with a
+/// different requestFingerprint is a conflict.
+model LogReceipt {
+  id                 String   @id @default(cuid())
+  userId             String
+  keyHash            String
+  requestFingerprint String
+  foodEntryId        String?
+  foodRevisionId     String?
+  createdAt          DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodEntry    FoodEntry?    @relation(fields: [foodEntryId], references: [id], onDelete: SetNull)
+  foodRevision FoodRevision? @relation(fields: [foodRevisionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, keyHash])
+  @@index([foodEntryId])
+}
+
+// Additions to existing models (shown as fields only):
+//
+// model Food {
+//   ...existing fields unchanged...
+//   revisions FoodRevision[]
+// }
+//
+// model FoodEntry {
+//   ...existing fields unchanged...
+//   foodRevisionId    String?
+//   editVersion       Int             @default(0)
+//   nutritionBasis    NutritionBasis?
+//   kcalPerServing    Decimal?        @db.Decimal(9, 3)
+//   proteinPerServing Decimal?        @db.Decimal(9, 3)
+//   carbsPerServing   Decimal?        @db.Decimal(9, 3)
+//   fatPerServing     Decimal?        @db.Decimal(9, 3)
+//   fiberPerServing   Decimal?        @db.Decimal(9, 3)
+//   foodRevision      FoodRevision?   @relation(fields: [foodRevisionId], references: [id], onDelete: SetNull)
+//   receipts          LogReceipt[]
+//   @@index([foodRevisionId])
+// }
+//
+// model User {
+//   ...existing fields unchanged...
+//   logReceipts LogReceipt[]
+// }

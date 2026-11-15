@@ -80,6 +80,27 @@ export function isLocalReviewServer(env: Env): boolean {
 const ALLOWLIST_ENTRY = /^[^\s@*,]+@[^\s@*,]+\.[^\s@*,]+$/;
 const allowlistEntries = (env: Env) => (env.REGISTRATION_ALLOWLIST ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
+/**
+ * CR-0018, the owner's decision (2026-11-10): "This is just my phone, it is local, I'm the only one using it, you can
+ * allow it." Sign-up may open on the owner's private phone preview, and nowhere else. It needs all of these:
+ * - a local test server (FIT_LOCAL_TEST_SERVER) on the isolated test database, fitdb_test_isolated, on this machine;
+ * - an HTTPS address on the owner's private tailnet (*.ts.net, no port, no path), as Tailscale Serve gives it;
+ * - FIT_TAILNET_PREVIEW_SIGNUP=1 and FIT_TEST_OPEN_REGISTRATION=1, set only by `scripts/qa-phone-preview.cjs --open-signup`, which refuses to start if
+ *   Tailscale Funnel (public exposure) is on.
+ * This is one deliberate opening the owner approved; it doesn't accept S-28's misconfiguration risk, which stays open.
+ * On this path "nobody could finish signing up" no longer holds: the script shows where each link is, so whoever uses
+ * this machine can finish. The app can't tell Serve from Funnel (both use the same name), so privacy rests on the
+ * script's Funnel checks and the tailnet's own access rules. Mail still only reaches a local folder.
+ */
+export function isTailnetPreviewSignup(env: Env): boolean {
+  if (env.FIT_TAILNET_PREVIEW_SIGNUP !== "1" || env.FIT_TEST_OPEN_REGISTRATION !== "1" || !isLocalTestServer(env)) return false;
+  const url = parseDatabaseUrl(env.DATABASE_URL);
+  if (!url || databaseName(url) !== "fitdb_test_isolated") return false;
+  let origin: URL;
+  try { origin = new URL(env.APP_ORIGIN ?? ""); } catch { return false; }
+  return origin.protocol === "https:" && isReviewOrigin(env.APP_ORIGIN);
+}
+
 export const registrationIsClosed = (env: Env = process.env) =>
   env.NODE_ENV === "production" && !(isLocalTestServer(env) && env.FIT_TEST_OPEN_REGISTRATION === "1");
 
@@ -94,7 +115,8 @@ const isLoopbackOrigin = (origin: string | undefined) => {
 
 /**
  * Whether anyone can register under the current legal documents. A draft keeps real registration shut. A designated
- * test database needs this machine's own origin as well, so a real host pointed at a local database named fitdb_test,
+ * test database needs this machine's own origin as well (or, CR-0018, the owner's private phone preview, exactly as
+ * isTailnetPreviewSignup above requires), so a real host pointed at a local database named fitdb_test,
  * with its real origin set, isn't exempt. Startup confirms that database's marker. One deliberate misconfiguration still
  * opens it: the test-server flag, a marked local fitdb_test, and no real origin set, behind a host others can reach. Its
  * mail only reaches a local file or nowhere, so nobody could finish signing up, S-28.
@@ -105,7 +127,7 @@ const isLoopbackOrigin = (origin: string | undefined) => {
  */
 export function noticeGateOpen(env: Env = process.env, notice: Notice = NOTICE): boolean {
   if (noticeIsFinal(notice)) return true;
-  if (isLocalTestServer(env)) return isLoopbackOrigin(env.APP_ORIGIN);
+  if (isLocalTestServer(env)) return isLoopbackOrigin(env.APP_ORIGIN) || isTailnetPreviewSignup(env);
   if (env.NODE_ENV !== "development" || !isLoopbackOrigin(env.APP_ORIGIN)) return false;
   const url = parseDatabaseUrl(env.DATABASE_URL);
   return !!url && !url.searchParams.has("host") && LOOPBACK.has(url.hostname) && databaseName(url) === DEVELOPMENT_DATABASE;
@@ -207,6 +229,7 @@ export function productionConfigProblems(env: Env = process.env): ConfigProblem[
 
   if (set(env, "FIT_LOCAL_TEST_SERVER")) add("test-server-flag", "FIT_LOCAL_TEST_SERVER is only for a test database on this machine.");
   if (set(env, "FIT_TEST_OPEN_REGISTRATION")) add("test-registration-flag", "FIT_TEST_OPEN_REGISTRATION is only for a test database on this machine.");
+  if (set(env, "FIT_TAILNET_PREVIEW_SIGNUP")) add("test-registration-flag", "FIT_TAILNET_PREVIEW_SIGNUP is only for the owner's phone preview on a test database on this machine.");
   if (set(env, "EXPOSE_DB_IDENTITY")) add("db-identity", "EXPOSE_DB_IDENTITY must not be set: it publishes the database's identity.");
   for (const key of AI_SETTINGS) if (set(env, key)) add("ai-enabled", `${key} must not be set: paid AI isn't approved.`);
   for (const key of STUB_SETTINGS) if (set(env, key)) add("stub-provider", `${key} must not be set: it's for stub providers.`);

@@ -232,3 +232,63 @@ All are in RA Parts 1, 8–11.
 | DOC-06 | Memory figures in older documents (1.5 GB, two exports at once, 250,000 rows) | Current: a 2 GB container, the heap at 768 MB, 50,000 rows, one export at a time (RA Part 9). Older figures are kept as history |
 | DOC-07 | QA-05, RC-08, T-14 statuses differ between TR and RA | RA Parts 10–11 are latest: QA-05 resolved, B1b passed, RC-08 test-only and monitored |
 | DOC-08 | Branding: "Forge" mentioned in PS and FD | The app and emails say FitWorkoutFoodTracker (TR:498, verified in code); the final name is still PS-Q4 |
+
+## Food Architecture V2.6.1 (owner directive, 2026-11-10)
+
+| ID | Decision | Basis |
+|---|---|---|
+| ARCH-V261-1 | Food Architecture V2.6.1 is the selected target design. Approved for implementation, not for deployment | Owner directive "ARCHITECTURE DIRECTIVE — FOOD V2.6.1" (recorded verbatim in CHATGPT_REVIEW_HISTORY.md, review 8) |
+| ARCH-V261-2 | Stage 1 (schema-independent code) is implemented. The unified resolver's barcode path is behind `FOOD_RESOLVER_V2`, off by default. Revision and edit-version bindings are optional API fields, so old clients keep today's behaviour | `docs/architecture/FOOD_V2.6.1_IMPLEMENTATION.md` |
+| ARCH-V261-3 | The Stage 2 migration is designed and **not applied**. It's kept out of `prisma/` | `docs/architecture/FOOD_V2.6.1_MIGRATION_PLAN.md`; the owner's authorization is required |
+| ARCH-V261-4 | Recognition engines (PaddleOCR, the paid reader): only an evaluation plan; nothing downloaded or sent | `docs/architecture/RECOGNITION_ENGINE_EVALUATION_PLAN.md` |
+
+## CR-0014: barcode and manual search (owner directive, 2026-11-10)
+
+| ID | Decision | Basis |
+|---|---|---|
+| CR14-D1 | This release has two food lookups: **barcode** and **manual search**. Label OCR, meal photos and PDF import are deferred, their code kept and hidden unless configured (they already were) | Owner directive CR-0014 (recorded verbatim in CHATGPT_REVIEW_HISTORY.md, review 9) |
+| CR14-D2 | Manual search is **not** routed through the resolver. The existing path (search, open the record, save bound to its revision) was verified against USDA and Open Food Facts and is correct | CR-0014 Task 2; `FOOD_ACCEPTANCE_MATRIX.md` |
+| CR14-D3 | `FOOD_RESOLVER_V2` stays **off by default**. It's on only on the isolated QA servers (3410/3411) and in the guarded runner with `GUARDED_FOOD_RESOLVER_V2=1`. Not on 3400, not in production. Turning it on anywhere else is the owner's decision | CR-0014 Task 1 |
+| CR14-D4 | An edit that changes the serving is bound to the food's revision; older clients keep the logged-grams rule | CR14-3 |
+| CR14-D5 | The timestamp edit protection is kept as it is; `editVersion` stays in the postponed migration | Review in BUG_TRACKER, CR-0014 |
+| CR14-D6 | Still postponed: the FoodRevision, RevisionServing and LogReceipt migrations, per-serving persistence, pg_trgm, new OCR engines, AI models and commercial databases. No migration was run | CR-0014 Task 4 |
+| CR14-D7 | The food screen leads with **Scan barcode**, then **Search food** | CR-0014 Task 6 |
+
+## CR-0015: database-first food lookup (owner directive, 2026-11-10)
+
+| ID | Decision | Basis |
+|---|---|---|
+| CR15-D1 | Barcodes: the person's own foods, then trusted fresh PostgreSQL records by any GTIN form, then a short-lived negative cache, then Open Food Facts. Several matching records are all offered; none is chosen | Owner directive CR-0015 (recorded verbatim in CHATGPT_REVIEW_HISTORY.md, review 10) |
+| CR15-D2 | Text search: the person's own foods, the fresh search cache, then the providers. Saved records are **not** mixed into a provider's answer (a few saved matches aren't the catalog); they're offered, labelled, only when the provider can't be searched | CR-0015 ("do not assume a few local matches represent the entire catalog") |
+| CR15-D3 | Caches stay in memory (search, 6 h / 1 h; negative, 15 min) and in PostgreSQL (records, 30 days). No Redis, no new table, no migration; a restart empties the memory caches | CR-0015 limits |
+| CR15-D4 | One provider request per record or search at a time per process; a joiner never inherits another person's own rate limit | CR15-1, CR15-5 |
+| CR15-D5 | `pg_trgm` stays postponed: the only unindexed query (the outage search) took 0.1 ms here and runs only during outages | `CACHE_PERFORMANCE_REPORT.md` |
+
+## CR-0018: real iPhone feedback (owner directive, 2026-11-10)
+
+| ID | Decision | Basis |
+|---|---|---|
+| CR18-D1 | A provider record that differs from the package is never corrected in place, and logged entries never change. The person makes their own version from it. Changing the serving size clears every value they haven't typed. The barcode resolver then offers both, choosing neither | CR-0018 P0/P1; product review MODIFY |
+| CR18-D2 | Fluid ounces (US, 29.574 ml) only for foods measured in ml; ounces only for foods measured in g; never g↔ml | CR-0018 P2; product review |
+| CR18-D3 | Timed exercises: repetitions are never filled in for a time. The "1 hold per set" button was removed. Duration support needs a migration and its own review | Product review MODIFY |
+| CR18-D4 | Plan import reads side-by-side columns only when two or more columns each hold their own exercises; any other layout reads as before | CR-0018 P4 |
+| CR18-D5 | **Supersedes the "never expose a test server" note on S-26/S-28 for one case only:** the owner's private phone preview may open sign-up (`qa-phone-preview.cjs --open-signup`). It requires: <br>• `fitdb_test_isolated` on loopback<br>• the three flags<br>• an HTTPS `*.ts.net` origin<br>• Funnel confirmed off at start and every 20 s<br><br>Links are printed only to an interactive terminal, otherwise as a file path. S-28's misconfiguration risk itself stays open | Owner's decision ("This is just my phone it is local I'm the only one using it, you can allow it"); independent security review: acceptable with changes, applied |
+| CR18-D6 | Calorie calculator: POSTPONED (Decision 9 stays A) | Product review POSTPONE |
+| CR18-D7 | A provider record is never changed by the app. A person's own version is a private CUSTOM food, linked to its record in `dataType` ("Correction:SOURCE:id"). The server writes the link only after finding a trusted record, and never drops it (where it came from). Debt: proper columns at the next Food migration | Reconciliation directive; product review MODIFY; independent test bug 4 |
+| CR18-D8 | The consistency check is protein and fat against calories (carbs excluded), run only with all three present, worded "about N". Severe contradictions are flagged everywhere and need a tick to save; they're never refused | Product review MODIFY |
+| CR18-D9 | Barcode choice: one rule (`decideAmong`, `ownFirst`) for both resolvers. Nothing is chosen when versions disagree | Product review MERGE; directive item 6 |
+| CR18-D10 | Reporting goes through beta feedback, prefixed "Food data:". It holds no diary data and says it changes nothing | Product review MODIFY |
+
+## CR-0020 (2026-11-10)
+
+| ID | Decision | Basis |
+|---|---|---|
+| CR20-D1 | A person's own food is matched by every GTIN form of a valid retail code (as typed, UPC-A, EAN-13, GTIN-14), on the legacy route, the V2 resolver and in search. A code with no valid check digit (a store's own) matches only as typed | Directive F-04 ("found by name and barcode"); the V2 resolver's existing rule |
+| CR20-D2 | Editing your own food, a changed serving size clears the values you haven't typed, says so, and restores them if the size is put back | Directive F-06; the same rule the product review set for corrected versions (CR-0018) |
+| CR20-D3 | Deleting your own food is in its edit sheet, behind a confirmation; logged entries keep their snapshot. No new product review: it completes the reviewed custom-food scope (directive F-05; the API already existed). Seeded demo foods can't be deleted through the API | Directive F-05; BUG-02 |
+| CR20-D4 | No further tuning of the on-device label reader in this round. It reproduces CR-0012's final results exactly, and the reader itself is the limiting stage. Next step, the owner's decision: an approved, measured PaddleOCR trial (a direct dependency and a model download) | CR-0012 §5; directive I-01 ("state the exact blocker and propose the smallest viable solution") |
+| CR20-D5 | The protected demo account isn't extended in CR-0020: the directive forbids modifying it, and the new behaviour works on any account (steps G.1–G.3 in the manual guide) | Directive Phase 10; CLAUDE.md demo rule, recorded as a conflict |
+| CR20-D6 | Exercise search and plan import share one matcher (`src/lib/exercise-search.ts`): normalization, a different spacing counts as the same name, abbreviations help search and rank suggestions only, and a reviewed alias table in code (`exercise-aliases.ts`). An `exact` alias (same equipment, same one- or two-side form, unique) chooses in import, which shows the plan's text; a `suggest` alias ("RDL", "Leg Raise", "Shoulder Press") only puts its exercises first. A test fails when an addition makes an exact alias ambiguous | Product review MODIFY; owner approved the reviewed scope |
+| CR20-D7 | A program built by hand saves through the import path with `source: "hand"`, stored with origin "manual" (as grouped programs already are), so it isn't shown as "Imported". No database change | Owner's choice: "Label hand-built programs 'manual'" |
+| CR20-D8 | The import editor gets "Add a day" (up to 14) and Move up / Move down; New program is a start screen; the grouping page moved to `/workouts/programs/new/group`, unchanged | Owner's choice: "An 'Add a day' button"; product review MODIFY |
+| CR20-D9 | Implemented in the main session: the project's model-router guard lets specialist agents write only inside the main project folder, not the `-ux2` worktree | Owner's choice: "You, in this session" |

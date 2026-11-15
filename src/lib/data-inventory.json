@@ -14,6 +14,7 @@
     "BodyMetric": "profile",
     "Exercise": "training",
     "WorkoutProgram": "training",
+    "ProgramRun": "training",
     "WorkoutTemplate": "training",
     "TemplateExercise": "training",
     "ScheduleSlot": "training",

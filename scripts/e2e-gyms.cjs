@@ -237,10 +237,10 @@ async function pickerDuringWorkout(page, engine) {
 
   await page.getByRole("button", { name: "Add exercise" }).click();
   await search.fill("Leftover");
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Add exercise" }).click();
   assert.equal(await search.inputValue(), "", "reopening starts with an empty search");
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
 
   const setsAfter = await prisma.setEntry.findMany({ where: { sessionExercise: { sessionId } }, orderBy: { id: "asc" } });
   assert.deepEqual(setsAfter, setsBefore, "the logged sets are untouched");

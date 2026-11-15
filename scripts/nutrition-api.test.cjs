@@ -54,7 +54,7 @@ after(() => prisma.$disconnect());
 test("authentication is required on every nutrition endpoint", async () => {
   const paths = [
     ["GET", "/api/foods/search?q=banana"], ["POST", "/api/foods/resolve"], ["GET", "/api/foods/recent"], ["POST", "/api/foods"],
-    ["GET", "/api/foods/x"], ["GET", "/api/foods/barcode/3017624010966"], ["GET", "/api/nutrition/day"], ["GET", "/api/nutrition/history"],
+    ["GET", "/api/foods/x"], ["GET", "/api/foods/barcode/3017624010961"], ["GET", "/api/nutrition/day"], ["GET", "/api/nutrition/history"],
     ["POST", "/api/nutrition/entries"], ["PATCH", "/api/nutrition/entries/x"], ["DELETE", "/api/nutrition/entries/x"],
     ["GET", "/api/nutrition/targets"], ["PUT", "/api/nutrition/targets"],
   ];
@@ -79,7 +79,7 @@ test("food search merges USDA and Open Food Facts with source identifiers", asyn
   assert.deepEqual(b.per100, { kcal: 89, protein: 1.09, carbs: 22.84, fat: 0.33, fiber: 2.6 });
   assert.ok(b.servings.length >= 2);
   const n = await A.get("/api/foods/search?q=nutella&sources=OPEN_FOOD_FACTS");
-  assert.equal(n.body.results.OPEN_FOOD_FACTS[0].sourceId, "3017624010966");
+  assert.equal(n.body.results.OPEN_FOOD_FACTS[0].sourceId, "3017624010961");
   assert.equal(n.body.results.USDA.length, 0);
 });
 
@@ -89,7 +89,7 @@ test("search validation, empty results and barcode queries", async () => {
   const empty = await A.get("/api/foods/search?q=zzzznothing");
   assert.equal(empty.status, 200);
   assert.equal(empty.body.results.USDA.length + empty.body.results.OPEN_FOOD_FACTS.length, 0);
-  const bc = await A.get("/api/foods/search?q=3017624010966");
+  const bc = await A.get("/api/foods/search?q=3017624010961");
   assert.equal(bc.body.barcode, true);
   assert.equal(bc.body.results.OPEN_FOOD_FACTS[0].name, "Nutella");
   const miss = await A.get("/api/foods/search?q=00000000000000");
@@ -126,7 +126,7 @@ test("resolving an external food caches it once (no duplicates)", async () => {
   assert.equal(await prisma.food.count({ where: { source: "USDA", sourceId: "173944" } }), 1);
   banana = r1.body.food;
   banana100 = banana.servings.find((s) => s.label === "100 g");
-  const n = await A.get("/api/foods/barcode/3017624010966");
+  const n = await A.get("/api/foods/barcode/3017624010961");
   assert.equal(n.status, 200);
   nutella = n.body.food;
   assert.equal((await A.post("/api/foods/resolve", { source: "USDA", sourceId: "../x" })).status, 400);
@@ -342,13 +342,13 @@ test("concurrent resolves of the same uncached food create one row (no race erro
 // ─── Phase 2.3 regression tests (audit D1, D2, D4, D5, D6) ─────────────────
 
 test("D1: implausible provider values are stored as missing, not as data, and never cause a 500", async () => {
-  const r = await A.get("/api/foods/barcode/1234567890123"); // stub product with 54,000,000 kcal/100 g
+  const r = await A.get("/api/foods/barcode/1234567890128"); // stub product with 54,000,000 kcal/100 g
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.food.per100, { kcal: null, protein: 6, carbs: 50, fat: 30, fiber: null });
   assert.equal(r.body.food.complete, false);
-  const row = await prisma.food.findUnique({ where: { source_sourceId: { source: "OPEN_FOOD_FACTS", sourceId: "1234567890123" } } });
+  const row = await prisma.food.findUnique({ where: { source_sourceId: { source: "OPEN_FOOD_FACTS", sourceId: "1234567890128" } } });
   assert.equal(row.kcalPer100, null);
-  const s = await A.get("/api/foods/search?q=1234567890123");
+  const s = await A.get("/api/foods/search?q=1234567890128");
   assert.equal(s.body.results.OPEN_FOOD_FACTS[0].per100.kcal, null);
   const e = await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: r.body.food.id, servingId: null, quantity: 40 });
   assert.equal(e.status, 200);
@@ -432,7 +432,7 @@ test("D5: serving ids stay stable across a refresh; an add in progress still suc
 });
 
 test("D6: heavy concurrent create and refresh of one food is safe (native upsert, row lock)", async () => {
-  for (const [source, sourceId] of [["USDA", "171477"], ["OPEN_FOOD_FACTS", "3017624010966"]]) {
+  for (const [source, sourceId] of [["USDA", "171477"], ["OPEN_FOOD_FACTS", "3017624010961"]]) {
     await prisma.food.deleteMany({ where: { source, sourceId } }); // create path
     let rs = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? A : B).post("/api/foods/resolve", { source, sourceId })));
     assert.deepEqual(rs.map((r) => r.status), Array(20).fill(200), `${source} create`);
@@ -616,7 +616,7 @@ test("matching: search never merges different records, and reports each one's ow
   assert.deepEqual(r.body.results.USDA.map((f) => [f.sourceId, f.per100.kcal]), [["900101", 59], ["900102", 97]]);
   // Order is the ranking's (FOOD-02, tested in rank.test.ts); here, each record stays separate with its own values.
   const byCode = [...r.body.results.OPEN_FOOD_FACTS].sort((a, b) => a.sourceId.localeCompare(b.sourceId));
-  assert.deepEqual(byCode.map((f) => [f.sourceId, f.brand, f.per100.kcal]), [["8800000000103", "Hillside", 73], ["8800000000110", "Hillside", 120]]);
+  assert.deepEqual(byCode.map((f) => [f.sourceId, f.brand, f.per100.kcal]), [["8800000000107", "Hillside", 73], ["8800000000114", "Hillside", 120]]);
   const honey = byCode[1];
   assert.equal(honey.per100.fat, null, "missing stays null");
   assert.equal(honey.complete, false);
@@ -627,7 +627,7 @@ test("provenance: entries report their record's source, and null once it's gone,
   const date = addDays(today(), -45);
   const { body: { food: mine } } = await A.post("/api/foods", customBody(`Provenance ${run}`));
   const { body: { food: usda } } = await A.post("/api/foods/resolve", { source: "USDA", sourceId: "900201" });
-  const { body: { food: off } } = await A.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: "8800000000127" });
+  const { body: { food: off } } = await A.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: "8800000000121" });
   for (const food of [mine, usda, off]) {
     const r = await A.post("/api/nutrition/entries", { date, mealType: "LUNCH", foodId: food.id, servingId: null, quantity: 100 });
     assert.equal(r.body.entry.foodSource, food.source, "on creating");
@@ -1150,4 +1150,261 @@ test("a legacy automatic row keeps its label and values through the new readers"
   assert.deepEqual([g.current.kcal, g.current.proteinG, g.current.carbsG, g.current.fatG, g.current.source], [1110, 80, 100, 20, "SUGGESTED"]);
   const d = (await c.get(`/api/nutrition/day?date=${today()}`)).body;
   assert.equal(d.macros.carbs.target, 100);
+});
+
+test("A5 (audit, 2026-11-10): the stored quantity and its nutrients agree, and a meal-only edit keeps them", async () => {
+  // 300 g serving at 300 kcal (100 kcal per 100 g). 0.3333 servings is stored as 0.333 (99.9 g): 99.9 kcal, not 99.99.
+  const made = await A.post("/api/foods", customBody(`Quantity check ${run}`, { servingAmount: 300, perServing: { kcal: 300, protein: 30, carbs: 15, fat: 12 } }));
+  assert.equal(made.status, 200);
+  const food = made.body.food;
+  const serving = food.servings.find((s) => s.isDefault) ?? food.servings[0];
+  const e = await A.post("/api/nutrition/entries", { date: today(), mealType: "LUNCH", foodId: food.id, servingId: serving.id, quantity: 0.3333 });
+  assert.equal(e.status, 200);
+  assert.equal(Number(e.body.entry.quantity), 0.333);
+  assert.equal(e.body.entry.nutrients.kcal, 99.9);
+  const moved = await A.patch(`/api/nutrition/entries/${e.body.entry.id}`, { mealType: "DINNER" });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.entry.mealType, "DINNER");
+  assert.deepEqual(moved.body.entry.nutrients, e.body.entry.nutrients);
+  assert.equal(Number(moved.body.entry.quantity), 0.333);
+  await A.del(`/api/nutrition/entries/${e.body.entry.id}`);
+});
+
+test("CR-0018 P0/P1: a package's own label as a food: 3 × 87 g at 100 kcal is 300 kcal, and the container is a serving", async () => {
+  const key = `cr18-${run}-${Math.random().toString(36).slice(2)}`;
+  const body = { name: `Light ice cream pint ${run}`, brand: "Example", basisUnit: "G", servingLabel: "2/3 cup", servingAmount: 87, servingsPerContainer: 3, perServing: { kcal: 100, protein: 6, carbs: 20, fat: 2.5, fiber: null } };
+  const made = await A.call("POST", "/api/foods", body, { "Idempotency-Key": key });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const food = made.body.food;
+  assert.deepEqual(food.servings.map((s) => [s.label, s.amount, s.isDefault]), [["2/3 cup (87 g)", 87, true], ["1 container (261 g)", 261, false], ["100 g", 100, false]]);
+  assert.equal(food.per100.kcal, 114.943);
+  assert.equal(food.per100.fiber, null, "fibre not on the label stays missing");
+  const serving = food.servings.find((s) => s.isDefault), container = food.servings.find((s) => s.label.startsWith("1 container"));
+  const three = await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: food.id, servingId: serving.id, quantity: 3 });
+  assert.equal(three.status, 200);
+  assert.deepEqual([three.body.entry.amount, three.body.entry.nutrients.kcal], [261, 300]);
+  const whole = await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: food.id, servingId: container.id, quantity: 1 });
+  assert.deepEqual([whole.body.entry.amount, whole.body.entry.nutrients.kcal], [261, 300]);
+  // A retry of the same request returns the same food; the same key with a different container is refused.
+  const again = await A.call("POST", "/api/foods", body, { "Idempotency-Key": key });
+  assert.deepEqual([again.status, again.body.food.id], [200, food.id]);
+  const changed = await A.call("POST", "/api/foods", { ...body, servingsPerContainer: 4 }, { "Idempotency-Key": key });
+  assert.equal(changed.status, 409, "a different food under the same key isn't taken for the first");
+  // Nothing is assumed without the count, and a container past the limit is refused.
+  const plain = await A.post("/api/foods", { ...body, name: `No container ${run}`, servingsPerContainer: undefined });
+  assert.ok(!plain.body.food.servings.some((s) => s.label.startsWith("1 container")));
+  assert.equal((await A.post("/api/foods", { ...body, name: `Too big ${run}`, servingsPerContainer: 100 })).status, 400);
+  for (const e of [three, whole]) await A.del(`/api/nutrition/entries/${e.body.entry.id}`);
+});
+
+test("CR-0018 P2: fluid ounces for a food measured in ml, never for one measured in grams (and ounces the other way)", async () => {
+  const juice = (await A.post("/api/foods", customBody(`Juice fl oz ${run}`, { basisUnit: "ML", servingAmount: 250, perServing: { kcal: 110, protein: 1, carbs: 26, fat: 0 } }))).body.food;
+  const oats = (await A.post("/api/foods", customBody(`Oats oz ${run}`, { servingAmount: 40, perServing: { kcal: 150, protein: 5, carbs: 27, fat: 3 } }))).body.food;
+  const fl = await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: juice.id, servingId: "unit:floz", quantity: 8 });
+  assert.equal(fl.status, 200, JSON.stringify(fl.body));
+  assert.deepEqual([fl.body.entry.servingLabel, fl.body.entry.servingAmount, fl.body.entry.quantity, fl.body.entry.amount, fl.body.entry.basisUnit], ["fl oz (US)", 29.574, 8, 236.59, "ML"]);
+  assert.equal(fl.body.entry.nutrients.kcal, 104.1, "236.592 ml at 44 kcal per 100 ml");
+  const wrong = await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: oats.id, servingId: "unit:floz", quantity: 8 });
+  assert.equal(wrong.status, 400, "no fluid ounces for a food weighed in grams: no density is known");
+  assert.equal((await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: juice.id, servingId: "unit:oz", quantity: 8 })).status, 400);
+  // Changing an entry to fluid ounces works the same way, and only for volume.
+  const ml = (await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: juice.id, servingId: null, quantity: 100 })).body.entry;
+  const edited = await A.patch(`/api/nutrition/entries/${ml.id}`, { servingId: "unit:floz", quantity: 2 });
+  assert.deepEqual([edited.status, edited.body.entry.servingLabel, edited.body.entry.amount], [200, "fl oz (US)", 59.15]);
+  for (const id of [fl.body.entry.id, ml.id]) await A.del(`/api/nutrition/entries/${id}`);
+});
+
+test("CR-0018 (reconciliation): a corrected version of a self-contradicting record: save, find, log, edit, isolate, report", async () => {
+  const CODE = "8800000000145"; // the stand-in's labne: 6.667 kcal per 100 g with 20 g of fat, as the real record
+  const original = await A.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: CODE });
+  assert.equal(original.status, 200, JSON.stringify(original.body));
+  assert.deepEqual(original.body.food.per100, { kcal: 6.667, protein: 3.333, carbs: 6.667, fat: 20, fiber: 0 }, "stored as the provider sends it");
+  const before = (await A.get(`/api/foods/${original.body.food.id}`)).body.food;
+
+  // The correction: the package's own label, 2 tbsp (30 g) = 60 kcal, 2 g protein, 2 g carbs, 5 g fat. One per key.
+  const key = `cr18-corr-${run}`;
+  const body = { name: `Labne kefir cheese (my label) ${run}`, brand: null, barcode: CODE, basisUnit: "G", servingLabel: "2 tbsp", servingAmount: 30, servingsPerContainer: 15, perServing: { kcal: 60, protein: 2, carbs: 2, fat: 5, fiber: null }, correctionOf: { source: "OPEN_FOOD_FACTS", sourceId: CODE } };
+  const made = await A.call("POST", "/api/foods", body, { "Idempotency-Key": key });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const mine = made.body.food;
+  assert.deepEqual([mine.source, mine.isCustom, mine.dataType, mine.barcode], ["CUSTOM", true, `Correction:OPEN_FOOD_FACTS:${CODE}`, CODE]);
+  assert.deepEqual(mine.per100, { kcal: 200, protein: 6.667, carbs: 6.667, fat: 16.667, fiber: null }, "fibre not on the label stays missing");
+  assert.deepEqual(mine.servings.map((s) => [s.label, s.amount]), [["2 tbsp (30 g)", 30], ["1 container (450 g)", 450], ["100 g", 100]]);
+  // Duplicate prevention: the same request again is the same food; the same key with different values is refused.
+  assert.equal((await A.call("POST", "/api/foods", body, { "Idempotency-Key": key })).body.food.id, mine.id);
+  assert.equal((await A.call("POST", "/api/foods", { ...body, perServing: { ...body.perServing, kcal: 61 } }, { "Idempotency-Key": key })).status, 409);
+  assert.equal(await prisma.food.count({ where: { userId: userA.id, name: body.name } }), 1, "one row");
+  // The provider's record isn't changed.
+  assert.deepEqual((await A.get(`/api/foods/${original.body.food.id}`)).body.food, before);
+  // Reloaded: the same, from PostgreSQL.
+  assert.deepEqual((await A.get(`/api/foods/${mine.id}`)).body.food.per100, mine.per100);
+
+  // Found again by name (the person's foods, and the provider's original, each labelled by its own source) ...
+  const found = (await A.get(`/api/foods/search?q=${encodeURIComponent("labne kefir")}`)).body;
+  assert.ok(found.results.CUSTOM.some((f) => f.foodId === mine.id && f.dataType === `Correction:OPEN_FOOD_FACTS:${CODE}`), JSON.stringify(found.results.CUSTOM));
+  assert.ok(found.results.OPEN_FOOD_FACTS.some((f) => f.sourceId === CODE));
+  // ... and by barcode: both offered, the correction first, none chosen (the legacy route used to choose it silently).
+  const scan = (await A.get(`/api/foods/barcode/${CODE}`)).body;
+  assert.equal(scan.food, null, "nothing chosen for the person");
+  assert.equal(scan.conflict, true);
+  assert.deepEqual(scan.foods.map((f) => [f.source, f.dataType ?? null]), [["CUSTOM", `Correction:OPEN_FOOD_FACTS:${CODE}`], ["OPEN_FOOD_FACTS", "Packaged"]]);
+
+  // Logged: 2 servings of the correction is 120 kcal.
+  const entry = (await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: mine.id, servingId: mine.servings[0].id, quantity: 2 })).body.entry;
+  assert.deepEqual([entry.amount, entry.nutrients.kcal, entry.nutrients.fat], [60, 120, 10]);
+
+  // Edited: the label said 65 kcal after all. The entry already logged keeps its 120 kcal; a new one uses 65.
+  const editBody = { ...body, correctionOf: undefined, perServing: { ...body.perServing, kcal: 65 }, servingsPerContainer: null, expectedRevision: mine.revision };
+  const edited = await A.patch(`/api/foods/${mine.id}`, editBody);
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
+  assert.equal(edited.body.food.per100.kcal, 216.667);
+  assert.deepEqual(edited.body.food.servings.map((s) => s.label), ["2 tbsp (30 g)", "100 g"], "the container serving goes when its count is cleared");
+  assert.equal(edited.body.food.servings[0].id, mine.servings[0].id, "the serving keeps its id");
+  assert.equal(edited.body.food.dataType, `Correction:OPEN_FOOD_FACTS:${CODE}`, "still labelled as the correction it is");
+  const kept = await prisma.foodEntry.findUnique({ where: { id: entry.id } });
+  assert.deepEqual([Number(kept.kcal), Number(kept.kcalPer100), Number(kept.servingAmount)], [120, 200, 30], "the diary's snapshot isn't changed by the edit");
+  const after = (await A.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: mine.id, servingId: mine.servings[0].id, quantity: 1 })).body.entry;
+  assert.equal(after.nutrients.kcal, 65);
+  // The same edit again (its answer lost): already stored, so it succeeds, changing nothing.
+  const again = await A.patch(`/api/foods/${mine.id}`, editBody);
+  assert.deepEqual([again.status, again.body.food.revision], [200, edited.body.food.revision]);
+  // Re-choosing the old entry's serving after the edit recomputes from the entry's own copy (200 kcal per 100 g), not the new values.
+  const rechosen = await A.patch(`/api/nutrition/entries/${entry.id}`, { servingId: mine.servings[0].id, quantity: 2, expectedRevision: edited.body.food.revision });
+  assert.equal(rechosen.status, 200, JSON.stringify(rechosen.body));
+  assert.deepEqual([rechosen.body.entry.per100.kcal, rechosen.body.entry.nutrients.kcal], [200, 120], "the old entry keeps the values it was logged with");
+  // An edit made on an older copy is refused, with the food as it is now; a unit change is refused.
+  const stale = await A.patch(`/api/foods/${mine.id}`, { ...body, correctionOf: undefined, perServing: { ...body.perServing, kcal: 70 }, expectedRevision: mine.revision });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.details.reason, "food_changed");
+  assert.equal((await A.get(`/api/foods/${mine.id}`)).body.food.per100.kcal, 216.667, "nothing saved by the stale edit");
+  assert.equal((await A.patch(`/api/foods/${mine.id}`, { ...body, correctionOf: undefined, basisUnit: "ML", expectedRevision: edited.body.food.revision })).status, 400);
+  // A provider's record can't be edited.
+  assert.equal((await A.patch(`/api/foods/${original.body.food.id}`, { ...body, correctionOf: undefined, expectedRevision: before.revision })).status, 404);
+
+  // Owner isolation: B can't see, edit or delete A's correction, and B's scan of the code finds only the provider's.
+  assert.equal((await B.get(`/api/foods/${mine.id}`)).status, 404);
+  assert.equal((await B.patch(`/api/foods/${mine.id}`, { ...body, correctionOf: undefined, expectedRevision: edited.body.food.revision })).status, 404);
+  assert.equal((await B.del(`/api/foods/${mine.id}`)).status, 404);
+  const bScan = (await B.get(`/api/foods/barcode/${CODE}`)).body;
+  assert.equal(bScan.food?.source, "OPEN_FOOD_FACTS", "B gets the provider's record, not A's correction");
+  assert.ok(!(await B.get(`/api/foods/search?q=${encodeURIComponent("labne kefir")}`)).body.results.CUSTOM.some((f) => f.foodId === mine.id));
+  assert.equal(Number((await prisma.food.findUnique({ where: { id: mine.id } })).kcalPer100), 216.667, "B's attempts changed nothing");
+
+  // A label only for a record the server finds: a made-up record is refused, and a dataType sent by the browser is ignored.
+  const forged = await A.call("POST", "/api/foods", { ...body, name: `Forged ${run}`, correctionOf: { source: "USDA", sourceId: "999999999" } }, { "Idempotency-Key": `cr18-forged-${run}` });
+  assert.deepEqual([forged.status, forged.body.details?.reason], [400, "correction_target"]);
+  const plain = await A.post("/api/foods", { ...body, name: `Plain ${run}`, correctionOf: undefined, barcode: null, dataType: "Correction:USDA:171705" });
+  assert.equal(plain.body.food.dataType, "Custom", "the browser can't write the label");
+  // The record a version was made from stays its record when its barcode is edited; and the edit changes its revision,
+  // so an older tab's save is refused (independent test, bugs 3 and 4).
+  const moved = await A.patch(`/api/foods/${mine.id}`, { ...editBody, barcode: "4006381333931", expectedRevision: edited.body.food.revision });
+  assert.deepEqual([moved.status, moved.body.food.dataType], [200, `Correction:OPEN_FOOD_FACTS:${CODE}`]);
+  assert.notEqual(moved.body.food.revision, edited.body.food.revision, "a barcode edit is a new revision");
+  const staleBarcode = await A.patch(`/api/foods/${mine.id}`, { ...editBody, barcode: CODE, perServing: { ...editBody.perServing, kcal: 70 }, expectedRevision: edited.body.food.revision });
+  assert.deepEqual([staleBarcode.status, staleBarcode.body.details?.reason], [409, "food_changed"], "an older tab can't revert the barcode");
+  // With Open Food Facts failing, the person's own food for a code is still found.
+  const offline = await A.post("/api/foods", { ...body, name: `Offline ${run}`, correctionOf: undefined, barcode: "0000000000505" });
+  const offlineScan = await A.get("/api/foods/barcode/0000000000505"); // the stand-in answers this code with HTTP 500
+  assert.deepEqual([offlineScan.status, offlineScan.body.food?.id], [200, offline.body.food.id]);
+  for (const f of [plain, offline]) await A.del(`/api/foods/${f.body.food.id}`);
+
+  // Reporting the original: through the app's own feedback, with the food and its values.
+  const report = await A.post("/api/feedback", { category: "BUG", description: `Food data: nutrition incorrect. Stub labne kefir cheese, Open Food Facts · ${CODE}. Shown per 100 g: 7 kcal, fat 20 g. What's wrong: the label says 60 kcal per 30 g ${run}`, route: "/nutrition/add" });
+  assert.equal(report.status, 200, JSON.stringify(report.body));
+  assert.equal(await prisma.feedback.count({ where: { userId: userA.id, description: { contains: `Open Food Facts · ${CODE}` } } }), 1);
+  for (const id of [entry.id, after.id]) await A.del(`/api/nutrition/entries/${id}`);
+});
+
+test("CR-0018 (independent test): retries and edits of the person's own food are exact, whatever its servings are called", async () => {
+  const label = { basisUnit: "G", perServing: { kcal: 60, protein: 2, carbs: 2, fat: 5 } };
+  // Bug 1: a container of exactly one serving adds no serving, and the retry is the same food, not a conflict.
+  const one = { ...label, name: `One-serving pack ${run}`, servingLabel: "1 cup", servingAmount: 30, servingsPerContainer: 1 };
+  const k1 = `cr18-one-${run}`;
+  const a1 = await A.call("POST", "/api/foods", one, { "Idempotency-Key": k1 });
+  const b1 = await A.call("POST", "/api/foods", one, { "Idempotency-Key": k1 });
+  assert.deepEqual([a1.status, b1.status, b1.body.food?.id], [200, 200, a1.body.food.id]);
+  assert.deepEqual(a1.body.food.servings.map((s) => s.label), ["1 cup (30 g)", "100 g"]);
+  // Bug 2: a food whose own serving is named "1 container": its retry, and a repeated edit, are the same request.
+  const box = { basisUnit: "G", name: `Whole tub ${run}`, servingLabel: "1 container", servingAmount: 450, perServing: { kcal: 900, protein: 30, carbs: 30, fat: 75 } };
+  const k2 = `cr18-box-${run}`;
+  const a2 = await A.call("POST", "/api/foods", box, { "Idempotency-Key": k2 });
+  assert.equal((await A.call("POST", "/api/foods", box, { "Idempotency-Key": k2 })).body.food?.id, a2.body.food.id);
+  const edit2 = { ...box, perServing: { ...box.perServing, kcal: 880 }, expectedRevision: a2.body.food.revision };
+  const e2 = await A.patch(`/api/foods/${a2.body.food.id}`, edit2);
+  const r2 = await A.patch(`/api/foods/${a2.body.food.id}`, edit2);
+  assert.deepEqual([e2.status, r2.status, r2.body.food?.revision], [200, 200, e2.body.food.revision], "a repeated completed edit succeeds");
+  // Bug 3: two edits of only the barcode, at once, from the same revision: exactly one wins.
+  const plain = (await A.post("/api/foods", { ...label, name: `Barcode race ${run}`, servingLabel: "1 bar", servingAmount: 30, barcode: "12345670" })).body.food;
+  const base = { ...label, name: plain.name, servingLabel: "1 bar", servingAmount: 30, expectedRevision: plain.revision };
+  const raced = await Promise.all([A.patch(`/api/foods/${plain.id}`, { ...base, barcode: "96385074" }), A.patch(`/api/foods/${plain.id}`, { ...base, barcode: "40063813" })]);
+  assert.deepEqual(raced.map((r) => r.status).sort(), [200, 409], "one edit wins; the other is told the food changed");
+  // Bug 4: a version made without a barcode keeps its link through an edit that changes nothing.
+  assert.equal((await A.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: "8800000000145" })).status, 200);
+  const unlinked = (await A.post("/api/foods", { ...label, name: `No barcode version ${run}`, servingLabel: "2 tbsp", servingAmount: 30, barcode: null, correctionOf: { source: "OPEN_FOOD_FACTS", sourceId: "8800000000145" } })).body.food;
+  const same = await A.patch(`/api/foods/${unlinked.id}`, { ...label, name: unlinked.name, servingLabel: "2 tbsp", servingAmount: 30, barcode: null, expectedRevision: unlinked.revision });
+  assert.deepEqual([same.status, same.body.food.dataType, same.body.food.revision], [200, "Correction:OPEN_FOOD_FACTS:8800000000145", unlinked.revision]);
+  for (const f of [a1.body.food, a2.body.food, plain, unlinked]) await A.del(`/api/foods/${f.id}`);
+});
+
+test("CR-0020 (D1, D3): a corrected version is found by any form of its barcode; deleting it keeps the diary; a seeded demo food is never deleted", async () => {
+  const C = client();
+  const email = `cr20-${run}@test.dev`;
+  await C.signUp(email);
+  assert.equal((await C.put("/api/profile", profile())).status, 200);
+  const EAN = "0036000291452", UPC = "036000291452"; // the stand-in keys the product by 13 digits; the package prints 12
+  const record = await C.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: EAN });
+  assert.equal(record.status, 200, JSON.stringify(record.body));
+  const made = await C.call("POST", "/api/foods", {
+    name: `Crackers (my label) ${run}`, brand: null, barcode: EAN, basisUnit: "G", servingLabel: "5 crackers", servingAmount: 30,
+    perServing: { kcal: 120, protein: 3, carbs: 18, fat: 4.5, fiber: null }, correctionOf: { source: "OPEN_FOOD_FACTS", sourceId: EAN }, // 400 kcal per 100 g; the record says 480
+  }, { "Idempotency-Key": `cr20-d1-${run}` });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const mine = made.body.food;
+  assert.deepEqual([mine.barcode, mine.dataType], [EAN, `Correction:OPEN_FOOD_FACTS:${EAN}`]);
+
+  // D1: scanned or typed as the package prints it (12 digits) or as stored (13), the correction is offered, first, with
+  // the provider's record, and neither is chosen. The legacy route used to match the typed form only, so the 12-digit
+  // scan offered the provider's record alone, and the person's own version was never seen.
+  for (const code of [UPC, EAN]) {
+    const scan = await C.get(`/api/foods/barcode/${code}`);
+    assert.equal(scan.status, 200, `${code}: ${JSON.stringify(scan.body)}`);
+    assert.equal(scan.body.food, null, `${code}: nothing chosen`);
+    assert.equal(scan.body.conflict, true, code);
+    assert.equal(scan.body.foods[0].id, mine.id, `${code}: the person's version first`);
+    assert.ok(scan.body.foods.some((f) => f.source === "OPEN_FOOD_FACTS"), code);
+    const found = (await C.get(`/api/foods/search?q=${code}&sources=CUSTOM`)).body;
+    assert.deepEqual(found.results.CUSTOM.map((f) => f.foodId), [mine.id], `${code}: found by search`);
+  }
+  // Only this person's: another person searching the same code doesn't see it.
+  assert.equal((await A.get(`/api/foods/search?q=${UPC}&sources=CUSTOM`)).body.results.CUSTOM.some((f) => f.foodId === mine.id), false);
+
+  // Architecture D.2/D.3: the provider's record refreshed (it's stale) leaves the correction exactly as it was, and linked.
+  const mineRow = await prisma.food.findUnique({ where: { id: mine.id } });
+  await prisma.food.update({ where: { id: record.body.food.id }, data: { fetchedAt: new Date(0) } });
+  const refreshed = await C.post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: EAN });
+  assert.equal(refreshed.status, 200, JSON.stringify(refreshed.body));
+  assert.ok((await prisma.food.findUnique({ where: { id: record.body.food.id } })).fetchedAt.getTime() > Date.now() - 60_000, "the provider's record was refreshed");
+  const mineAfter = await prisma.food.findUnique({ where: { id: mine.id } });
+  assert.deepEqual([mineAfter.dataType, Number(mineAfter.kcalPer100), mineAfter.updatedAt.getTime()], [mineRow.dataType, 400, mineRow.updatedAt.getTime()], "the correction isn't touched by a refresh");
+  assert.equal((await C.get(`/api/foods/barcode/${UPC}`)).body.foods[0].id, mine.id, "and still offered for the product");
+
+  // D3: deleting it keeps what was logged from it (its own snapshot), and it's offered nowhere any more.
+  const entry = (await C.post("/api/nutrition/entries", { date: today(), mealType: "SNACK", foodId: mine.id, servingId: mine.servings[0].id, quantity: 2 })).body.entry;
+  assert.deepEqual([entry.amount, entry.nutrients.kcal], [60, 240]);
+  const providerBefore = (await C.get(`/api/foods/${record.body.food.id}`)).body.food;
+  assert.equal((await C.del(`/api/foods/${mine.id}`)).status, 200);
+  assert.equal((await C.del(`/api/foods/${mine.id}`)).status, 404, "a second delete finds nothing");
+  const kept = (await C.get(`/api/nutrition/day?date=${today()}`)).body.meals.flatMap((m) => m.entries).find((x) => x.id === entry.id);
+  assert.deepEqual([kept.foodId, kept.amount, kept.nutrients.kcal, kept.nutrients.fat], [null, 60, 240, 9], "the diary keeps its values");
+  assert.equal((await C.get(`/api/foods/search?q=${UPC}&sources=CUSTOM`)).body.results.CUSTOM.length, 0);
+  const after = (await C.get(`/api/foods/barcode/${UPC}`)).body;
+  assert.deepEqual([after.food?.source, after.conflict ?? false], ["OPEN_FOOD_FACTS", false], "only the provider's record is left");
+  assert.deepEqual((await C.get(`/api/foods/${record.body.food.id}`)).body.food, providerBefore, "the provider's record isn't changed");
+
+  // A seeded demo food (made-up values, protected) is never deleted or edited, even by its own account.
+  const u = await prisma.user.findUnique({ where: { email } });
+  const seeded = await prisma.food.create({ data: { userId: u.id, source: "CUSTOM", sourceId: `demo-food-cr20-${run}`, name: "Seeded oats (demo)", basisUnit: "G", kcalPer100: 380, proteinPer100: 13, carbsPer100: 67, fatPer100: 7, servings: { create: [{ label: "100 g", amount: 100, position: 0, isDefault: true }] } } });
+  assert.equal((await C.del(`/api/foods/${seeded.id}`)).status, 404);
+  assert.equal((await C.patch(`/api/foods/${seeded.id}`, { name: "Changed", brand: null, barcode: null, basisUnit: "G", servingLabel: "100 g", servingAmount: 100, perServing: { kcal: 1, protein: 0, carbs: 0, fat: 0, fiber: null }, expectedRevision: "x" })).status, 404);
+  assert.equal(await prisma.food.count({ where: { id: seeded.id, name: "Seeded oats (demo)" } }), 1, "still there, unchanged");
 });

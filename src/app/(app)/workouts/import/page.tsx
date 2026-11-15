@@ -7,7 +7,7 @@ export const metadata = { title: "Import a plan" };
 export default function ImportPlanPage() {
   return (
     <Page width="medium">
-      <PageHeader title="Import a plan" subtitle="From a file: you check every exercise before anything is saved." back="/workouts" />
+      <PageHeader title="Import a plan" back="/workouts" />
       <PlanImport />
     </Page>
   );

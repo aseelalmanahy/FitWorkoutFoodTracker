@@ -35,3 +35,12 @@ export const ChevronRight = (p: SVGProps<SVGSVGElement>) => (
 export const TimerIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></svg>
 );
+export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+);
+export const BarcodeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8" /></svg>
+);
+export const LabelIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h8M8 15h5" /></svg>
+);

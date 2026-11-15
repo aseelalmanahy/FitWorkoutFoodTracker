@@ -10,7 +10,7 @@
  */
 import "server-only";
 import { MAX_SERVING_AMOUNT, sanitizePer100, type Nutrients } from "@/lib/nutrition";
-import { guardedFetchJson, isObject, searchKey, SingleFlight, TtlCache } from "./http";
+import { guardedFetchJson, isObject, isOwnRateLimit, searchKey, SingleFlight, TtlCache } from "./http";
 
 /**
  * /search must return an object with a `hits` array. Its own errors arrive as HTTP 200 with
@@ -113,7 +113,7 @@ export async function searchOff(query: string, userId?: string, pageSize = 20): 
   const cacheKey = searchKey(query, pageSize);
   const cached = searchCache.get(cacheKey);
   if (cached) return cached;
-  return inFlight.run(cacheKey, () => fetchOffSearch(query, userId, pageSize, cacheKey));
+  return inFlight.run(cacheKey, () => fetchOffSearch(query, userId, pageSize, cacheKey), isOwnRateLimit);
 }
 
 async function fetchOffSearch(query: string, userId: string | undefined, pageSize: number, cacheKey: string): Promise<NormalizedFood[]> {

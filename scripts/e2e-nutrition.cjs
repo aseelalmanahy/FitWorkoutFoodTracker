@@ -72,7 +72,7 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
   const previewHit = page.getByRole("button", { name: /Preview granola/ });
   await previewHit.getByText("Tap for details").waitFor();
   await previewHit.click();
-  await dialog.getByText("Open Food Facts · 8800000000011").waitFor();
+  await dialog.getByText("Open Food Facts · 8800000000015").waitFor();
   await dialog.getByRole("button", { name: /^Add to / }).waitFor();
   assert.match(await dialog.innerText(), /180/); // 1 serving = 40 g of 450 kcal/100 g, from the product API
   await page.keyboard.press("Escape");
@@ -167,7 +167,7 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
   await dialog.getByLabel("Prot g").fill("20");
   await dialog.getByLabel("Carb g").fill("22");
   await dialog.getByLabel("Fat g").fill("7");
-  await dialog.getByRole("button", { name: "Save and continue" }).click();
+  await dialog.getByRole("button", { name: "Save and log it" }).click();
   await dialog.getByLabel("Meal").selectOption("SNACK");
   await dialog.getByRole("button", { name: "Add to Snacks" }).click();
   await page.getByText("Added 4 items").waitFor();

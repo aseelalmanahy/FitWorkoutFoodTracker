@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, carbsFromRemainder, consumedAmount, entryNutrients, isOzServing, ozServing, isIsoDate, macroKcal, mondayOf, progress, remaining,
+  addDays, carbsFromRemainder, consumedAmount, entryNutrients, isOzServing, ozServing, isIsoDate, macroKcal, weekStartOf, progress, remaining,
   fmtMacroTarget, macroAgainstTarget, proteinAgainstTarget, scaleNutrients, sumNutrients, summarizePeriod, targetForDate, type DaySummary, type Nutrients,
 } from "./nutrition";
 
@@ -153,10 +153,10 @@ describe("calendar dates", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
-  it("finds Monday", () => {
-    expect(mondayOf("2026-11-03")).toBe("2026-11-02");
-    expect(mondayOf("2026-11-08")).toBe("2026-11-02");
-    expect(mondayOf("2026-11-02")).toBe("2026-11-02");
+  it("finds the Sunday a week starts on", () => {
+    expect(weekStartOf("2026-11-03")).toBe("2026-11-01");
+    expect(weekStartOf("2026-11-08")).toBe("2026-11-08");
+    expect(weekStartOf("2026-11-02")).toBe("2026-11-01");
   });
 });
 
@@ -187,7 +187,7 @@ describe("period summary", () => {
   });
 });
 
-import { implausibleNutrients, sanitizePer100, PLAUSIBLE_KCAL_PER_100 } from "./nutrition";
+import { customServingLabel, implausibleNutrients, sanitizePer100, PLAUSIBLE_KCAL_PER_100 } from "./nutrition";
 
 describe("plausibility limits", () => {
   const ok: Nutrients = { kcal: 884, protein: 0, carbs: 0, fat: 100, fiber: null }; // olive oil
@@ -246,5 +246,17 @@ describe("UI-12 ounces", () => {
     expect(n.carbs).toBeNull();
     expect(isOzServing("oz", 28.35)).toBe(true);
     expect(isOzServing("1 serving", 28.35)).toBe(false);
+  });
+});
+
+describe("L5 (audit, 2026-11-10): a serving name isn't repeated", () => {
+  it("a name that already is the amount isn't followed by it again", () => {
+    expect(customServingLabel("100 g", 100, "g")).toBe("100 g");
+    expect(customServingLabel("100g", 100, "g")).toBe("100 g");
+    expect(customServingLabel("250 ML", 250, "ml")).toBe("250 ml");
+  });
+  it("any other name keeps its amount beside it", () => {
+    expect(customServingLabel("1 pot", 125, "g")).toBe("1 pot (125 g)");
+    expect(customServingLabel("100 g", 112, "g")).toBe("100 g (112 g)"); // a different amount: both are kept
   });
 });

@@ -36,7 +36,10 @@ export function upcEToUpcA(upce: string): string | null {
 export function productCode(raw: string, format?: string): string | null {
   const code = raw.replace(/[\s-]/g, "");
   if (!/^\d{8}$|^\d{12,14}$/.test(code)) return null;
-  if (format === "upc_e" || (code.length === 8 && !gtinCheckDigitValid(code))) return upcEToUpcA(code);
+  // An 8-digit UPC-E is expanded. A reader may already give a UPC-E expanded (the app's own reader, zxing, gives the
+  // 13-digit form), which is then checked like any other code (CR-0014: those were refused, so the camera never
+  // accepted a UPC-E barcode).
+  if (code.length === 8 && (format === "upc_e" || !gtinCheckDigitValid(code))) return upcEToUpcA(code);
   return gtinCheckDigitValid(code) ? code : null;
 }
 

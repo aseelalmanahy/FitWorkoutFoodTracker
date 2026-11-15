@@ -24,7 +24,8 @@ export const MAX_EXPORT_BYTES = 128 * 1024 * 1024;
  */
 export const MAX_CONCURRENT_EXPORTS = 1;
 
-const DATE_ONLY = new Set(["birthDate", "date", "effectiveFrom"]);
+// CR-0027: a program period's start and end are calendar dates too.
+const DATE_ONLY = new Set(["birthDate", "date", "effectiveFrom", "startDate", "endDate", "originalEndDate"]);
 const TOO_LARGE = "This account has too much data to export in one file. Contact support.";
 
 /** Only fields named in the map can leave the database, so a new column can't be exported by accident. */
@@ -99,6 +100,7 @@ export async function buildExport(userId: string, verifiedHash: string, now = ne
     const counts = await Promise.all([
       tx.exercise.count({ where: { userId } }),
       tx.workoutProgram.count({ where: { userId } }),
+      tx.programRun.count({ where: { userId } }),
       tx.workoutTemplate.count({ where: { userId } }),
       tx.templateExercise.count({ where: { template: { userId } } }),
       tx.scheduleSlot.count({ where: { userId } }),
@@ -124,6 +126,7 @@ export async function buildExport(userId: string, verifiedHash: string, now = ne
       orderBy: { createdAt: "asc" },
     }) as unknown as Row[];
     const programs = await tx.workoutProgram.findMany({ where: { userId }, select: fields("WorkoutProgram"), orderBy: { createdAt: "asc" } }) as Row[];
+    const programRuns = await tx.programRun.findMany({ where: { userId }, select: fields("ProgramRun"), orderBy: { createdAt: "asc" } }) as Row[];
     const schedule = await tx.scheduleSlot.findMany({ where: { userId }, select: fields("ScheduleSlot"), orderBy: [{ weekday: "asc" }, { position: "asc" }] }) as Row[];
     const sessions = await tx.workoutSession.findMany({
       where: { userId },
@@ -168,7 +171,7 @@ export async function buildExport(userId: string, verifiedHash: string, now = ne
       notes: {
         missingValues: "null means no value is stored. It's different from 0.",
         stoppedTargets: "A nutrition target with a null kcal means the person stopped using a target from that date.",
-        dates: "Timestamps are UTC. birthDate, date and effectiveFrom are calendar dates.",
+        dates: "Timestamps are UTC. birthDate, date, effectiveFrom, startDate, endDate and originalEndDate are calendar dates.",
         progress: "Calculated for this file from completed sessions, excluding warm-ups. Nothing else in this file is calculated by the export.",
       },
       units: { weightLogValue: "kg", mass: "kg", length: "cm", restSeconds: "seconds", energy: "kcal", macronutrients: "g", per100: "per 100 of basisUnit (g or ml)", targetCalories: "kcal/day", targetMacronutrients: "g/day" },
@@ -176,6 +179,7 @@ export async function buildExport(userId: string, verifiedHash: string, now = ne
       profile: profile ? exportRow("Profile", profile) : null,
       customExercises: exercises.map((e) => exportRow("Exercise", e)),
       workoutPrograms: programs.map((p) => exportRow("WorkoutProgram", p)),
+      programPeriods: programRuns.map((r) => exportRow("ProgramRun", r)),
       workoutPlans: templates.map((t) => ({
         ...exportRow("WorkoutTemplate", t),
         exercises: (t.exercises as Row[]).map((e) => ({ ...exportRow("TemplateExercise", e), exercise: exerciseRef(e.exercise as Row, userId) })),

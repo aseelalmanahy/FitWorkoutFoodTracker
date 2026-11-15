@@ -66,7 +66,9 @@ async function runBrowser(name, jpeg) {
   const errors = [], requests = [], dialogs = [], consoleText = [];
   page.on("console", (m) => consoleText.push(m.text()));
   page.on("pageerror", (e) => {
-    if (name === "webkit" && /\?_rsc=\S* due to access control checks/.test(e.message)) return;
+    // GR-0007 (2026-11-10): "&" too. A link that already has a query (the feedback link, "/feedback?from=/page") is
+    // prefetched as "...?from=/page&_rsc=...": the same interrupted prefetch, which this filter used to miss.
+    if (name === "webkit" && /[?&]_rsc=\S* due to access control checks/.test(e.message)) return;
     errors.push(e.message);
   });
   page.on("dialog", (d) => { dialogs.push(d.message()); d.dismiss(); });
@@ -275,8 +277,8 @@ async function runBrowser(name, jpeg) {
   await useSection();
   assert.equal(await input("fat").inputValue(), "");
   assert.equal(await page.getByTestId("origin-fat").getAttribute("data-origin"), "missing");
-  assert.match(await blockers(), /Fat isn't on the label/);
-  assert.match(await blockers(), /Carbohydrate isn't on the label/);
+  assert.match(await blockers(), /Fat wasn't found in the PDF's text. If the label shows it/);
+  assert.match(await blockers(), /Carbohydrate wasn't found in the PDF's text/);
   await input("name").fill("Sparse");
   await input("fat").fill("0");
   await input("carbs").fill("0");
@@ -293,13 +295,17 @@ async function runBrowser(name, jpeg) {
   await choosePage(1);
   await useSection();
   await page.getByRole("radio", { name: /Per serving/ }).check();
-  assert.match(await page.getByTestId("scan-flags").innerText(), /per-100 column suggests/);
+  // 2026-11-10, round 2: the columns disagree about protein, so neither is filled in (they used to be, with a warning).
+  assert.equal(await input("protein").inputValue(), "", "a value the columns disagree about isn't filled in");
+  assert.match(await page.getByTestId("scan-result").innerText(), /columns disagree about this value, so neither was filled in/);
+  assert.equal(await input("carbs").inputValue(), "20", "values the columns agree on are filled in");
   await input("name").fill("Conflict");
-  await page.getByTestId("confirm-values").check();
-  assert.equal(await page.getByTestId("save-food").isDisabled(), true, "conflicts aren't accepted automatically");
+  assert.match(await page.getByTestId("save-blockers").innerText(), /Protein/, "protein must be entered first");
   await input("protein").fill("4");
-  assert.equal(await page.getByTestId("scan-flags").count(), 0, "a correction clears it");
-  step("contradictory columns need attention, and a correction clears them");
+  assert.equal(await page.getByTestId("scan-flags").count(), 0);
+  await page.getByTestId("confirm-values").check();
+  assert.equal(await page.getByTestId("save-food").isEnabled(), true);
+  step("contradictory columns are left for the person, each with its reason, and entering the value allows saving");
 
   await openPages(pdfFile("cup.pdf", fixtures.householdServing()));
   await choosePage(1);

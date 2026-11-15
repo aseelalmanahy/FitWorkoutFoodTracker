@@ -12,6 +12,7 @@ const BASE = target.baseUrl;
 const ORIGIN = new URL(BASE).origin;
 const LOG = process.env.STUB_LOG_FILE;
 const run = Date.now();
+const withCheckDigit = (body) => { let s = 0; for (let i = 0; i < body.length; i++) s += Number(body[body.length - 1 - i]) * (i % 2 === 0 ? 3 : 1); return body + ((10 - (s % 10)) % 10); }; // a valid GTIN (FOOD-261-5)
 const hits = (re) => fs.readFileSync(LOG, "utf8").split("\n").filter((l) => re.test(l)).length;
 
 function client() {
@@ -81,14 +82,14 @@ test("OFF search: 3 malformed responses open the circuit; the 4th is not sent", 
 
 test("OFF product: a success resets the count; then 3 consecutive malformed open the circuit", async () => {
   const before = hits(/api\/v2\/product/);
-  for (let i = 0; i < 2; i++) assert.equal((await U.offp.get("/api/foods/barcode/0000000000600")).status, 502);
+  for (let i = 0; i < 2; i++) assert.equal((await U.offp.get("/api/foods/barcode/0000000000604")).status, 502);
   // Valid response from the provider → resets. A unique, never-cached code so it really reaches the provider.
-  assert.equal((await U.offp.get(`/api/foods/barcode/77${String(run).slice(-11)}`)).status, 200);
-  for (let i = 0; i < 2; i++) assert.equal((await U.offp.get("/api/foods/barcode/0000000000600")).status, 502);
+  assert.equal((await U.offp.get(`/api/foods/barcode/${withCheckDigit(`77${String(run).slice(-10)}`)}`)).status, 200);
+  for (let i = 0; i < 2; i++) assert.equal((await U.offp.get("/api/foods/barcode/0000000000604")).status, 502);
   assert.equal(hits(/api\/v2\/product/) - before, 5, "still closed after 2+success+2");
-  assert.equal((await U.offp.get("/api/foods/barcode/0000000000600")).status, 502); // 3rd consecutive
+  assert.equal((await U.offp.get("/api/foods/barcode/0000000000604")).status, 502); // 3rd consecutive
   // An uncached code (cached foods are still served while the circuit is open, by design).
-  const r = await U.offp.get(`/api/foods/barcode/77${String(run + 1).slice(-11)}`);
+  const r = await U.offp.get(`/api/foods/barcode/${withCheckDigit(`77${String(run + 1).slice(-10)}`)}`);
   assert.equal(r.status, 503);
   assert.equal(r.body.details.kind, "unavailable");
   assert.equal(hits(/api\/v2\/product/) - before, 6, "request after the circuit opened was not sent");

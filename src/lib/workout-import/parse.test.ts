@@ -1,7 +1,9 @@
 // Phase 3: plans as people write them. Every value in a draft must be one the plan states; everything else is empty.
 import { describe, expect, it } from "vitest";
-import { matchExercise, normalizeExerciseName, type LibraryExercise } from "./match";
-import { parseExerciseLine, parseWorkoutTable, parseWorkoutText, weekdayOf } from "./parse";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { matchExercise, normalizeExerciseName, repairOcrName, unclearWords, type LibraryExercise } from "./match";
+import { isPlanHeading, parseExerciseLine, parseWorkoutTable, parseWorkoutText, weekdayOf } from "./parse";
 
 describe("one exercise line", () => {
   it("sets, a rep range, a weight with its unit, and rest", () => {
@@ -132,6 +134,106 @@ describe("matching the library", () => {
     const db = matchExercise("DB Curls", lib);
     expect(db.kind === "choose" && db.suggestions[0].name).toBe("Dumbbell Curl");
     expect(matchExercise("Bench", lib).kind).toBe("choose");
-    expect(matchExercise("Zercher Carry", lib)).toEqual({ kind: "choose", suggestions: [] });
+    // CR-0023 (W-c15): a choice also says which exercises are one tap away; here none is.
+    expect(matchExercise("Zercher Carry", lib)).toEqual({ kind: "choose", suggestions: [], chips: [] });
+  });
+});
+
+describe("import audit (2026-11-10): defects reproduced with the real parser, fixed", () => {
+  const days = (text: string) => parseWorkoutText(text).days.map((d) => [d.name, d.exercises.map((e) => e.name)]);
+  const one = (line: string) => parseExerciseLine(line)!;
+
+  it("D1: a day title outside the usual words starts a day when exercises follow it", () => {
+    expect(days("My Program\nChest & Triceps\nBench 3x8\nBack & Biceps\nPull-ups 3x8")).toEqual([["Chest & Triceps", ["Bench"]], ["Back & Biceps", ["Pull-ups"]]]);
+    expect(days("Upper Body Strength\nBench Press 3x5\nLower Body Strength\nSquat 3x5")).toEqual([["Upper Body Strength", ["Bench Press"]], ["Lower Body Strength", ["Squat"]]]);
+    expect(parseWorkoutText("My Program\nChest & Triceps\nBench 3x8").programName).toBe("My Program");
+  });
+
+  it("D3: a range of sets is never reduced to one number, nor left in the name", () => {
+    for (const line of ["Bench Press 3-4 x 8-10", "Bench Press 3 to 4 sets of 8-10", "Bench Press 2-3 sets of 8-10"]) {
+      const e = one(line);
+      expect([e.name, e.sets, e.repsMin, e.repsMax], line).toEqual(["Bench Press", null, 8, 10]);
+      expect(e.notes.some((n) => /^Sets as written: \d-\d$/.test(n)), line).toBe(true);
+    }
+  });
+
+  it("D4: instruction and noise lines never become exercises", () => {
+    for (const line of ["Notes: Do 3 sets of each", "Tip: do 2 sets of warm-ups first", "Perform 3 sets of each exercise", "Week 1: 4 sets", "Rest 60s between 3 sets", "ee Rs 2 x 10", "FOLLOW @COACH 4 x 4"]) {
+      expect(parseExerciseLine(line), line).toBeNull();
+    }
+    for (const line of ["RDL 3x8", "T-Bar Row 3x10", "Z Press 3x8"]) expect(parseExerciseLine(line)?.sets, line).toBe(line.startsWith("T") ? 3 : 3);
+  });
+
+  it("D5: an extra AMRAP set after the sets and reps is a note, not the exercise's sets", () => {
+    const e = one("Bench 3x8 + 1xAMRAP");
+    expect([e.name, e.sets, e.repsMin, e.repsMax]).toEqual(["Bench", 3, 8, 8]);
+    expect(e.notes).toContain("As written: + 1 x AMRAP");
+  });
+
+  it("D6: \"Day 1: Bench Press 3x8\" is a day and its first exercise", () => {
+    expect(days("Day 1: Bench Press 3x8\nRow 3x10\nDay 2: Squat 5x5")).toEqual([["Day 1", ["Bench Press", "Row"]], ["Day 2", ["Squat"]]]);
+  });
+
+  it("D7: table headers by other names, and a combined \"Sets x Reps\" column", () => {
+    const named = parseWorkoutTable([["Exercise Name", "Sets", "Reps"], ["Squat", "3", "5"]]);
+    expect(named.days.flatMap((d) => d.exercises.map((e) => [e.name, e.sets, e.repsMin, e.repsMax]))).toEqual([["Squat", 3, 5, 5]]);
+    const combined = parseWorkoutTable([["Exercise", "Sets x Reps"], ["Squat", "3x5"], ["Bench Press", "4 x 8-10"]]);
+    expect(combined.days.flatMap((d) => d.exercises.map((e) => [e.name, e.sets, e.repsMin, e.repsMax]))).toEqual([["Squat", 3, 5, 5], ["Bench Press", 4, 8, 10]]);
+  });
+
+  it("D8: a row holding only a day's title starts that day, and a repeated header is skipped", () => {
+    const d = parseWorkoutTable([["Exercise", "Sets", "Reps"], ["Day 1", "", ""], ["Squat", "3", "5"], ["Exercise", "Sets", "Reps"], ["Day 2", "", ""], ["Bench Press", "3", "8"]]);
+    expect(d.days.map((x) => [x.name, x.exercises.map((e) => e.name)])).toEqual([["Day 1", ["Squat"]], ["Day 2", ["Bench Press"]]]);
+  });
+
+  it("D11, D12, D13, D14: weights, percentages and rests are taken only as written", () => {
+    const range = one("Squat 3x5 60-70kg");
+    expect(range.weight).toBeNull();
+    expect(range.notes).toContain("Weight as written: 60-70 kg");
+    expect(one("Deadlift 3x5 @ 75%").notes).toContain("75%");
+    expect(one("Bench 3x8 rest 1:30").restSeconds).toBe(90);
+    const restRange = one("Bench 3x8 rest 2-3 min");
+    expect(restRange.restSeconds).toBeNull();
+    expect(restRange.notes.some((n) => /^Rest as written: 2-3/.test(n))).toBe(true);
+    const loaded = one("Squat 100kg 5x5");
+    expect([loaded.name, loaded.sets, loaded.repsMin, loaded.weight]).toEqual(["Squat", 5, 5, { value: 100, unit: "kg" }]);
+    expect([one("Row 3 sets, 8-12 reps").repsMin, one("Row 3 sets, 8-12 reps").repsMax]).toEqual([8, 12]);
+  });
+
+  it("D10: a pyramid of repetitions is kept as written, never read as one range", () => {
+    const e = one("Bench Press 3 x 8, 10, 12");
+    expect([e.sets, e.repsMin, e.repsMax]).toEqual([3, null, null]);
+    expect(e.notes).toContain("As written: 3 x 8, 10, 12");
+  });
+});
+
+describe("image import fixes (2026-11-10, round 2): names read from an image", () => {
+  // The app's library, as seeded.
+  const LIBRARY = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
+
+  it("a misread name's words that aren't an exercise's are found; real names, short words and numbers aren't questioned", () => {
+    expect(unclearWords("SREB A BESS DOWN", LIBRARY)).toEqual(["sreb", "bess"]);
+    expect(unclearWords("QUEER TRICEPS EXTENSION", LIBRARY)).toEqual(["queer"]);
+    expect(unclearWords("Lying Log Curls", LIBRARY)).toEqual(["log"]);
+    for (const real of ["NEUTRAL GRIP LAT PULL DOWN", "Pull-Ups / Lat Pulldowns", "Barbell Bent Over Rows", "Wide Grip Front Lat Pulldown", "Cable Crossover", "Preacher Curl", "Skull Crushers", "Zottman Curl", "DB Shoulder Press", "RDL", "Dumbbel Curl", "Leg Press 2"]) {
+      expect(unclearWords(real, LIBRARY), real).toEqual([]);
+    }
+  });
+
+  it("a known letter confusion is repaired only when exactly one reading is a word of exercise names", () => {
+    expect(repairOcrName("TRIGEP PRESS DOWN", LIBRARY)).toBe("TRICEP PRESS DOWN");
+    expect(repairOcrName("OVERHEAD TRIGEPS EXTENSION", LIBRARY)).toBe("OVERHEAD TRICEPS EXTENSION");
+    expect(repairOcrName("Leg Gurl", LIBRARY)).toBe("Leg Curl");
+    expect(repairOcrName("Barbell Rovv", LIBRARY)).toBe("Barbell Row");
+    // Nothing known to repair it to: as read.
+    expect(repairOcrName("SREB A BESS DOWN", LIBRARY)).toBe("SREB A BESS DOWN");
+    expect(repairOcrName("Lying Log Curls", LIBRARY)).toBe("Lying Log Curls");
+    // Known words are never touched.
+    expect(repairOcrName("Cable Crossover", LIBRARY)).toBe("Cable Crossover");
+  });
+
+  it("a heading read on its own is a day's heading by the usual words, and nothing else", () => {
+    for (const h of ["SESSION 2", "Monday", "DAY 3", "Push", "Workout B"]) expect(isPlanHeading(h), h).toBe(true);
+    for (const n of ["BENCH PRESS 3 8-12", "3 DA 3 A 4", "EXERCISE SETS REPS", "FULL BODY ROUTINE", "SESSION ¢", ""]) expect(isPlanHeading(n), n).toBe(false);
   });
 });

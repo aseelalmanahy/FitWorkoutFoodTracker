@@ -210,7 +210,9 @@ describe("finishing a workout", () => {
     const { PATCH } = await session();
     f.rows = [logged];
     expect((await PATCH(patch({ finish: true }), ctx({ id: "s" }))).status).toBe(200);
-    expect(f.events).toEqual(["tx:limit", "tx:lock", "tx:count", "tx:drop", "tx:update"]);
+    // CR-0026: nothing is dropped; exercises not started stay in the finished workout.
+    expect(f.events).toEqual(["tx:limit", "tx:lock", "tx:count", "tx:update"]);
+    expect(f.dropped).toBe(0);
     expect(f.updated).toMatchObject({ status: "COMPLETED" });
   });
   it("is refused when the row already says finished, and changes nothing", async () => {

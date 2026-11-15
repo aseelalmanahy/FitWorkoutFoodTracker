@@ -6,12 +6,14 @@ import { api, parseNum, ApiError, isUncertainFailure, newIdempotencyKey, SAVE_TI
 import { compareToPrevious, summarizeSets } from "@/lib/overload";
 import { formatDuration, fromDisplayMass, massUnit, round, toDisplayMass, type UnitSystem } from "@/lib/units";
 import { Button, Card, ErrorText, Input, Textarea, cx } from "@/components/ui";
-import { CheckIcon, PlusIcon, TimerIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, PlusIcon, TimerIcon } from "@/components/icons";
 import { OverloadBadge } from "@/components/overload-badge";
 import { ExercisePicker, type ExerciseOption } from "./exercise-picker";
 import { NoteSaver, flushAll, type NoteSaveStatus } from "@/lib/client/note-saver";
 import { SwapSheet, type Swapped } from "./swap-sheet";
 import { targetForExercise } from "@/lib/swap-target";
+import { exerciseProgress, progressSummary, setsText } from "@/lib/exercise-progress";
+import { STATUS_TEXT, STATUS_TONE, STEP_TONE } from "./status-tone";
 
 export interface LoggedSet {
   id: string;
@@ -50,23 +52,64 @@ interface Props {
   /** Multi-gym: the person's gyms, and the one this workout is at (null: not said). */
   gyms?: LoggerGym[];
   gymId?: string | null;
+  /** CR-0035: the earlier workout this one's swaps and machines were restored from, e.g. "Full Body at Planet Fitness, Nov 13". */
+  setup?: { label: string } | null;
   /** Started from a plan, so a swap can offer to update it. */
   fromPlan?: boolean;
 }
 
 const DEFAULT_REST = 90;
+/** Rest lengths offered from the timer, in seconds. */
+const REST_CHOICES = [30, 60, 90, 120, 180, 240];
+/** Owner decision: one rest length for every exercise, kept on this device until changed. Never set data. */
+const REST_KEY = "fit.restSeconds";
+const readRest = (): number | null => { try { const v = Number(localStorage.getItem(REST_KEY)); return REST_CHOICES.includes(v) ? v : null; } catch { return null; } };
+const writeRest = (v: number) => { try { localStorage.setItem(REST_KEY, String(v)); } catch { /* private mode: kept for this visit */ } };
+/**
+ * Rest over: Android vibrates. iPhone browsers don't let websites vibrate, so a short double beep plays instead.
+ * Sound may only start from a tap, so the audio is unlocked when a set is logged; it mixes with the person's music.
+ */
+let restAudio: AudioContext | null = null;
+function unlockRestSound() {
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = "transient";
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    restAudio ??= new Ctx();
+    if (restAudio.state === "suspended") void restAudio.resume();
+  } catch { /* no sound on this browser; the screen still shows "Rest over" */ }
+}
+function alertRestOver() {
+  try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
+  const ctx = restAudio;
+  if (!ctx || ctx.state !== "running") return;
+  for (const at of [0, 0.25]) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+    gain.gain.exponentialRampToValueAtTime(0.4, ctx.currentTime + at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.18);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(ctx.currentTime + at);
+    osc.stop(ctx.currentTime + at + 0.2);
+  }
+}
+const restText = (sec: number) => (sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
 /** UI-10: the view the person last chose, on this device only. Never set data: that's always on the server. */
 const VIEW_KEY = "fit.loggerView";
 type View = "focus" | "full";
 const readView = (): View | null => { try { const v = localStorage.getItem(VIEW_KEY); return v === "focus" || v === "full" ? v : null; } catch { return null; } };
 const writeView = (v: View) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: the choice lasts for this visit */ } };
 const workingCount = (e: LoggerExercise) => e.sets.filter((s) => !s.isWarmup).length;
+/** CR-0026: each exercise's status, from the sets on screen, so it changes as soon as a set is added, edited or deleted. */
+const progressOf = (e: LoggerExercise) => exerciseProgress(e.sets, e.target?.sets, e.swappedOut);
 /** The longest note the API accepts, for both exercise and workout notes. */
 export const NOTE_MAX = 1000;
 
 const SAVE_STATE_TEXT: Record<NoteSaveStatus, string> = { idle: "", saving: "Saving…", saved: "Saved", failed: "Not saved. Try again, or check your connection." };
 
-export function WorkoutLogger({ sessionId, name, startedAt, units, initial, initialNotes, gyms = [], gymId: initialGymId = null, fromPlan = false }: Props) {
+export function WorkoutLogger({ sessionId, name, startedAt, units, initial, initialNotes, gyms = [], gymId: initialGymId = null, fromPlan = false, setup = null }: Props) {
   const router = useRouter();
   const [exercises, setExercises] = useState(initial);
   const [gymId, setGymId] = useState<string | null>(initialGymId);
@@ -77,6 +120,11 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [restEnd, setRestEnd] = useState<number | null>(null);
+  // The rest timer: whose rest it is (a new length is saved to that exercise), whether it has run out, and the length picker.
+  const [restSeconds, setRestSeconds] = useState(DEFAULT_REST);
+  useEffect(() => { const v = readRest(); if (v) setRestSeconds(v); }, []);
+  const [restDone, setRestDone] = useState(false);
+  const [restPick, setRestPick] = useState(false);
   // Workout notes: how the whole session went. Separate from each exercise's own note.
   const [sessionNotes, setSessionNotes] = useState(initialNotes ?? "");
   // UI-10: One exercise (the default, until the person chooses) or Full workout. Every card stays mounted in both, and
@@ -86,8 +134,17 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
     const i = initial.findIndex((e) => !e.swappedOut && workingCount(e) < (e.target?.sets ?? 1));
     return i >= 0 ? i : 0;
   });
+  // Full workout: the current exercise is the open one; tapping it again folds it (F1, one open at a time).
+  const [fullClosed, setFullClosed] = useState(false);
   useEffect(() => { const v = readView(); if (v) setViewState(v); }, []);
   const setView = (v: View) => { setViewState(v); writeView(v); };
+  function toggleRow(i: number) {
+    if (i === at && !fullClosed) return setFullClosed(true);
+    setCurrent(i);
+    setFullClosed(false);
+    // The row above may have folded, so bring the opened one to the top.
+    requestAnimationFrame(() => document.getElementById(`ex-${exercises[i]?.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
   const at = Math.min(current, Math.max(exercises.length - 1, 0));
   const [sessionNotesState, setSessionNotesState] = useState<NoteSaveStatus>("idle");
   // Every note on the page saves through a NoteSaver: one request at a time, the latest text last.
@@ -114,11 +171,13 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    if (restEnd && now >= restEnd) {
-      setRestEnd(null);
-      if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(200);
+    if (restEnd && !restDone && now >= restEnd) {
+      // It stays on screen as "Rest over" until Done, or the next set.
+      setRestDone(true);
+      setRestPick(false);
+      alertRestOver();
     }
-  }, [now, restEnd]);
+  }, [now, restEnd, restDone]);
 
   const base = `/api/sessions/${sessionId}/exercises`;
   const patchEx = (id: string, fn: (e: LoggerExercise) => LoggerExercise) => setExercises((xs) => xs.map((x) => (x.id === id ? fn(x) : x)));
@@ -147,7 +206,13 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
     if (logging.current.has(ex.id)) return false;
     logging.current.add(ex.id);
     setError(null);
-    const startRest = () => { if (!isWarmup) setRestEnd(Date.now() + (ex.restSeconds ?? DEFAULT_REST) * 1000); };
+    const startRest = () => {
+      if (isWarmup) return;
+      unlockRestSound();
+      setRestEnd(Date.now() + restSeconds * 1000);
+      setRestDone(false); setRestPick(false);
+      setNow(Date.now()); // the clock ticks once a second; start the countdown from the true time
+    };
     const idempotencyKey = setKeys.current.get(ex.id) ?? newIdempotencyKey();
     setKeys.current.set(ex.id, idempotencyKey);
     try {
@@ -196,6 +261,7 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
     );
     if (!res) return;
     setCurrent(exercises.length);
+    setFullClosed(false);
     const prevRes = await api<{ previous: { date: string; sets: LoggedSet[] } | null }>(
       "GET", `/api/exercises/${opt.id}/previous?exclude=${encodeURIComponent(sessionId)}`,
     ).catch(() => null);
@@ -214,7 +280,18 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
 
   async function chooseGym(id: string) {
     const ok = await run(() => api("PUT", `/api/sessions/${sessionId}/gym`, { gymLocationId: id || null }));
-    if (ok) setGymId(id || null);
+    if (!ok) return;
+    setGymId(id || null);
+    // The old gym's machines are cleared from exercises with nothing logged (CR-0035); their "Last" is the shared one again.
+    const cleared = exercises.filter((x) => x.machine && x.sets.length === 0);
+    const prevs = await Promise.all(cleared.map((x) => previousFor(x.exercise.id, null)));
+    setExercises((xs) => xs.map((x) => { const i = cleared.findIndex((c) => c.id === x.id); return i < 0 ? x : { ...x, machine: null, prev: prevs[i] }; }));
+  }
+
+  /** CR-0035: undo the restored gym setup, while nothing is logged. */
+  async function usePlanAsWritten() {
+    const ok = await run(() => api("POST", `/api/sessions/${sessionId}/plan-setup`));
+    if (ok) window.location.replace(`/workouts/session/${sessionId}`);
   }
 
   async function chooseMachine(ex: LoggerExercise, machineId: string) {
@@ -248,20 +325,19 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
     setCurrent(Math.max(i - 1, 0));
   }
 
-  async function removeExercise(ex: LoggerExercise) {
-    if (ex.sets.length && !confirm(`Remove ${ex.exercise.name} and its ${ex.sets.length} logged set(s)?`)) return;
-    const ok = await run(() => api("DELETE", `${base}/${ex.id}`));
-    if (ok) setExercises((xs) => xs.filter((x) => x.id !== ex.id));
+  function endRest() { setRestEnd(null); setRestDone(false); setRestPick(false); }
+  /** A new rest length: the default for every exercise from now on; a running countdown restarts with it. */
+  function setRestDefault(sec: number) {
+    setRestSeconds(sec);
+    writeRest(sec);
   }
-  // The card shown in One exercise view follows a move.
-  const followMove = (i: number, dir: "up" | "down") => { if (i === at) setCurrent(dir === "up" ? i - 1 : i + 1); };
-
-  async function moveExercise(i: number, dir: "up" | "down") {
-    const ex = exercises[i];
-    const j = dir === "up" ? i - 1 : i + 1;
-    if (j < 0 || j >= exercises.length) return;
-    const ok = await run(() => api("PATCH", `${base}/${ex.id}`, { move: dir }));
-    if (ok) setExercises((xs) => { const c = [...xs]; [c[i], c[j]] = [c[j], c[i]]; return c; });
+  function chooseRest(sec: number) {
+    unlockRestSound();
+    setRestDefault(sec);
+    setRestEnd(Date.now() + sec * 1000);
+    setNow(Date.now());
+    setRestDone(false);
+    setRestPick(false);
   }
 
   async function saveExerciseMeta(ex: LoggerExercise, patch: { notes?: string | null; restSeconds?: number | null }) {
@@ -276,7 +352,7 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
     if (logging.current.size > 0) return setError("A set is still saving. Try Finish again in a moment.");
     const total = exercises.reduce((n, e) => n + e.sets.length, 0);
     if (total === 0) return setError("Log at least one set before finishing.");
-    const skipped = exercises.filter((e) => e.sets.length === 0).length;
+    const sum = progressSummary(exercises.map(progressOf));
     // Every note is saved first, including one still on its way from a blur, so none lands after the finish,
     // and none is lost behind the page change. If one can't be saved, the workout isn't finished.
     setBusy(true);
@@ -285,7 +361,8 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
       setBusy(false);
       return setError("A note couldn't be saved, so the workout wasn't finished. Your text is still here: check your connection, then try Finish again.");
     }
-    if (!confirm(skipped ? `Finish workout? ${skipped} exercise(s) with no sets will be removed.` : "Finish workout?")) return setBusy(false);
+    // CR-0026: nothing is removed; exercises not done stay in the workout as Not started or In progress.
+    if (!confirm(sum.completed < sum.total ? `Finish workout? ${sum.completed} of ${sum.total} exercises completed. The rest are kept as not finished.` : "Finish workout?")) return setBusy(false);
     const ok = await run(() => api("PATCH", `/api/sessions/${sessionId}`, { finish: true }));
     if (ok) {
       router.replace(`/workouts/history/${sessionId}?done=1`);
@@ -315,13 +392,22 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
           <p className="num text-xs text-muted" suppressHydrationWarning>{formatDuration(elapsed)} elapsed</p>
           {gyms.length > 0 && (
             <select aria-label="Gym" className="mt-1 max-w-[12rem] rounded-lg border border-line bg-surface px-2 py-1 text-xs" value={gymId ?? ""} onChange={(e) => chooseGym(e.target.value)} disabled={busy} data-testid="session-gym">
-              <option value="">No gym chosen</option>
+              <option value="">Not at a gym</option>
               {gyms.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           )}
         </div>
         <Button onClick={finish} disabled={busy}>Finish</Button>
       </header>
+
+      {setup && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm" data-testid="gym-setup">
+          <span className="min-w-0">Set up like your {setup.label}</span>
+          {exercises.every((x) => x.sets.length === 0) && (
+            <Button variant="secondary" size="sm" onClick={usePlanAsWritten} disabled={busy} data-testid="use-plan-as-written">Use plan as written</Button>
+          )}
+        </div>
+      )}
 
       <div className="mt-3 flex rounded-xl bg-surface-2 p-1" role="group" aria-label="Workout view" data-testid="logger-view">
         {([["focus", "One exercise"], ["full", "Full workout"]] as const).map(([v, label]) => (
@@ -330,58 +416,66 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
         ))}
       </div>
 
-      {view === "focus" && exercises.length > 0 && (() => {
-        const target = exercises.reduce((n, e) => n + (e.swappedOut ? 0 : e.target?.sets ?? 0), 0);
-        const done = exercises.reduce((n, e) => n + workingCount(e), 0);
-        return (
-          <div className="mt-3 space-y-2" data-testid="focus-nav">
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-semibold" data-testid="focus-position">Exercise {at + 1} of {exercises.length}</span>
-              <span className="text-muted" data-testid="focus-progress">{done} working set{done === 1 ? "" : "s"} logged{target ? ` of ${target} planned` : ""}</span>
-            </div>
-            {target > 0 && <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (done / target) * 100)}%` }} /></div>}
-            <label className="block text-xs font-medium text-muted">Jump to
-              <select className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg" value={at} onChange={(e) => setCurrent(Number(e.target.value))} data-testid="focus-jump">
-                {exercises.map((e, i) => {
-                  const w = workingCount(e), t = e.target?.sets;
-                  return <option key={e.id} value={i}>{i + 1}. {e.exercise.name} · {e.swappedOut ? "swapped out" : t ? `${w}/${t} sets` : `${w} set${w === 1 ? "" : "s"}`}{t && w >= t ? " ✓" : ""}</option>;
-                })}
-              </select>
-            </label>
+      {/* S3/F1 (owner choice): One exercise navigates by numbered steps; Full workout lists every exercise, one open at a time. */}
+      {exercises.length > 0 && (() => {
+        const rows = exercises.map(progressOf);
+        const sum = progressSummary(rows);
+        return view === "focus" ? (
+          <div className="mt-3 space-y-1" data-testid="focus-nav">
+            <ExerciseSteps exercises={exercises} rows={rows} at={at} onPick={setCurrent} />
+            <p className="text-center text-sm text-muted">
+              <span className="font-semibold text-fg" data-testid="focus-position">Exercise {at + 1} of {exercises.length}</span>
+              {" · "}<span data-testid="progress-summary">{sum.completed} of {sum.total} exercises completed</span>
+            </p>
           </div>
+        ) : (
+          <p className="mt-4 text-sm font-semibold" data-testid="progress-summary">{sum.completed} of {sum.total} exercises completed</p>
         );
       })()}
 
       <div className="mt-4 space-y-3">
         {error && <ErrorText>{error}</ErrorText>}
-        {exercises.map((ex, i) => (
-          <div key={ex.id} hidden={view === "focus" && i !== at} data-testid="logger-exercise">
-          <ExerciseCard
-            ex={ex}
-            units={units}
-            first={i === 0}
-            last={i === exercises.length - 1}
-            onLog={(w, r, wu) => logSet(ex, w, r, wu)}
-            onUpdate={(s, p) => updateSet(ex, s, p)}
-            onDelete={(s) => deleteSet(ex, s)}
-            onRemove={() => removeExercise(ex)}
-            onMove={(d) => { followMove(i, d); void moveExercise(i, d); }}
-            onMeta={(p) => saveExerciseMeta(ex, p)}
-            noteSavers={noteSavers.current}
-            locked={busy}
-            machines={machines.filter((m) => m.exerciseId === null || m.exerciseId === ex.exercise.id)}
-            onMachine={(id) => chooseMachine(ex, id)}
-            onSwap={() => setSwapping(ex.id)}
-            onRevert={ex.planned ? () => revert(ex) : undefined}
-          />
-          </div>
-        ))}
-        {view === "focus" && exercises.length > 1 && (
-          <div className="grid grid-cols-2 gap-2" data-testid="focus-step">
-            <Button variant="secondary" size="lg" disabled={at === 0} onClick={() => setCurrent(at - 1)} aria-label={at > 0 ? `Previous exercise: ${exercises[at - 1].exercise.name}` : "Previous exercise"}>‹ Previous</Button>
-            <Button variant={at === exercises.length - 1 ? "secondary" : "primary"} size="lg" disabled={at === exercises.length - 1} onClick={() => setCurrent(at + 1)} aria-label={at < exercises.length - 1 ? `Next exercise: ${exercises[at + 1].exercise.name}` : "Next exercise"}>Next ›</Button>
-          </div>
-        )}
+        {exercises.map((ex, i) => {
+          const p = progressOf(ex);
+          const open = view === "focus" ? i === at : !fullClosed && i === at;
+          return (
+            <div key={ex.id} id={`ex-${ex.id}`} className="scroll-mt-28" hidden={view === "focus" && i !== at} data-testid="logger-exercise" data-status={p.status}>
+              {view === "full" && (
+                <button type="button" aria-expanded={open} onClick={() => toggleRow(i)} data-testid="exercise-row"
+                  className={cx("flex min-h-14 w-full items-center gap-3 border border-line bg-surface px-4 py-2.5 text-left shadow-[var(--shadow)]", open ? "rounded-t-2xl border-b-0" : "rounded-2xl")}>
+                  <span className="num w-5 shrink-0 text-sm text-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">{ex.exercise.name}</span>
+                    <span className={cx("block text-xs font-semibold", STATUS_TEXT[p.status])} data-testid="row-status">{p.label}</span>
+                  </span>
+                  <span className={cx("num shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[p.status])} data-testid="row-sets">{p.target != null ? `${p.done}/${p.target}` : p.done}</span>
+                  <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={cx("shrink-0 text-muted transition-transform", open && "rotate-180")}><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+              )}
+              {/* Every card stays mounted (closed ones are only hidden), so folding never loses typed values. */}
+              <div hidden={view === "full" && !open}>
+                <ExerciseCard
+                  ex={ex}
+                  progress={p}
+                  inRow={view === "full"}
+                  units={units}
+                  onLog={(w, r, wu) => logSet(ex, w, r, wu)}
+                  onUpdate={(s, p) => updateSet(ex, s, p)}
+                  onDelete={(s) => deleteSet(ex, s)}
+                  onMeta={(p) => saveExerciseMeta(ex, p)}
+                  restSeconds={restSeconds}
+                  onRest={setRestDefault}
+                  noteSavers={noteSavers.current}
+                  locked={busy}
+                  machines={machines.filter((m) => m.exerciseId === null || m.exerciseId === ex.exercise.id)}
+                  onMachine={(id) => chooseMachine(ex, id)}
+                  onSwap={() => setSwapping(ex.id)}
+                  onRevert={ex.planned ? () => revert(ex) : undefined}
+                />
+              </div>
+            </div>
+          );
+        })}
         {exercises.length === 0 && (
           <Card className="p-6 text-center text-sm text-muted">Add your first exercise to start logging.</Card>
         )}
@@ -402,18 +496,59 @@ export function WorkoutLogger({ sessionId, name, startedAt, units, initial, init
 
       {restEnd && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 px-4 lg:bottom-6 lg:pl-60">
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-bg shadow-xl">
-            <TimerIcon width={20} height={20} />
-            <span className="num flex-1 text-lg font-bold">Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}</span>
-            <button type="button" className="rounded-lg px-2 py-1 text-sm font-semibold opacity-80" onClick={() => setRestEnd((r) => (r ? Math.max(Date.now(), r - 15000) : r))}>−15</button>
-            <button type="button" className="rounded-lg px-2 py-1 text-sm font-semibold opacity-80" onClick={() => setRestEnd((r) => (r ? r + 15000 : r))}>+15</button>
-            <button type="button" className="rounded-lg bg-bg/15 px-3 py-1 text-sm font-semibold" onClick={() => setRestEnd(null)}>Skip</button>
+          <div className={cx("mx-auto max-w-xl rounded-2xl px-4 py-3 shadow-xl", restDone ? "bg-up text-bg" : "bg-fg text-bg")} data-testid="rest-timer" role="timer" aria-live={restDone ? "assertive" : "off"}>
+            <div className="flex items-center gap-2">
+              <TimerIcon width={20} height={20} />
+              {restDone ? (
+                <span className="flex-1 text-lg font-bold" data-testid="rest-over">Rest over · next set</span>
+              ) : (
+                <button type="button" onClick={() => setRestPick((v) => !v)} aria-expanded={restPick} data-testid="rest-time" className="flex flex-1 items-baseline gap-2 text-left">
+                  <span className="num text-lg font-bold">Rest {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}</span>
+                  <span className="text-xs font-semibold underline underline-offset-2 opacity-70">Set time</span>
+                </button>
+              )}
+              {!restDone && <>
+                <button type="button" className="min-h-10 rounded-lg px-2 text-sm font-semibold opacity-80" onClick={() => setRestEnd((r) => (r ? Math.max(Date.now(), r - 15000) : r))} aria-label="15 seconds less">−15</button>
+                <button type="button" className="min-h-10 rounded-lg px-2 text-sm font-semibold opacity-80" onClick={() => setRestEnd((r) => (r ? r + 15000 : r))} aria-label="15 seconds more">+15</button>
+              </>}
+              <button type="button" className="min-h-10 rounded-lg bg-bg/15 px-3 text-sm font-semibold" onClick={endRest} data-testid={restDone ? "rest-finish" : "rest-skip"}>{restDone ? "Done" : "Skip"}</button>
+            </div>
+            {restPick && !restDone && (
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Rest length" data-testid="rest-presets">
+                {REST_CHOICES.map((sec) => (
+                  <button key={sec} type="button" onClick={() => chooseRest(sec)} aria-pressed={sec === restSeconds} className={cx("num min-h-10 flex-1 rounded-lg px-2 text-sm font-semibold", sec === restSeconds ? "bg-bg text-fg" : "bg-bg/15")}>{restText(sec)}</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={addExercise} />
       {swapping && <SwapSheet sessionId={sessionId} seId={swapping} fromPlan={fromPlan} onClose={() => setSwapping(null)} onSwapped={(s) => swapped(exercises.find((x) => x.id === swapping)!, s)} />}
+    </div>
+  );
+}
+
+/** S3: numbered steps across the top of One exercise; colour shows each exercise's status. Tap one to go to it. */
+function ExerciseSteps({ exercises, rows, at, onPick }: { exercises: LoggerExercise[]; rows: ReturnType<typeof progressOf>[]; at: number; onPick: (i: number) => void }) {
+  return (
+    <div className="-mx-1 overflow-x-auto" role="group" aria-label="Exercises">
+      <ol className="relative flex min-w-full items-center justify-between gap-2 px-2 py-2.5">
+        <span aria-hidden className="absolute inset-x-6 top-1/2 h-0.5 -translate-y-1/2 bg-line" />
+        {exercises.map((e, i) => {
+          const p = rows[i], here = i === at;
+          return (
+            <li key={e.id} className="relative shrink-0">
+              <button type="button" onClick={() => onPick(i)} aria-current={here ? "step" : undefined} data-testid="progress-row" data-status={p.status}
+                aria-label={`${i + 1}. ${e.exercise.name}: ${p.label}, ${setsText(p)}`}
+                className={cx("num grid place-items-center rounded-full text-sm font-bold transition-all", here ? "size-11 ring-2 ring-fg ring-offset-2 ring-offset-bg" : "size-9", STEP_TONE[p.status])}>
+                {p.status === "completed" ? <CheckIcon width={16} height={16} /> : i + 1}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -425,17 +560,20 @@ function fmtSets(sets: LoggedSet[], units: UnitSystem) {
     .join(", ");
 }
 
-function ExerciseCard({ ex, units, first, last, onLog, onUpdate, onDelete, onRemove, onMove, onMeta, noteSavers, locked, machines = [], onMachine, onSwap, onRevert }: {
+function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onDelete, onMeta, restSeconds, onRest, noteSavers, locked, machines = [], onMachine, onSwap, onRevert }: {
   ex: LoggerExercise;
+  /** CR-0026: its status and sets, shown under the name in One exercise. */
+  progress?: ReturnType<typeof progressOf>;
+  /** Full workout: opened under its row, which already shows the name and status. */
+  inRow?: boolean;
   units: UnitSystem;
-  first: boolean;
-  last: boolean;
   onLog: (weightKg: number, reps: number, warmup: boolean) => Promise<boolean>;
   onUpdate: (s: LoggedSet, p: Partial<LoggedSet>) => void;
   onDelete: (s: LoggedSet) => void;
-  onRemove: () => void;
-  onMove: (d: "up" | "down") => void;
   onMeta: (p: { notes?: string | null; restSeconds?: number | null }) => Promise<boolean>;
+  /** The rest length every exercise uses, and how to change it. */
+  restSeconds: number;
+  onRest: (sec: number) => void;
   /** Where this card's note saver is registered, so Finish can save every note first. */
   noteSavers: Map<string, NoteSaver>;
   /** The workout is finishing: notes can't change underneath it. */
@@ -474,7 +612,6 @@ function ExerciseCard({ ex, units, first, last, onLog, onUpdate, onDelete, onRem
     noteSavers.set(ex.id, saver);
     return () => { noteSavers.delete(ex.id); };
   }, [noteSavers, ex.id, saver]);
-  const [rest, setRest] = useState(ex.restSeconds != null ? String(ex.restSeconds) : "");
 
   const comparison = useMemo(() => {
     if (!working.length) return null;
@@ -501,10 +638,16 @@ function ExerciseCard({ ex, units, first, last, onLog, onUpdate, onDelete, onRem
     : null;
 
   return (
-    <Card className="overflow-hidden" data-testid="exercise-card">
+    <Card className={cx("overflow-hidden", inRow && "rounded-t-none border-t-0")} data-testid="exercise-card">
       <div className="flex items-start justify-between gap-2 px-4 pt-4">
         <div className="min-w-0">
-          <h3 className="font-bold leading-tight">{ex.exercise.name}</h3>
+          {!inRow && <h3 className="font-bold leading-tight">{ex.exercise.name}</h3>}
+          {!inRow && progress && (
+            <p className="mt-1 flex flex-wrap items-center gap-2">
+              <span className={cx("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[progress.status])} data-testid="card-status">{progress.label}</span>
+              <span className="num text-xs text-muted" data-testid="card-sets">{setsText(progress)}</span>
+            </p>
+          )}
           {ex.planned && <p className="text-xs font-medium text-accent-ink" data-testid="swapped-in">Swapped in for {ex.planned.name}</p>}
           {ex.planned && onRevert && (ex.sets.length === 0
             ? <Button variant="ghost" size="sm" className="-ml-2 mt-0.5 min-h-11 text-accent-ink" onClick={onRevert} disabled={locked} data-testid="swap-back">Switch back to {ex.planned.name}</Button>
@@ -591,24 +734,19 @@ function ExerciseCard({ ex, units, first, last, onLog, onUpdate, onDelete, onRem
 
       <div className="flex items-center justify-between border-t border-line px-2 py-1">
         <Button variant="ghost" size="sm" className="text-muted" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
-          <TimerIcon width={15} height={15} /> Rest {ex.restSeconds ?? DEFAULT_REST}s
+          <TimerIcon width={15} height={15} /> Rest {restText(restSeconds)}
         </Button>
-        <div className="flex">
-          <Button variant="ghost" size="sm" aria-label="Move up" onClick={() => onMove("up")} disabled={first}>↑</Button>
-          <Button variant="ghost" size="sm" aria-label="Move down" onClick={() => onMove("down")} disabled={last}>↓</Button>
-          <Button variant="ghost" size="sm" aria-label={`Remove ${ex.exercise.name}`} onClick={onRemove}><TrashIcon width={16} height={16} /></Button>
-        </div>
       </div>
       {showRest && (
-        <div className="space-y-2 border-t border-line p-4">
-          <label className="flex items-center gap-2 text-sm">
-            Rest timer (sec)
-            <Input inputMode="numeric" className="w-24" value={rest} placeholder={String(DEFAULT_REST)} onChange={(e) => setRest(e.target.value)}
-              onBlur={() => {
-                const v = rest.trim() ? parseInt(rest) : null;
-                if (v === null || (v >= 0 && v <= 1800)) onMeta({ restSeconds: v });
-              }} />
-          </label>
+        <div className="space-y-2 border-t border-line p-4" data-testid="rest-default">
+          <p className="text-sm font-semibold">Rest between sets</p>
+          <p className="text-xs text-muted">Used for every exercise until you change it.</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Rest length">
+            {REST_CHOICES.map((sec) => (
+              <button key={sec} type="button" onClick={() => { onRest(sec); setShowRest(false); }} aria-pressed={sec === restSeconds}
+                className={cx("num min-h-10 flex-1 rounded-lg px-2 text-sm font-semibold", sec === restSeconds ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg")}>{restText(sec)}</button>
+            ))}
+          </div>
         </div>
       )}
     </Card>

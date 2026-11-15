@@ -1,15 +1,20 @@
 import Link from "next/link";
+import { prisma } from "@/lib/server/db";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile } from "@/lib/server/profile";
 import { getExerciseHistories, getPreviousPerformances, getSessionDetail } from "@/lib/server/workouts";
 import { summarizeSessions } from "@/lib/server/stats";
-import { compareToPrevious, computeRecords, RECORD_LABELS, summarizeSets } from "@/lib/overload";
+import { compareToPrevious, computeRecords, summarizeSets } from "@/lib/overload";
+import { PrDetails, PrHelp } from "@/components/pr-details";
 import { formatLocalDate } from "@/lib/time";
 import { contextKey } from "@/lib/movement-patterns";
 import { formatDuration, formatMass, formatVolume, massUnit, toDisplayMass } from "@/lib/units";
-import { Card, PageHeader, Stat } from "@/components/ui";
-import { OverloadBadge, PrBadge } from "@/components/overload-badge";
+import { Card, PageHeader, Stat, cx } from "@/components/ui";
+import { exerciseProgress, planTarget, progressSummary, setsText } from "@/lib/exercise-progress";
+import { STATUS_TONE } from "@/components/workouts/status-tone";
+import { OverloadBadge } from "@/components/overload-badge";
 import { StartWorkoutButton } from "@/components/workouts/start-workout-button";
+import { gymsForStart } from "@/lib/server/gym-setup";
 import { DeleteSessionButton } from "./delete-button";
 import { Page } from "@/components/page";
 
@@ -24,6 +29,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
   if (session.status === "IN_PROGRESS") redirect(`/workouts/session/${id}`);
 
   const units = profile.unitSystem;
+  const [startGyms, active] = await Promise.all([gymsForStart(user.id, session.gymLocationId), prisma.workoutSession.findFirst({ where: { userId: user.id, status: "IN_PROGRESS" }, select: { id: true } })]);
   // Multi-gym: each exercise is compared, and its records counted, in its own context: one machine's sets only with
   // that machine's, and sets with no machine with the shared history.
   const contexts = [...new Map(session.exercises.map((e) => [contextKey(e.exerciseId, e.gymEquipmentId), { exerciseId: e.exerciseId, gymEquipmentId: e.gymEquipmentId }])).values()];
@@ -35,9 +41,12 @@ export default async function SessionDetailPage({ params, searchParams }: { para
   const sum = summarizeSessions([session]);
   const prsByContext = new Map(contexts.map((c) => {
     const history = historyByMachine[machineIds.indexOf(c.gymEquipmentId)].get(c.exerciseId) ?? [];
-    return [contextKey(c.exerciseId, c.gymEquipmentId), computeRecords(history).prsBySession.get(id) ?? []];
+    return [contextKey(c.exerciseId, c.gymEquipmentId), computeRecords(history).detailsBySession.get(id) ?? []];
   }));
   const prCount = [...prsByContext.values()].reduce((n, l) => n + l.length, 0);
+  // CR-0026: each exercise's status by the same rules as the workout screen and Today; Not started ones are kept.
+  const progress = new Map(session.exercises.map((e) => [e.id, exerciseProgress(e.sets, planTarget(e, session.template), e.substitutedBy.length > 0)]));
+  const summary = progressSummary([...progress.values()]);
 
   return (
     <Page width="wide">
@@ -60,25 +69,32 @@ export default async function SessionDetailPage({ params, searchParams }: { para
         <Stat label="PRs" value={prCount} />
       </Card>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2 md:items-start">
+      <p className="mt-3 text-sm font-semibold" data-testid="history-summary">{summary.completed} of {summary.total} exercises completed</p>
+
+      <div className="mt-3 grid gap-3 md:grid-cols-2 md:items-start">
         {session.exercises.map((e) => {
           const key = contextKey(e.exerciseId, e.gymEquipmentId);
           const p = prev.get(key);
           const cmp = compareToPrevious(p ? summarizeSets(p.sets) : null, summarizeSets(e.sets));
           const prs = prsByContext.get(key) ?? [];
+          const st = progress.get(e.id)!;
           let n = 0;
           return (
-            <Card key={e.id} className="p-4">
+            <Card key={e.id} className="p-4" data-testid="history-exercise" data-status={st.status}>
               <div className="flex items-start justify-between gap-2">
                 <Link href={`/progress/${e.exerciseId}`} className="font-bold hover:underline">{e.exercise.name}</Link>
-                <OverloadBadge status={cmp.status} />
+                {st.done > 0 && <OverloadBadge status={cmp.status} />}
               </div>
+              <p className="mt-1 flex items-center gap-2">
+                <span className={cx("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[st.status])} data-testid="history-status">{st.label}</span>
+                <span className="num text-xs text-muted" data-testid="history-sets">{setsText(st)}</span>
+              </p>
               {e.plannedExercise && <p className="text-xs font-medium text-accent-ink" data-testid="history-swapped-in">Swapped in for {e.plannedExercise.name}</p>}
-              {e.substitutedBy.length > 0 && <p className="text-xs font-medium text-muted" data-testid="history-swapped-out">Swapped out partway; these sets are kept</p>}
+              {e.substitutedBy.length > 0 && e.sets.length > 0 && <p className="text-xs font-medium text-muted" data-testid="history-swapped-out">Swapped out partway; these sets are kept</p>}
               {e.machine?.name && <p className="text-xs text-muted" data-testid="history-machine">On {e.machine.name}: compared with this machine only</p>}
-              <p className="mt-0.5 text-xs text-muted">{cmp.headline}{p && <> · vs {formatLocalDate(p.date, profile.timezone)}</>}</p>
+              {st.done > 0 && <p className="mt-0.5 text-xs text-muted">{cmp.headline}{p && <> · vs {formatLocalDate(p.date, profile.timezone)}</>}</p>}
               {prs.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">{prs.map((k) => <PrBadge key={k} label={`PR · ${RECORD_LABELS[k]}`} />)}</div>
+                <PrDetails details={prs} units={units} />
               )}
               <ul className="mt-3 space-y-1">
                 {e.sets.map((s) => (
@@ -98,6 +114,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
           );
         })}
       </div>
+      {prCount > 0 && <PrHelp className="mt-3 lg:max-w-3xl" />}
       {session.notes && (
         <Card className="mt-3 p-4 lg:max-w-3xl" data-testid="history-workout-notes">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Workout notes</h2>
@@ -106,7 +123,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
       )}
 
       <div className="mx-auto mt-5 max-w-xl space-y-2">
-        <StartWorkoutButton source={{ fromSessionId: session.id }} size="lg" className="w-full">Repeat this workout</StartWorkoutButton>
+        <StartWorkoutButton source={{ fromSessionId: session.id }} gyms={startGyms} activeId={active?.id} size="lg" className="w-full">Repeat this workout</StartWorkoutButton>
         <p className="text-center text-xs text-muted">Starts a new workout with the same exercises. Your sets from this session show as “previous”.</p>
         <DeleteSessionButton sessionId={session.id} />
       </div>

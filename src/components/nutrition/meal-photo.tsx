@@ -7,7 +7,7 @@ import type { MealIdentification } from "@/lib/meal-identification";
 import { recordOrigin } from "@/lib/food-provenance";
 import { MEAL_LABELS, MEAL_TYPES, type MealType } from "@/lib/nutrition";
 import type { FoodDto } from "@/lib/server/foods/service";
-import { acceptItem, addItem, buildMealReview, canFindFood, describeIdentity, describeSuggestion, isCorrected, markLogged, markUnknown, removeItem, renameItem, searchQueryFor, STATUS_LABELS, type ReviewItem } from "@/lib/meal-review";
+import { acceptItem, addItem, buildMealReview, canFindFood, chooseName, describeIdentity, describeSuggestion, isCorrected, markLogged, markUnknown, removeItem, renameItem, searchQueryFor, STATUS_LABELS, type ReviewItem } from "@/lib/meal-review";
 import { Button, Card, cx, ErrorText, Field, Input, Select } from "@/components/ui";
 import { FoodSearch } from "./food-search";
 import { LabelImage } from "./label-review";
@@ -17,11 +17,12 @@ interface IdentifyResponse { notice: string; identification: MealIdentification 
 interface LoggedRecord { meal: MealType; food: FoodDto }
 type Stage = "pick" | "check" | "identifying" | "review";
 
-function ItemCard({ item, selected, logged: record, onRename, onAccept, onRemove, onUnknown, onFind }: {
+function ItemCard({ item, selected, logged: record, onRename, onChoose, onAccept, onRemove, onUnknown, onFind }: {
   item: ReviewItem;
   selected: boolean;
   logged?: LoggedRecord;
   onRename: (name: string) => void;
+  onChoose: (name: string) => void;
   onAccept: () => void;
   onRemove: () => void;
   onUnknown: () => void;
@@ -37,12 +38,23 @@ function ItemCard({ item, selected, logged: record, onRename, onAccept, onRemove
       {item.observation && <p className="text-xs text-muted">What the AI could see: {item.observation}</p>}
       {item.preparation && <p className="text-xs text-muted">Possibly prepared: {item.preparation}</p>}
       {item.possibleIngredients.length > 0 && <p className="text-xs text-muted">Possible ingredients: {item.possibleIngredients.join(", ")}</p>}
-      <Field label="Food name">
-        <Input data-testid="meal-name" value={item.name} maxLength={100} disabled={logged} placeholder="What is this food?" onChange={(e) => onRename(e.target.value)} />
+      {/* GR-0011: the AI's names are choices, none chosen for the person; nothing is searched until they pick or type one. */}
+      {item.choices.length > 0 && !logged && (
+        <div className="space-y-1" data-testid="meal-choices">
+          <p className="text-xs text-muted"><span className="rounded bg-surface-2 px-1 font-medium">Experimental</span> The AI&apos;s guesses, most likely first. They&apos;re often wrong, and none is chosen for you: pick one only if it&apos;s right, or type what it is.</p>
+          <div className="flex flex-wrap gap-2">
+            {item.choices.map((choice) => (
+              <Button key={choice} size="sm" variant={item.status === "accepted" && item.name === choice ? "primary" : "secondary"} data-testid="meal-choice" aria-pressed={item.status === "accepted" && item.name === choice} onClick={() => onChoose(choice)}>{choice}</Button>
+            ))}
+          </div>
+        </div>
+      )}
+      <Field label={item.choices.length > 0 ? "Or type what it is" : "Food name"}>
+        <Input data-testid="meal-name" value={item.name} maxLength={100} disabled={logged} placeholder={item.choices.length > 0 ? "None of these? Type the food" : "What is this food?"} onChange={(e) => onRename(e.target.value)} />
       </Field>
       {!logged && (
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant={item.status === "accepted" ? "secondary" : "primary"} data-testid="meal-accept" disabled={item.name.trim() === "" || item.status === "accepted"} onClick={onAccept}>{item.status === "accepted" ? "Accepted" : "Accept this name"}</Button>
+          <Button size="sm" variant={item.status === "accepted" ? "secondary" : "primary"} data-testid="meal-accept" disabled={item.name.trim() === "" || item.status === "accepted"} onClick={onAccept}>{item.status === "accepted" ? "Accepted" : "Use this name"}</Button>
           {canFindFood(item) && <Button size="sm" data-testid="meal-find" onClick={onFind}>Find this food</Button>}
           <Button size="sm" variant="secondary" data-testid="meal-unknown" disabled={item.status === "unknown"} onClick={onUnknown}>Mark as unknown</Button>
           <Button size="sm" variant="secondary" data-testid="meal-remove" onClick={onRemove}>Remove</Button>
@@ -201,9 +213,9 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
           <div className="min-w-0 space-y-4" data-testid="meal-review">
             <Card className="border-warn/60 p-4">
               <p className="font-medium text-warn" role="status">{notice}</p>
-              <p className="mt-1 text-sm text-muted">Nothing has been saved or logged. Accept or correct each name, then choose the actual food and type how much you had.</p>
+              <p className="mt-1 text-sm text-muted">Nothing has been saved or logged. For each food, pick the right name or type it, then choose the actual food and type how much you had.</p>
             </Card>
-            {items.length === 0 && <Card className="p-4 text-sm" data-testid="meal-none">No foods could be identified. Add them yourself below.</Card>}
+            {items.length === 0 && <Card className="p-4 text-sm" data-testid="meal-none">Unable to identify a meal in this photo. Add the foods yourself below, or search for them.</Card>}
             {items.map((item) => (
               <ItemCard
                 key={item.id}
@@ -211,6 +223,7 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
                 selected={finding === item.id}
                 logged={loggedTo[item.id]}
                 onRename={(name) => { setItems((all) => renameItem(all, item.id, name)); if (finding === item.id) setFinding(null); }}
+                onChoose={(name) => setItems((all) => chooseName(all, item.id, name))}
                 onAccept={() => setItems((all) => acceptItem(all, item.id))}
                 onRemove={() => { setItems((all) => removeItem(all, item.id)); if (finding === item.id) setFinding(null); }}
                 onUnknown={() => { setItems((all) => markUnknown(all, item.id)); if (finding === item.id) setFinding(null); }}

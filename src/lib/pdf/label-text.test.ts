@@ -317,3 +317,25 @@ describe("rebuilding lines from positioned text", () => {
     expect(linesFromTextItems([item("  ", 72, 100), { str: "x", transform: [], width: 1 }, item("Fat", 72, 90)])).toEqual([["Fat"]]);
   });
 });
+
+describe("audit L2 (2026-11-10): an energy figure is never taken as kcal without its unit", () => {
+  const extraction = (r: SectionResult) => (r.reliable ? r.extraction : null);
+  it("\"Energy (kJ) 1580\" is read as kJ, not prefilled as 1580 kcal", () => {
+    const r = parseLabelSection([["Nutrition Information", "Per 100g", "Per serving (30g)"], ["Energy (kJ)", "1580", "474"], ["Protein", "10g", "3g"], ["Fat", "5g", "1.5g"], ["Carbohydrate", "60g", "18g"]] as PageLine[]);
+    const e = extraction(r);
+    expect(e).not.toBeNull();
+    expect(e!.columns.map((c) => [c.kcal.value, c.kcal.unit])).toEqual([[1580, "kJ"], [474, "kJ"]]);
+    // kJ is never converted: the review leaves calories for the person.
+    const d = buildReviewDraft(e!);
+    expect(d.columns[d.active].nutrients.kcal.value).toBe("");
+  });
+  it("a bare \"Energy 1580\" with no unit anywhere is unreadable, so the section isn't taken as reliable", () => {
+    const r = parseLabelSection([["Nutrition Information", "Per 100g"], ["Energy", "1580"], ["Protein", "10g"], ["Fat", "5g"], ["Carbohydrate", "60g"]] as PageLine[]);
+    expect(r.reliable).toBe(false);
+  });
+  it("\"Calories 230\" on a US panel is still read as kcal", () => {
+    const r = parseLabelSection([["Nutrition Facts"], ["Serving size 2/3 cup (55g)"], ["Calories", "230"], ["Total Fat", "8g"], ["Total Carbohydrate", "37g"], ["Protein", "3g"]] as PageLine[]);
+    const e = extraction(r);
+    expect(e?.columns[0].kcal).toMatchObject({ status: "read", value: 230, unit: "kcal" });
+  });
+});

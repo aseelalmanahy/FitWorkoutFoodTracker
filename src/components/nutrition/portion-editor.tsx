@@ -1,11 +1,11 @@
 "use client";
 
-import { entryNutrients, fmtG, fmtKcal, GRAMS_PER_OZ, MEAL_LABELS, MEAL_TYPES, OZ_SERVING_ID, ozServing, type MealType, type Nutrients } from "@/lib/nutrition";
+import { displayServingLabel, entryNutrients, flozServing, FLOZ_SERVING_ID, fmtG, fmtKcal, GRAMS_PER_OZ, isUnitServingId, MEAL_LABELS, MEAL_TYPES, ML_PER_FLOZ, OZ_SERVING_ID, ozServing, type MealType, type Nutrients } from "@/lib/nutrition";
 import { parseNum } from "@/lib/client/api";
 import { Field, Input, Select } from "@/components/ui";
 
 export interface ServingChoice {
-  id: string | null; // null = raw grams/ml; OZ_SERVING_ID = ounces (foods measured by weight only)
+  id: string | null; // null = raw grams/ml; OZ_SERVING_ID = ounces (by weight only); FLOZ_SERVING_ID = fluid ounces (by volume only)
   label: string;
   amount: number;
 }
@@ -22,10 +22,11 @@ export function PortionEditor({ per100, basisUnit, servings, servingId, quantity
 }) {
   const u = basisUnit === "ML" ? "ml" : "g";
   // UI-12: ounces are a weight, so they're offered only when the food is measured in grams; never converted to ml.
-  const oz = basisUnit === "G" ? { id: OZ_SERVING_ID, ...ozServing() } : null;
-  const units: ServingChoice[] = [...servings.filter((s) => s.id !== null && s.id !== OZ_SERVING_ID), ...(oz ? [oz] : [])];
+  // CR-0018: fluid ounces are a volume, offered only when it's measured in ml; never converted to grams.
+  const oz = basisUnit === "G" ? { id: OZ_SERVING_ID, ...ozServing() } : { id: FLOZ_SERVING_ID, ...flozServing() };
+  const units: ServingChoice[] = [...servings.filter((s) => s.id !== null && !isUnitServingId(s.id)), oz];
   const serving = units.find((s) => s.id === servingId) ?? { id: null, label: u, amount: 1 };
-  const isOz = serving.id === OZ_SERVING_ID;
+  const isOz = isUnitServingId(serving.id);
   const q = parseNum(quantity);
   const valid = Number.isFinite(q) && q > 0;
   const n = valid ? entryNutrients(per100, serving.amount, q) : null;
@@ -34,7 +35,7 @@ export function PortionEditor({ per100, basisUnit, servings, servingId, quantity
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <Field label={serving.id === null ? `Amount (${u})` : isOz ? "Amount (oz)" : "Servings"}>
+        <Field label={serving.id === null ? `Amount (${u})` : isOz ? `Amount (${oz.label})` : "Servings"}>
           <Input inputMode="decimal" value={quantity} onChange={(e) => onChange({ quantity: e.target.value })} aria-invalid={!valid} data-testid="portion-quantity" />
         </Field>
         <Field label="Serving size">
@@ -45,9 +46,9 @@ export function PortionEditor({ per100, basisUnit, servings, servingId, quantity
             const amt = valid ? serving.amount * q : null;
             onChange({ servingId: id, quantity: amt != null ? String(Math.round((amt / next.amount) * 100) / 100) : quantity });
           }}>
-            {units.filter((s) => s.id !== OZ_SERVING_ID).map((s) => <option key={s.id} value={s.id!}>{s.label}</option>)}
+            {units.filter((s) => !isUnitServingId(s.id)).map((s) => <option key={s.id} value={s.id!}>{displayServingLabel(s.label)}</option>)}
             <option value="__raw">{u === "g" ? "grams (g)" : "millilitres (ml)"}</option>
-            {oz && <option value={OZ_SERVING_ID}>ounces (oz)</option>}
+            <option value={oz.id}>{basisUnit === "G" ? "ounces (oz)" : "US fluid ounces (fl oz)"}</option>
           </Select>
         </Field>
       </div>
@@ -57,7 +58,7 @@ export function PortionEditor({ per100, basisUnit, servings, servingId, quantity
         </Select>
       </Field>
       <div className="rounded-2xl bg-surface-2 p-3">
-        <p className="text-xs text-muted" data-testid="portion-total">{total == null ? "Enter a quantity greater than 0" : isOz ? `This entry · ${fmtG(q)} oz = ${fmtG(total)} g (1 oz = ${GRAMS_PER_OZ} g)` : `This entry · ${fmtG(total)} ${u}`}</p>
+        <p className="text-xs text-muted" data-testid="portion-total">{total == null ? "Enter a quantity greater than 0" : isOz ? (basisUnit === "G" ? `This entry · ${fmtG(q)} oz = ${fmtG(total)} g (1 oz = ${GRAMS_PER_OZ} g)` : `This entry · ${fmtG(q)} US fl oz = ${fmtG(total)} ml (1 US fl oz = ${ML_PER_FLOZ} ml)`) : serving.id === null ? `This entry · ${fmtG(total)} ${u}` : `This entry · ${fmtG(q)} × ${fmtG(serving.amount)} ${u} = ${fmtG(total)} ${u}`}</p>
         <div className="num mt-1 grid grid-cols-4 gap-2 text-center">
           {([["kcal", "kcal"], ["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]] as const).map(([k, label]) => (
             <div key={k}>

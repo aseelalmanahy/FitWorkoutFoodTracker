@@ -49,9 +49,12 @@ describe("IM-02: the three-day text plan", () => {
     expect(top("Lat Pulldown or Pull-ups")).toEqual(["Lat Pulldown", "Pull-Up"]);
     expect(top("Leg Press or Bulgarian Split Squats").sort()).toEqual(["Bulgarian Split Squat", "Leg Press"]);
     expect(top("Front Squat or Leg Press")).toEqual(["Front Squat", "Leg Press"]);
-    expect(top("Romanian Deadlift or Trap Bar Deadlift")).toEqual(["Romanian Deadlift", "Deadlift"]);
-    expect(top("Leg Curls")).toEqual(["Lying Leg Curl", "Seated Leg Curl"]);
+    // CR-0022: Trap-Bar Deadlift is built in now, so both exercises the row names come first.
+    expect(top("Romanian Deadlift or Trap Bar Deadlift").sort()).toEqual(["Romanian Deadlift", "Trap-Bar Deadlift"]);
+    // CR-0023 (W-c15): a suggest alias's exercises in the alias's own order (was by likeness, then name: Lying first).
+    expect(top("Leg Curls")).toEqual(["Seated Leg Curl", "Lying Leg Curl"]);
     expect(top("Face Pulls (Rear Delts/Posture)", 1)).toEqual(["Face Pull"]);
-    expect(top("Barbell or Goblet Squat", 1)).toEqual(["Back Squat"]);
+    // CR-0022: a goblet squat is built in now; the row names two exercises, so both kinds are offered first.
+    expect(top("Barbell or Goblet Squat", 3)).toEqual(expect.arrayContaining(["Back Squat", "Dumbbell Goblet Squat"]));
   });
 });

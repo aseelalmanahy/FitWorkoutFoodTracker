@@ -35,7 +35,9 @@ async function signedIn(browser, label, viewport = { width: 1280, height: 900 })
   await ctx.addCookies([{ name: "fit_session", value: token, url: BASE, httpOnly: true, sameSite: "Lax", secure: false }]);
   const page = await ctx.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  // GR-0011 regression run: WebKit reports a link prefetch that navigation interrupted ("…?_rsc=… due to access control
+  // checks") as a page error. It isn't the app's error; the same filter as TEST-WK1 (e2e-label-scan.cjs) ignores only it.
+  page.on("pageerror", (e) => { if (/[?&]_rsc=\S* due to access control checks/.test(e.message)) return; errors.push(e.message); });
   return { user, program, push, pull, legs, solo, page, errors };
 }
 const slots = async (userId) => (await prisma.scheduleSlot.findMany({ where: { userId }, orderBy: [{ weekday: "asc" }, { position: "asc" }], include: { template: true } })).map((s) => `${s.weekday}:${s.template.name.slice(0, 8)}`);
@@ -285,6 +287,9 @@ async function programsRound3(browser) {
   const afterAdd = await state();
   assert.deepEqual(afterAdd.plans.map((p) => [p.name.slice(0, 8), p.programPosition]), [["Legs", 3], ["Mobility", 1], ["Pull", 2], ["Push", 0]]);
   assert.deepEqual([afterAdd.slots, afterAdd.sessions, afterAdd.sets, afterAdd.plans.length], [before.slots, before.sessions, before.sets, 4], "nothing scheduled, copied or deleted");
+  // GR-0011 regression run: the exceptions come from the refreshed page, which can land after the note; wait for it
+  // (up to 10 s), then still require that none is left.
+  await page.getByTestId("program-exceptions").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
   assert.equal(await page.getByTestId("program-exceptions").count(), 0, "no exception left");
   step("UI-05B Add existing workout: from the exception or the button, at a chosen place, its schedule explained; Cancel changes nothing; nothing copied");
 
@@ -399,8 +404,17 @@ async function ounces(t) {
   await page.getByRole("dialog").waitFor();
   let units = await page.getByTestId("portion-unit").locator("option").allInnerTexts();
   assert.ok(units.length > 0, `a unit choice is shown: ${await page.getByRole("dialog").innerText()}`);
-  assert.ok(!units.some((u) => /oz/.test(u)), `no ounces for a food measured in ml: ${units}`);
-  await page.keyboard.press("Escape");
+  // CR-0018 P2: a food measured in ml is offered fluid ounces (a volume), and never ounces (a weight): no density is known.
+  assert.ok(!units.some((u) => /\bounces \(oz\)|^oz$/.test(u)), `no weight ounces for a food measured in ml: ${units}`);
+  assert.ok(units.includes("US fluid ounces (fl oz)") && units.includes("millilitres (ml)"), String(units));
+  await page.getByTestId("portion-unit").selectOption({ label: "US fluid ounces (fl oz)" });
+  await page.getByTestId("portion-quantity").fill("8");
+  assert.equal(await page.getByTestId("portion-total").innerText(), "This entry · 8 US fl oz = 236.6 ml (1 US fl oz = 29.574 ml)");
+  await page.getByRole("dialog").getByRole("button", { name: /^Add to/ }).click();
+  await page.getByText(/^Added/).first().waitFor();
+  const juiceEntry = await prisma.foodEntry.findFirst({ where: { userId: user.id, foodName: "Juice test carton" }, orderBy: { createdAt: "desc" } });
+  assert.deepEqual([juiceEntry.servingLabel, Number(juiceEntry.servingAmount), Number(juiceEntry.quantity), juiceEntry.basisUnit], ["fl oz (US)", 29.574, 8, "ML"], "stored as 8 × 29.574 ml, never as grams");
+  await page.goto(`${BASE}/nutrition/add?meal=SNACK`);
   await page.getByLabel("Search foods").fill("Chicken test fillet");
   await page.getByTestId("food-result").filter({ hasText: "Chicken test fillet" }).first().click();
   await page.getByRole("dialog").filter({ hasText: "Chicken test fillet" }).waitFor();
@@ -416,7 +430,7 @@ async function ounces(t) {
   assert.deepEqual([e.servingLabel, Number(e.servingAmount), Number(e.quantity), Number(e.kcal), Number(e.protein)], ["oz", 28.35, 4, 187.11, 35.15]);
   const food = await prisma.food.findFirst({ where: { userId: user.id, name: "Chicken test fillet" }, include: { servings: true } });
   assert.deepEqual([Number(food.kcalPer100), food.servings.map((s) => s.label).sort()], [165, ["1 fillet (150 g)", "100 g"].sort()], "the food's own data isn't changed");
-  step("UI-12 ounces for a food measured by weight, total shown before logging, stored as 4 × 28.35 g; none for a food measured in ml; the food unchanged");
+  step("UI-12 ounces for a food measured by weight, total shown before logging, stored as 4 × 28.35 g; CR-0018 fluid ounces (never weight ounces) for a food measured in ml, stored as 8 × 29.574 ml; the food unchanged");
 }
 
 /** UI-11 and UI-09: Feedback in the main navigation, and the program page and navigation at phone widths. */
@@ -545,6 +559,412 @@ async function nutrition(t) {
   step("UI-08 a custom range is chosen and validated, with its own averages and an empty-period message; a reversed address is refused; back to this week");
 }
 
+/**
+ * CR-0018 P0/P1/P2: a packaged food whose record doesn't match the package. The person makes their own version from
+ * the record (prefilled with the record's values, nothing invented, a value it lacks left empty), corrects it to the
+ * label (87 g and 100 kcal per serving, 3 servings), sees one serving and the whole container before saving, and logs
+ * 3 servings: exactly 300 kcal. The provider's record and the entry already logged from it are unchanged.
+ */
+async function packageVersion(browser, engine) {
+  const t = await signedIn(browser, `pkg${engine}`, { width: 390, height: 844 });
+  const { page, user } = t;
+  const CODE = "8800000000138";
+  const dialog = page.getByRole("dialog");
+  await page.goto(`${BASE}/nutrition/add?meal=SNACK`);
+  await page.waitForFunction(() => !(document.querySelector("main")?.innerText ?? "").includes("Loading…")); // hydrated (WebKit hydrates later: typing before then is reset)
+  await page.getByLabel("Search foods").fill("Stub light ice cream");
+  await page.getByTestId("food-result").filter({ hasText: "Stub light ice cream vanilla" }).first().click();
+  await dialog.waitFor();
+  const options = await dialog.getByTestId("portion-unit").locator("option").allInnerTexts();
+  assert.ok(options.includes("1 serving (85 g)") && !options.some((o) => /1 serving · 1 serving/.test(o)), `the serving is named once: ${options}`);
+  // First, one serving from the record as it is: logged at the record's values.
+  await dialog.getByTestId("portion-quantity").fill("1");
+  await dialog.getByRole("button", { name: /^Add to/ }).click();
+  await page.getByText(/^Added/).first().waitFor();
+  const before = await prisma.foodEntry.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
+  assert.deepEqual([Number(before.servingAmount), Number(before.kcal)], [85, 90], "the record's own serving: 85 g, 90 kcal");
+  const offBefore = await prisma.food.findFirst({ where: { source: "OPEN_FOOD_FACTS", sourceId: CODE }, include: { servings: true } });
+
+  await page.getByTestId("food-result").filter({ hasText: "Stub light ice cream vanilla" }).first().click();
+  // CR-0018 (reconciliation): "Nutrition incorrect?" offers a corrected version (or a report).
+  await dialog.getByTestId("food-incorrect").click();
+  // CR-0023 (F2, F-c6): this suite's server has no label reader, so there's no photo option: manual entry alone, as before.
+  // (With a reader, the two equal options and the whole photo journey are checked in e2e-label-scan.cjs.)
+  assert.equal(await dialog.getByTestId("food-correct-photo").count(), 0, "no photo option where no reader is set up");
+  assert.equal(await dialog.getByTestId("food-create-corrected").innerText(), "Enter manually");
+  await dialog.getByTestId("food-create-corrected").click();
+  await page.getByRole("dialog", { name: "Your corrected version" }).waitFor();
+  assert.match(await dialog.getByTestId("food-create-prefill").innerText(), new RegExp(`Open Food Facts · ${CODE}: 1 serving = 85 g, 90 kcal`));
+  // CR-0023 (F-c12): each prefilled value says it's the record's until it's changed, so nothing untouched passes as the
+  // person's; a value the record lacks is empty, with no origin claimed.
+  const mark = (k) => dialog.getByTestId(`custom-origin-${k}`).innerText();
+  assert.deepEqual([await mark("name"), await mark("barcode"), await mark("servingAmount"), await mark("kcal"), await mark("fiber")], ["From the record, unchanged", "From the record, unchanged", "From the record, unchanged", "From the record, unchanged", "Empty"]);
+  assert.equal(await dialog.getByTestId("custom-photo-instead").count(), 0, "and no link to a label reader that isn't there");
+  const value = (label) => dialog.getByLabel(label, { exact: true }).inputValue();
+  // Brand and Barcode carry the hint "Optional" inside their label, so their names start with the field's.
+  const named = (re) => dialog.getByLabel(re).inputValue();
+  assert.deepEqual([await value("Name"), await named(/^Brand/), await named(/^Barcode/), await value("Serving name"), await value("Size (g)")], ["Stub light ice cream vanilla", "Example", CODE, "1 serving", "85"]);
+  assert.deepEqual([await dialog.getByTestId("custom-kcal").inputValue(), await dialog.getByTestId("custom-protein").inputValue(), await dialog.getByTestId("custom-carbs").inputValue(), await dialog.getByTestId("custom-fat").inputValue()], ["90", "6", "19", "2.5"], "the record's values at its serving size");
+  assert.equal(await dialog.getByTestId("custom-fiber").inputValue(), "", "a value the record doesn't have is left empty, not 0");
+  assert.match(await dialog.getByTestId("food-create-kept").innerText(), /Still the record's values, not your label's: calories, protein, carbs, fat/);
+  // Corrected to the package: 2/3 cup (87 g), 100 kcal per serving, 3 servings per container. A new serving size clears
+  // the record's per-serving values (they were per 85 g), so each is typed from the label.
+  await dialog.getByLabel("Size (g)", { exact: true }).fill("87");
+  assert.deepEqual([await dialog.getByTestId("custom-kcal").inputValue(), await dialog.getByTestId("custom-protein").inputValue(), await dialog.getByTestId("custom-carbs").inputValue(), await dialog.getByTestId("custom-fat").inputValue()], ["", "", "", ""], "the 85 g values aren't kept as 87 g ones");
+  await dialog.getByTestId("food-create-cleared").waitFor();
+  assert.match(await dialog.getByTestId("food-create-reference").innerText(), /The record, per 85 g: 90 kcal · protein 6 g · carbs 19 g · fat 2.5 g · fiber not reported/);
+  await dialog.getByTestId("custom-kcal").fill("100");
+  await dialog.getByTestId("custom-protein").fill("6");
+  await dialog.getByTestId("custom-carbs").fill("20");
+  await dialog.getByTestId("custom-fat").fill("2.5");
+  await dialog.getByTestId("custom-per-container").fill("3");
+  assert.equal(await dialog.getByTestId("food-create-kept").count(), 0, "every value is now the person's");
+  assert.match(await dialog.getByTestId("custom-preview-serving").innerText(), /One serving \(87 g\): 100 kcal/);
+  assert.match(await dialog.getByTestId("custom-preview-container").innerText(), /Whole container \(3 servings = 261 g\): 300 kcal/);
+  assert.match(await dialog.getByTestId("food-create-changed").innerText(), /serving size, calories, carbs/);
+  assert.deepEqual([await mark("servingAmount"), await mark("kcal"), await mark("perContainer"), await mark("name")], ["Entered manually", "Entered manually", "Entered manually", "From the record, unchanged"]);
+  // CR-0023 (F-c12, F5): a correction typed by hand needs the person's own say-so, like one read from a photo. Neither
+  // save works before the tick, and any change after it asks again. The fixed line says what a label does and doesn't show.
+  assert.deepEqual([await dialog.getByTestId("custom-save-log").isDisabled(), await dialog.getByTestId("custom-save-only").isDisabled()], [true, true], "not saved before the tick");
+  assert.match(await dialog.getByTestId("custom-confirm-panel").innerText(), /I checked every value against my package's label\.[\s\S]*The app can't verify a label\. A photo shows what was printed on one package; it doesn't prove the values are right\./);
+  await dialog.getByTestId("custom-confirm-checked").check();
+  assert.equal(await dialog.getByTestId("custom-save-log").isEnabled(), true);
+  await dialog.getByTestId("custom-fat").fill("2.6");
+  assert.deepEqual([await dialog.getByTestId("custom-confirm-checked").isChecked(), await dialog.getByTestId("custom-save-log").isDisabled()], [false, true], "a change after the tick asks again");
+  await dialog.getByTestId("custom-fat").fill("2.5");
+  await dialog.getByTestId("custom-confirm-checked").check(); // the tick is bound to the values it was given for
+  await page.screenshot({ path: `${process.env.SHOTS_DIR ?? "."}/cr18-own-version-${engine}.png`, fullPage: true });
+  await dialog.getByTestId("custom-save-log").dblclick(); // twice at once: one food
+  await page.getByRole("dialog", { name: "Stub light ice cream vanilla" }).waitFor();
+  // CR-0023 (F6): the person's own food says, in one added sentence, that how its values were entered isn't recorded.
+  assert.match(await dialog.getByTestId("food-provenance").innerText(), /No one has independently checked them, and that record isn't changed\. How each value was entered isn't recorded\./);
+  const mine = await prisma.food.findMany({ where: { userId: user.id, source: "CUSTOM", name: "Stub light ice cream vanilla" }, include: { servings: { orderBy: { position: "asc" } } } });
+  assert.equal(mine.length, 1, "one food, however many clicks");
+  assert.deepEqual(mine[0].servings.map((s) => [s.label, Number(s.amount)]), [["1 serving (87 g)", 87], ["1 container (261 g)", 261], ["100 g", 100]]);
+  assert.deepEqual([mine[0].barcode, Number(mine[0].kcalPer100)], [CODE, 114.943]);
+
+  // 3 servings: 261 g, 300 kcal, shown before logging and stored exactly.
+  await dialog.getByTestId("portion-quantity").fill("3");
+  assert.equal(await dialog.getByTestId("portion-total").innerText(), "This entry · 3 × 87 g = 261 g");
+  assert.match(await dialog.innerText(), /300\s*kcal/);
+  await dialog.getByRole("button", { name: /^Add to/ }).click();
+  await page.getByText("Added 2 items").waitFor(); // the first entry's "Added" is already on screen
+  const three = await prisma.foodEntry.findFirst({ where: { userId: user.id, foodId: mine[0].id }, orderBy: { createdAt: "desc" } });
+  assert.deepEqual([Number(three.quantity), Number(three.servingAmount), Number(three.kcal)], [3, 87, 300], "3 × 87 g at 100 kcal per serving is 300 kcal");
+  // The whole container as one serving: the same 300 kcal.
+  const container = mine[0].servings.find((s) => s.label.startsWith("1 container"));
+  const whole = await post(page, "/api/nutrition/entries", { date: iso(new Date()), mealType: "SNACK", foodId: mine[0].id, servingId: container.id, quantity: 1 });
+  assert.equal(whole.status(), 200, await whole.text());
+  assert.equal((await whole.json()).entry.nutrients.kcal, 300);
+
+  // Nothing else changed: the record, and the entry logged from it before.
+  const offAfter = await prisma.food.findFirst({ where: { source: "OPEN_FOOD_FACTS", sourceId: CODE }, include: { servings: true } });
+  assert.deepEqual([Number(offAfter.kcalPer100), offAfter.servings.map((s) => [s.label, Number(s.amount)]).sort()], [Number(offBefore.kcalPer100), offBefore.servings.map((s) => [s.label, Number(s.amount)]).sort()], "the provider's record isn't changed");
+  const still = await prisma.foodEntry.findUnique({ where: { id: before.id } });
+  assert.deepEqual([Number(still.servingAmount), Number(still.kcal), still.foodId], [85, 90, before.foodId], "the earlier entry isn't changed");
+
+  // Scanning the code again: the person's corrected version and the record are both offered, labelled, and neither is
+  // chosen for them, as they disagree. With the unified resolver or without (CR-0018: the legacy route chose it silently).
+  const scanned = await page.evaluate(async (c) => (await fetch(`/api/foods/barcode/${c}`)).json(), CODE);
+  assert.equal(scanned.conflict, true, "the record and the person's version disagree, so neither is chosen for them");
+  assert.equal(scanned.food, null);
+  assert.ok(scanned.foods.some((f) => f.id === mine[0].id && f.dataType === `Correction:OPEN_FOOD_FACTS:${CODE}`) && scanned.foods.some((f) => f.source === "OPEN_FOOD_FACTS"));
+
+  // The diary: servings, serving size, total, calories per serving and in all, each distinct.
+  await page.goto(`${BASE}/nutrition`);
+  const amounts = await page.getByTestId("entry-amount").allInnerTexts();
+  assert.ok(amounts.includes("3 × 1 serving (87 g) = 261 g · 100 kcal each"), String(amounts));
+  assert.ok(amounts.includes("1 × 1 serving (85 g) = 85 g · 90 kcal each"), String(amounts));
+  await page.screenshot({ path: `${process.env.SHOTS_DIR ?? "."}/cr18-diary-${engine}.png`, fullPage: true });
+
+  // Saving a food without logging it: said so, and nothing logged.
+  const entries = await prisma.foodEntry.count({ where: { userId: user.id } });
+  await page.goto(`${BASE}/nutrition/add?meal=SNACK`);
+  await page.waitForFunction(() => !(document.querySelector("main")?.innerText ?? "").includes("Loading…")); // hydrated (WebKit hydrates later: typing before then is reset)
+  await page.getByLabel("Search foods").fill("Stub light ice cream");
+  await page.getByTestId("food-result").filter({ hasText: "Example" }).filter({ hasText: "Open Food Facts" }).filter({ hasNotText: "My corrected version" }).first().click(); // the record, not the person's own version of it
+  await dialog.getByTestId("food-incorrect").click();
+  await dialog.getByTestId("food-create-corrected").click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Stub light ice cream, my pint");
+  assert.equal(await dialog.getByTestId("custom-save-only").isDisabled(), true, "CR-0023 (F-c12): saving to my foods needs the tick too");
+  await dialog.getByTestId("custom-confirm-checked").check();
+  await dialog.getByTestId("custom-save-only").click();
+  await page.getByTestId("food-saved-only").waitFor();
+  assert.equal(await prisma.foodEntry.count({ where: { userId: user.id } }), entries, "saving to my foods logs nothing");
+  assert.equal(await prisma.food.count({ where: { userId: user.id, name: "Stub light ice cream, my pint" } }), 1);
+  assert.deepEqual(t.errors, []);
+  step(`${engine}: CR-0018 a record that differs from the package: own version prefilled from it (fibre left empty; the record's values cleared once the serving size changed, and typed from the label), corrected to 87 g / 100 kcal / 3 servings, previewed as 100 and 300 kcal, saved once; 3 servings logged as exactly 300 kcal, the container as 300; the record and the earlier entry unchanged; the diary shows servings, size, total and kcal each; saving without logging logs nothing`);
+}
+
+/**
+ * CR-0018 P3: a diary row slides left to show Edit and Delete. Delete asks first (Cancel keeps it); a tap still opens
+ * the entry; a vertical drag never opens a row; while closed, the actions can't be reached.
+ */
+async function diarySwipe(browser, engine, viewport) {
+  const t = await signedIn(browser, `swipe${engine}${viewport.width}`, viewport);
+  const { page, user } = t;
+  const food = await (await post(page, "/api/foods", { name: "Swipe test oats", basisUnit: "G", servingLabel: "1 bowl", servingAmount: 40, perServing: { kcal: 150, protein: 5, carbs: 27, fat: 3, fiber: 4 } })).json();
+  for (const q of [1, 2]) assert.equal((await post(page, "/api/nutrition/entries", { date: iso(new Date()), mealType: "BREAKFAST", foodId: food.food.id, servingId: food.food.servings[0].id, quantity: q })).status(), 200);
+  await page.goto(`${BASE}/nutrition`);
+  const rows = page.getByTestId("entry-row");
+  await rows.first().waitFor();
+  // A gesture needs the page's script: React doesn't replay pointer moves made while it's still hydrating (WebKit
+  // hydrates later than the others). A person can't swipe within milliseconds of the page appearing; a script can.
+  const ready = async () => {
+    await page.waitForFunction(() => Object.keys(document.querySelector("[data-testid=entry-open]") ?? {}).some((k) => k.startsWith("__reactProps")));
+    await page.waitForLoadState("networkidle");
+  };
+  await ready();
+  assert.equal(await rows.count(), 2);
+  assert.equal(await rows.first().getByTestId("entry-open").evaluate((b) => getComputedStyle(b).touchAction), "pan-y", "vertical scrolling stays the browser's");
+  assert.equal(await page.getByRole("button", { name: /^Delete Swipe test oats/ }).count(), 0, "a closed row's actions can't be reached");
+  const swipe = async (row, dx, dy = 0) => {
+    const box = await row.getByTestId("entry-open").boundingBox();
+    const x = box.x + box.width - 30, y = box.y + box.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + dx / 3, y + dy / 3, { steps: 4 }); await page.mouse.move(x + dx, y + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+  // A mostly vertical drag (a scroll) doesn't open the row, or the entry.
+  await swipe(rows.first(), -12, 40);
+  assert.equal(await rows.first().getAttribute("data-open"), "false");
+  assert.equal(await page.getByRole("dialog").count(), 0, "a drag isn't a tap");
+  // A swipe left opens it; Delete asks first, and Cancel keeps the entry.
+  await swipe(rows.first(), -170);
+  assert.equal(await rows.first().getAttribute("data-open"), "true");
+  await rows.first().getByTestId("entry-swipe-delete").click();
+  const confirm = page.getByRole("dialog", { name: "Delete this entry?" });
+  await confirm.waitFor();
+  assert.match(await confirm.getByTestId("entry-delete-what").innerText(), /Swipe test oats, 1 × 1 bowl \(40 g\) = 40 g · 150 kcal each, 150 kcal, from Breakfast/);
+  await confirm.getByTestId("entry-delete-cancel").click();
+  assert.equal(await prisma.foodEntry.count({ where: { userId: user.id } }), 2, "Cancel deletes nothing");
+  // Confirmed, only that entry goes, and the diary shows it after a reload.
+  await swipe(rows.first(), -170);
+  await rows.first().getByTestId("entry-swipe-delete").click();
+  await confirm.getByTestId("entry-delete-confirm").click();
+  await confirm.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid=entry-row]").length === 1);
+  assert.deepEqual((await prisma.foodEntry.findMany({ where: { userId: user.id } })).map((e) => Number(e.quantity)), [2], "only the confirmed entry was deleted");
+  await page.reload();
+  await rows.first().waitFor();
+  await ready();
+  assert.equal(await rows.count(), 1);
+  // Edit from the swipe opens the entry; so does a plain tap, which is the way without swiping.
+  await swipe(rows.first(), -170);
+  await rows.first().getByTestId("entry-swipe-edit").click();
+  await page.getByTestId("entry-provenance").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await rows.first().getByTestId("entry-open").click();
+  await page.getByTestId("entry-provenance").waitFor();
+  assert.equal(await page.getByRole("dialog").getByRole("button", { name: "Delete" }).count(), 1, "the entry itself has Delete too");
+  await page.screenshot({ path: `${process.env.SHOTS_DIR ?? "."}/cr18-swipe-${engine}-${viewport.width}.png` });
+  assert.deepEqual(t.errors, []);
+  step(`${engine} ${viewport.width}px: CR-0018 swipe left shows Edit and Delete; Delete asks first and Cancel keeps the entry; only the confirmed entry is deleted; a vertical drag opens nothing; a tap still opens the entry`);
+}
+
+/**
+ * CR-0018 (reconciliation): a provider record whose values contradict each other (the stand-in's copy of Open Food Facts'
+ * Labne: 6.667 kcal per 100 g with 20 g of fat). It's flagged where it's shown; "Nutrition incorrect?" makes the
+ * person's private corrected version, prefilled only with what can be trusted; the correction is found again by name
+ * and barcode, labelled, beside the original, with nothing chosen for the person; it's logged, edited without changing
+ * the diary's history, and the original is reported. Nothing about the provider's record changes.
+ */
+async function correction(browser, engine) {
+  const t = await signedIn(browser, `corr${engine}`, { width: 390, height: 844 });
+  const { page, user } = t;
+  const CODE = "8800000000145";
+  const NAME = `Stub labne kefir cheese (my label ${engine})`;
+  const dialog = page.getByRole("dialog");
+  const hydrated = () => page.waitForFunction(() => !(document.querySelector("main")?.innerText ?? "").includes("Loading…"));
+  const search = async (q) => {
+    await page.goto(`${BASE}/nutrition/add?meal=SNACK`);
+    await hydrated();
+    await page.getByLabel("Search foods").fill(q);
+  };
+
+  // Flagged in search, and in its details, as its calories contradict its fat.
+  await search("Stub labne");
+  const original = page.getByTestId("food-result").filter({ hasText: "Stub labne kefir cheese" }).filter({ hasText: "Open Food Facts" }).filter({ hasNotText: "My corrected version" }).first();
+  await original.waitFor();
+  assert.match(await original.getByTestId("food-inconsistent-badge").innerText(), /Values contradict each other/);
+  await original.click();
+  await dialog.waitFor();
+  assert.match(await dialog.getByTestId("food-inconsistent").innerText(), /Per 100 g this lists 7 kcal, but its protein and fat alone usually supply about 193\. One of these is probably wrong/);
+  const providerRow = await prisma.food.findFirst({ where: { source: "OPEN_FOOD_FACTS", sourceId: CODE } });
+
+  // Nutrition incorrect? → a corrected version: the contradicting values aren't filled in; the record's stay in view.
+  await dialog.getByTestId("food-incorrect").click();
+  await dialog.getByTestId("food-incorrect-panel").waitFor();
+  await dialog.getByTestId("food-create-corrected").click();
+  await page.getByRole("dialog", { name: "Your corrected version" }).waitFor();
+  assert.match(await dialog.getByTestId("food-create-untrusted").innerText(), /none of its nutrition values were filled in: enter them from your package's label/);
+  const values = async () => Promise.all(["custom-kcal", "custom-protein", "custom-carbs", "custom-fat", "custom-fiber"].map((id) => dialog.getByTestId(id).inputValue()));
+  assert.deepEqual(await values(), ["", "", "", "", ""], "nothing from a self-contradicting record is prefilled, not even its 0 g fibre");
+  assert.match(await dialog.getByTestId("food-create-reference").innerText(), /The record, per 100 g: 6\.7 kcal · protein 3\.3 g · carbs 6\.7 g · fat 20 g · fiber 0 g\. These contradict each other\./);
+  assert.equal(await dialog.getByLabel(/^Barcode/).inputValue(), CODE);
+
+  // Typing the record's own contradiction is flagged, and needs a tick: flagged, never refused.
+  await dialog.getByLabel("Name", { exact: true }).fill(NAME);
+  await dialog.getByLabel("Serving name", { exact: true }).fill("2 tbsp");
+  await dialog.getByLabel("Size (g)", { exact: true }).fill("30");
+  for (const [id, v] of [["custom-kcal", "2"], ["custom-protein", "1"], ["custom-carbs", "2"], ["custom-fat", "6"]]) await dialog.getByTestId(id).fill(v);
+  assert.match(await dialog.getByTestId("custom-inconsistent").innerText(), /Per serving \(30 g\) this lists 2 kcal, but its protein and fat alone usually supply about 58/);
+  assert.equal(await dialog.getByTestId("custom-save-log").isDisabled(), true, "a severe contradiction holds the save until confirmed");
+  await dialog.getByTestId("custom-confirm-inconsistent").check();
+  // CR-0023 (F-c12): this expectation changed on purpose. Confirming the contradiction used to be enough to save. A
+  // correction now also needs the tick that says every value was checked, so both are needed, in either order.
+  assert.equal(await dialog.getByTestId("custom-save-log").isDisabled(), true, "and the correction's own tick is still needed");
+  await dialog.getByTestId("custom-confirm-checked").check();
+  assert.equal(await dialog.getByTestId("custom-save-log").isEnabled(), true, "the person can confirm it: it's never refused");
+  // The package's real label: 2 tbsp (30 g) = 60 kcal, 2 g protein, 2 g carbs, 5 g fat; 15 servings.
+  for (const [id, v] of [["custom-kcal", "60"], ["custom-protein", "2"], ["custom-fat", "5"], ["custom-per-container", "15"]]) await dialog.getByTestId(id).fill(v);
+  assert.equal(await dialog.getByTestId("custom-inconsistent").count(), 0, "consistent label values aren't flagged");
+  assert.match(await dialog.getByTestId("custom-preview-serving").innerText(), /One serving \(30 g\): 60 kcal · P 2 g · C 2 g · F 5 g/);
+  assert.match(await dialog.getByTestId("custom-preview-100").innerText(), /Per 100 g: 200 kcal · P 6\.7 g · C 6\.7 g · F 16\.7 g/);
+  assert.match(await dialog.getByTestId("custom-preview-container").innerText(), /Whole container \(15 servings = 450 g\): 900 kcal/);
+  // CR-0023 (F-c12): the values changed since the tick, so it's asked for again before saving.
+  assert.equal(await dialog.getByTestId("custom-save-log").isDisabled(), true, "new values need the tick again");
+  await dialog.getByTestId("custom-confirm-checked").check();
+  await page.screenshot({ path: `${process.env.SHOTS_DIR ?? "."}/cr18-correction-${engine}.png`, fullPage: true });
+  await dialog.getByTestId("custom-save-log").click();
+  await page.getByRole("dialog", { name: NAME }).waitFor();
+  const mine = await prisma.food.findFirst({ where: { userId: user.id, name: NAME }, include: { servings: true } });
+  assert.deepEqual([mine.source, mine.dataType, mine.barcode, Number(mine.kcalPer100)], ["CUSTOM", `Correction:OPEN_FOOD_FACTS:${CODE}`, CODE, 200]);
+  assert.equal(await dialog.getByTestId("food-incorrect").count(), 0, "the person's own food is edited, not reported");
+  await dialog.getByTestId("portion-quantity").fill("1");
+  await dialog.getByRole("button", { name: /^Add to/ }).click();
+  await page.getByText(/^Added/).first().waitFor();
+  const logged = await prisma.foodEntry.findFirst({ where: { userId: user.id, foodId: mine.id } });
+  assert.equal(Number(logged.kcal), 60);
+
+  // Found again by name, labelled, beside the original ...
+  await search("Stub labne");
+  const corrected = page.getByTestId("food-result").filter({ hasText: NAME }).first();
+  await corrected.waitFor();
+  assert.match(await corrected.getByTestId("food-source").innerText(), new RegExp(`My corrected version · Open Food Facts ${CODE}`));
+  assert.equal(await page.getByTestId("food-result").filter({ hasText: "Open Food Facts" }).filter({ hasText: "Stub labne kefir cheese" }).filter({ hasNotText: "My corrected version" }).count() >= 1, true, "the original is still there, labelled as the provider's");
+  // ... and by barcode: both offered, labelled, none chosen.
+  await page.getByTestId("scan-barcode").click();
+  await page.getByTestId("barcode-typed").fill(CODE);
+  await page.getByTestId("barcode-lookup").click();
+  const choose = page.getByTestId("barcode-choose");
+  await choose.waitFor();
+  const choices = await choose.getByTestId("barcode-choice").allInnerTexts();
+  assert.equal(choices.length, 2, String(choices));
+  assert.match(choices[0], new RegExp(`My corrected version · Open Food Facts ${CODE}`));
+  assert.match(choices[1], /Open Food Facts · per 100 g: 7 kcal/);
+  assert.equal(await page.getByTestId("barcode-found").count(), 0, "nothing chosen for the person");
+  await page.keyboard.press("Escape");
+
+  // Edited: the label said 65 kcal. What's in the diary keeps 60; the provider's record is unchanged.
+  await search("Stub labne");
+  await page.getByTestId("food-result").filter({ hasText: NAME }).first().click();
+  await page.getByRole("dialog", { name: NAME }).waitFor();
+  await dialog.getByTestId("food-edit").click();
+  await page.getByRole("dialog", { name: "Edit food" }).waitFor();
+  assert.match(await dialog.getByTestId("food-edit-note").innerText(), /Entries already in your diary keep the values they were logged with/);
+  assert.deepEqual(await values(), ["60", "2", "2", "5", ""]);
+  assert.equal(await dialog.getByTestId("custom-per-container").inputValue(), "15");
+  // CR-0023 (F-c2, F4): how an existing food's values were entered was never recorded, and the form says that rather
+  // than guess; a value changed now is the person's. An edit needs no tick (only a correction does).
+  assert.match(await dialog.getByTestId("food-edit-note").innerText(), /How each value was entered isn't recorded\./);
+  assert.deepEqual([await dialog.getByTestId("custom-origin-kcal").innerText(), await dialog.getByTestId("custom-origin-fiber").innerText()], ["Origin not recorded", "Empty"]);
+  await dialog.getByTestId("custom-kcal").fill("65");
+  assert.deepEqual([await dialog.getByTestId("custom-origin-kcal").innerText(), await dialog.getByTestId("custom-origin-protein").innerText()], ["Entered manually", "Origin not recorded"]);
+  assert.equal(await dialog.getByTestId("custom-confirm-checked").count(), 0, "an edit isn't a correction: no tick");
+  await dialog.getByTestId("custom-save-edit").click();
+  await page.getByRole("dialog", { name: NAME }).waitFor();
+  assert.match(await dialog.innerText(), /65\s*kcal/);
+  assert.equal(Number((await prisma.food.findUnique({ where: { id: mine.id } })).kcalPer100), 216.667);
+  assert.equal(Number((await prisma.foodEntry.findUnique({ where: { id: logged.id } })).kcal), 60, "the diary's history isn't changed by the edit");
+  const providerAfter = await prisma.food.findUnique({ where: { id: providerRow.id } });
+  assert.deepEqual([Number(providerAfter.kcalPer100), Number(providerAfter.fatPer100), providerAfter.updatedAt.getTime()], [Number(providerRow.kcalPer100), 20, providerRow.updatedAt.getTime()], "the provider's record isn't touched");
+  await page.keyboard.press("Escape");
+
+  // Reported: the original, through the app's own feedback, with the food and its values.
+  await search("Stub labne");
+  await page.getByTestId("food-result").filter({ hasText: "Open Food Facts" }).filter({ hasText: "Stub labne kefir cheese" }).filter({ hasNotText: "My corrected version" }).first().click();
+  await dialog.getByTestId("food-incorrect").click();
+  await dialog.getByTestId("food-report").click();
+  await page.getByRole("dialog", { name: "Report incorrect nutrition" }).waitFor();
+  assert.match(await dialog.getByTestId("food-report-effect").innerText(), /This tells the app's team\. It won't change the record/);
+  assert.match(await dialog.getByTestId("food-report-context").innerText(), new RegExp(`Open Food Facts · ${CODE}\\. Shown per 100 g: 7 kcal, protein 3\\.3 g, carbs 6\\.7 g, fat 20 g, fiber 0 g\\. App's check: Per 100 g this lists 7 kcal`));
+  // The link to openfoodfacts.org is only for records from the real Open Food Facts; this one is the test stand-in's.
+  assert.equal(await dialog.getByTestId("food-report-off").count(), 0);
+  await dialog.getByTestId("food-report-text").fill("The label says 60 kcal and 5 g fat per 2 tbsp (30 g).");
+  await dialog.getByTestId("food-report-send").click();
+  await dialog.getByTestId("food-report-sent").waitFor();
+  const report = await prisma.feedback.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
+  assert.deepEqual([report.category, report.route], ["BUG", "/nutrition/add"]);
+  assert.match(report.description, new RegExp(`^Food data: nutrition incorrect\\. Stub labne kefir cheese, Open Food Facts · ${CODE}\\..*What's wrong: The label says 60 kcal`));
+  assert.doesNotMatch(report.description.split("What's wrong:")[0], /Snack|Breakfast|kcal each|\d{4}-\d{2}-\d{2}|quantity/i, "nothing from the diary is sent");
+
+  // The diary, reloaded: the entry as it was logged.
+  await page.goto(`${BASE}/nutrition`);
+  const row = page.getByTestId("entry-row").filter({ hasText: NAME });
+  await row.waitFor();
+  assert.match(await row.innerText(), /1 × 2 tbsp \(30 g\) = 30 g · 60 kcal each[\s\S]*60\s*kcal/);
+
+  // CR-0020 (D2, F-06): editing, a new serving size makes the old size's values not apply: the untyped ones are cleared,
+  // said so, and come back when the size is put back; a value the person typed is kept. Nothing is saved by trying.
+  const openEdit = async () => {
+    await search("Stub labne");
+    await page.getByTestId("food-result").filter({ hasText: NAME }).first().click();
+    await page.getByRole("dialog", { name: NAME }).waitFor();
+    await dialog.getByTestId("food-edit").click();
+    await page.getByRole("dialog", { name: "Edit food" }).waitFor();
+  };
+  await openEdit();
+  const size = dialog.getByLabel("Size (g)", { exact: true });
+  assert.deepEqual(await values(), ["65", "2", "2", "5", ""]);
+  assert.equal(await dialog.getByTestId("food-edit-cleared").count(), 0);
+  await size.fill("45");
+  assert.deepEqual(await values(), ["", "", "", "", ""], "30 g's values don't belong to 45 g");
+  assert.match(await dialog.getByTestId("food-edit-cleared").innerText(), /The serving size changed from 30 g, so the values for that size don't apply: the ones you haven't typed were cleared\. Enter each one for 45 g from your label\./);
+  assert.equal(await dialog.getByTestId("custom-save-edit").isEnabled(), true);
+  await size.fill("30");
+  assert.deepEqual(await values(), ["65", "2", "2", "5", ""], "the food's own size brings its values back");
+  assert.equal(await dialog.getByTestId("food-edit-cleared").count(), 0);
+  await dialog.getByTestId("custom-kcal").fill("70");
+  await size.fill("45");
+  assert.deepEqual(await values(), ["70", "", "", "", ""], "what the person typed is theirs, whatever the size");
+  await page.keyboard.press("Escape");
+  assert.equal(Number((await prisma.food.findUnique({ where: { id: mine.id } })).kcalPer100), 216.667, "closing saves nothing");
+
+  // CR-0020 (D3, F-05): the person's own food is deleted only after a confirmation; the diary keeps its entry and values;
+  // the food is offered nowhere any more; the provider's record isn't touched.
+  await openEdit();
+  await dialog.getByTestId("custom-delete").click();
+  assert.match(await dialog.getByTestId("custom-delete-panel").innerText(), /Delete “[^”]+” from your foods\?[\s\S]*Entries already in your diary stay, with the values they were logged with\. This can't be undone\./);
+  await dialog.getByTestId("custom-delete-cancel").click();
+  assert.equal(await dialog.getByTestId("custom-delete-panel").count(), 0, "Keep it: nothing happens");
+  assert.equal(await prisma.food.count({ where: { id: mine.id } }), 1);
+  await dialog.getByTestId("custom-delete").click();
+  await dialog.getByTestId("custom-delete-confirm").click();
+  await page.getByTestId("food-deleted").waitFor();
+  const deletedText = await page.getByTestId("food-deleted").innerText();
+  assert.ok(deletedText.includes(`Deleted “${NAME}” from your foods`), deletedText);
+  assert.match(deletedText, /Entries already in your diary keep the values they were logged with/);
+  assert.equal(await page.getByRole("dialog").count(), 0, "the sheet is closed");
+  assert.equal(await page.getByTestId("food-result").filter({ hasText: NAME }).count(), 0, "gone from the results shown");
+  assert.equal(await prisma.food.count({ where: { id: mine.id } }), 0);
+  const keptEntry = await prisma.foodEntry.findUnique({ where: { id: logged.id } });
+  assert.deepEqual([keptEntry.foodId, Number(keptEntry.kcal)], [null, 60], "the diary keeps the entry, with its own values");
+  const providerLast = await prisma.food.findUnique({ where: { id: providerRow.id } });
+  assert.equal(providerLast.updatedAt.getTime(), providerRow.updatedAt.getTime(), "the provider's record isn't touched");
+  await search("Stub labne");
+  await page.getByTestId("food-result").filter({ hasText: "Stub labne kefir cheese" }).first().waitFor();
+  assert.equal(await page.getByTestId("food-result").filter({ hasText: NAME }).count(), 0, "not found again by name");
+  await page.goto(`${BASE}/nutrition`);
+  const stillLogged = page.getByTestId("entry-row").filter({ hasText: NAME });
+  await stillLogged.waitFor();
+  assert.match(await stillLogged.innerText(), /60\s*kcal/);
+  assert.deepEqual(t.errors, []);
+  step(`${engine}: CR-0020 editing a food, a new serving size clears the old size's untyped values (said so, restored when put back, typed ones kept); deleting it asks first, keeps the diary's entry at 60 kcal, and it's found nowhere after`);
+  step(`${engine}: CR-0018 a self-contradicting record is flagged in search and its details; "Nutrition incorrect?" makes a private corrected version, prefilled only with trustworthy values; a severe contradiction is flagged and needs a tick, never refused; per serving, per 100 g and per container shown live; saved once, logged at 60 kcal; found by name and barcode beside the labelled original, nothing chosen; edited to 65 kcal with the diary's 60 kcal kept and the provider's record untouched; the original reported with its values`);
+}
+
 (async () => {
   await target.verifyServer();
   for (const name of ["Barbell Bench Press", "Dumbbell Bench Press", "Machine Chest Press", "Back Squat"]) {
@@ -567,6 +987,10 @@ async function nutrition(t) {
         await ounces(t);
         await navigation(browser);
       }
+      await packageVersion(browser, engine);
+      await correction(browser, engine);
+      await diarySwipe(browser, engine, { width: 390, height: 844 });
+      if (engine !== "webkit") await diarySwipe(browser, engine, { width: 1280, height: 900 });
       await focusMode(browser, engine);
       assert.deepEqual(t.errors, [], `${engine}: no page errors`);
     } finally { await browser.close(); }

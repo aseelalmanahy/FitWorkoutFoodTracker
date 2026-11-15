@@ -25,6 +25,13 @@ describe("product codes", () => {
     expect(upcEToUpcA("24252614")).toBeNull(); // number system 2 isn't UPC-E
     expect(upcEToUpcA("04252615")).toBeNull(); // wrong check digit
   });
+  it("CR-0014: a UPC-E the reader has already expanded is accepted as it is, and still check-digit validated", () => {
+    // What the app's own reader (zxing-wasm) returns for the UPC-E 04963406 (a 12 fl oz can): its 13-digit form.
+    expect(productCode("0049000006346", "upc_e")).toBe("0049000006346");
+    expect(productCode("049000006346", "upc_e")).toBe("049000006346");
+    expect(productCode("04963406", "upc_e")).toBe("049000006346");
+    expect(productCode("0049000006347", "upc_e")).toBeNull(); // a misread digit is still refused
+  });
   it("the check digit rule itself", () => {
     expect(gtinCheckDigitValid("4006381333931")).toBe(true);
     expect(gtinCheckDigitValid("4006381333932")).toBe(false);

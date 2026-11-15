@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { rangeProblem } from "@/lib/nutrition-range";
 import { Button } from "@/components/ui";
+import { DateRangePicker } from "@/components/date-range-picker";
 
 /**
  * UI-07 and UI-08: the calendar behind the middle of a date bar. It's a dialog with the browser's own date field, which
@@ -61,32 +62,22 @@ export function DateJump({ date, today, label, longLabel }: { date: string; toda
   );
 }
 
-/** UI-08: choose a custom start and end date for Nutrition history, or return to this week. */
+/** UI-08: choose a custom start and end date for Nutrition history, or return to this week. One calendar: choosing the
+ * start moves straight on to the end, and choosing the end shows that range. */
 export function RangeJump({ from, to, today, label }: { from: string; to: string; today: string; label: string }) {
   const router = useRouter();
-  const [start, setStart] = useState(from);
-  const [end, setEnd] = useState(to > today ? today : to);
-  const problem = rangeProblem(start || undefined, end || undefined, today);
   return (
-    <CalendarDialog label={label} title={`Choose dates, currently ${label}`} testId="history-range-picker">
-      {(close) => (
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!problem) { close(); router.push(`/nutrition/history?from=${start}&to=${end}`); } }}>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block text-sm font-medium">Start
-              <input type="date" className={`mt-1 ${dateInput}`} value={start} max={today} required onChange={(e) => setStart(e.target.value)} data-testid="history-range-from" />
-            </label>
-            <label className="block text-sm font-medium">End
-              <input type="date" className={`mt-1 ${dateInput}`} value={end} max={today} required onChange={(e) => setEnd(e.target.value)} data-testid="history-range-to" />
-            </label>
-          </div>
-          {problem && <p role="alert" className="text-sm font-medium text-fg" data-testid="history-range-error">{problem}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-            <Button type="button" variant="secondary" onClick={() => { close(); router.push("/nutrition/history"); }}>This week</Button>
-            <Button type="submit" disabled={!!problem} data-testid="history-range-apply">Apply</Button>
-          </div>
-        </form>
+    <DateRangePicker from={from} to={to > today ? today : to} max={today} testId="history-range"
+      validate={(s, e) => rangeProblem(s, e, today)}
+      onChange={(s, e) => router.push(`/nutrition/history?from=${s}&to=${e}`)}
+      trigger={(open) => (
+        <button type="button" onClick={open} aria-haspopup="dialog" aria-label={`Choose dates, currently ${label}`} data-testid="history-range-picker"
+          className="flex min-w-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring">
+          <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-muted"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg>
+          <span className="truncate">{label}</span>
+        </button>
       )}
-    </CalendarDialog>
+      extra={(close) => <Button type="button" variant="secondary" onClick={() => { close(); router.push("/nutrition/history"); }}>This week</Button>}
+    />
   );
 }

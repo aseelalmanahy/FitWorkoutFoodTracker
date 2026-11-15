@@ -15,8 +15,15 @@ describe("the wording", () => {
     expect(LABEL_COPY.server.beforeScan).toMatch(/isn't sent to any other company/);
   });
   it("with the provider: says the image is sent to it", () => {
-    for (const text of [LABEL_COPY.provider.beforeScan, LABEL_COPY.provider.rescan, LABEL_COPY.provider.pdfSection, MEAL_COPY.provider.beforeIdentify]) {
+    for (const text of [LABEL_COPY.provider.beforeScan, LABEL_COPY.provider.rescan, LABEL_COPY.provider.rescanCorrection, LABEL_COPY.provider.pdfSection, MEAL_COPY.provider.beforeIdentify]) {
       expect(text).toMatch(/sends (this|the|only the part)[^.]*(AI )?provider/);
+    }
+  });
+  it("CR-0023 (F-c5): scanning again while correcting a product never says corrections are discarded, as they're kept", () => {
+    for (const where of ["server", "provider"] as const) {
+      expect(LABEL_COPY[where].rescanCorrection).toMatch(/counts as a scan\. Values you typed or changed are kept/);
+      expect(LABEL_COPY[where].rescanCorrection).not.toMatch(/discards/);
+      expect(LABEL_COPY[where].rescan).toMatch(/discards your corrections/); // a plain scan is as it was
     }
   });
   it("never claims an image is read on the phone or device, as it never is", () => {

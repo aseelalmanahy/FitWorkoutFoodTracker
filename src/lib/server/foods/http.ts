@@ -228,12 +228,19 @@ export const searchKey = (query: string, pageSize: number) => `${query.trim().to
  */
 export class SingleFlight<V> {
   private pending = new Map<string, Promise<V>>();
-  run(key: string, fn: () => Promise<V>): Promise<V> {
+  /**
+   * `ownAttempt(e)`: a failure that belongs to the person who started the request, not to the provider (CR-0015: their
+   * own rate limit). Someone who joined it gets their own attempt instead of another person's refusal.
+   */
+  run(key: string, fn: () => Promise<V>, ownAttempt?: (e: unknown) => boolean): Promise<V> {
     const existing = this.pending.get(key);
-    if (existing) return existing;
+    if (existing) return ownAttempt ? existing.catch((e) => (ownAttempt(e) ? fn() : Promise.reject(e))) : existing;
     const p = fn().finally(() => this.pending.delete(key));
     this.pending.set(key, p);
     return p;
   }
   get size() { return this.pending.size; }
 }
+
+/** A refusal by the person's own provider budget: theirs alone, never shared with others who joined their request. */
+export const isOwnRateLimit = (e: unknown) => e instanceof ExternalFoodError && e.kind === "user_rate_limited";

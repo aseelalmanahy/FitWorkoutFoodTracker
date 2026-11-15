@@ -1,8 +1,13 @@
 /**
- * Time-zone aware calendar helpers. Weekday index: 0 = Monday … 6 = Sunday.
+ * Time-zone aware calendar helpers. Weekday index (as stored): 0 = Monday … 6 = Sunday.
+ * Weeks run Sunday to Saturday (US calendar, owner decision): show days in WEEK_ORDER, and use weekPos for "before".
  */
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+/** Stored weekday indexes in the order a week is shown: Sunday first. */
+export const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5] as const;
+/** A stored weekday's place in the Sunday-first week (Sunday 0 … Saturday 6). */
+export const weekPos = (weekday: number) => (weekday + 1) % 7;
 
 interface LocalParts {
   year: number;
@@ -56,13 +61,14 @@ export function startOfLocalDay(date: Date, timeZone: string): Date {
   return zonedMidnight(p.year, p.month, p.day, timeZone);
 }
 
-/** Monday 00:00 local → following Monday 00:00 local, as UTC instants. */
+/** Sunday 00:00 local → following Sunday 00:00 local, as UTC instants. */
 export function localWeekRange(date: Date, timeZone: string): { start: Date; end: Date } {
   const p = localParts(date, timeZone);
-  const mondayUtc = new Date(Date.UTC(p.year, p.month - 1, p.day - p.weekday));
-  const nextUtc = new Date(Date.UTC(p.year, p.month - 1, p.day - p.weekday + 7));
+  const back = weekPos(p.weekday);
+  const startUtc = new Date(Date.UTC(p.year, p.month - 1, p.day - back));
+  const nextUtc = new Date(Date.UTC(p.year, p.month - 1, p.day - back + 7));
   return {
-    start: zonedMidnight(mondayUtc.getUTCFullYear(), mondayUtc.getUTCMonth() + 1, mondayUtc.getUTCDate(), timeZone),
+    start: zonedMidnight(startUtc.getUTCFullYear(), startUtc.getUTCMonth() + 1, startUtc.getUTCDate(), timeZone),
     end: zonedMidnight(nextUtc.getUTCFullYear(), nextUtc.getUTCMonth() + 1, nextUtc.getUTCDate(), timeZone),
   };
 }

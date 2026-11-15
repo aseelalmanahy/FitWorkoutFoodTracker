@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { absentNutrient, absentServing, count, goodLabel, nutrient, per100g, perServing, serving, text, unreadableNutrient } from "@/test/label-fixtures";
-import { buildReviewDraft, fieldOrigin, flagTargets, isManualColumn, parseReviewNumber, reviewFlags, savePreview, servingOrigin, validateReview, type ReviewDraft } from "./label-review";
-import type { LabelExtraction } from "./label-extraction";
+import { acceptOffered, applyCorrectionDraft, buildReviewDraft, correctionDraftFromReview, correctionOrigin, fieldOrigin, flagTargets, identityText, isManualColumn, judgeIdentity, labelSideOf, missingBadge, NOT_READ_BADGE, offeredAgrees, originRows, parseReviewNumber, readsNameAndBrand, reviewFlags, savePreview, servingOrigin, validateReview, type ReviewDraft } from "./label-review";
+import { holdBackUnsupported, type LabelExtraction } from "./label-extraction";
+import { compareWithRecord } from "./food/compare";
+import { emptyDraft, formFromDraft, ORIGIN_TEXT, recordKey, typeInForm, type CorrectionDraft } from "./food/correction-draft";
+import { prefillFrom } from "./food/own-version";
+import { REALGOOD_READ_CROPPED, REALGOOD_READ_WHOLE_PACKAGE, REALGOOD_RECORD } from "./food/cr23-fixtures";
 import { round, scaleNutrients, type NutrientKey } from "./nutrition";
 import { customFoodSchema } from "./validation";
 
@@ -158,6 +162,21 @@ describe("what must be supplied before saving", () => {
     expect(problemFor(d, key)).toMatch(/Don't enter 0 unless the label says 0/);
   });
 
+  it("BUG-01: text recognition never claims a value isn't on the label, or isn't on the photo: it couldn't be read (GR-0008)", () => {
+    const d = draftOf({ columns: [perServing({ fat: absentNutrient })], servingSize: absentServing });
+    const server = validateReview(d, "server");
+    const fat = server.problems.find((p) => p.field === "fat")?.message ?? "";
+    expect(fat).toMatch(/couldn't be read from the photo\. If the label shows it, enter it from the package/);
+    expect(fat).not.toMatch(/isn't on the label|wasn't found on the photo|not found/i);
+    expect(fat).toMatch(/Don't enter 0 unless the label says 0/);
+    expect(server.problems.find((p) => p.field === "servingAmount")?.message).toMatch(/It couldn't be read from the photo, so it won't be guessed/);
+    expect(server.payload).toBeNull(); // still can't be saved without it
+    expect(validateReview(d, "pdf-text").problems.find((p) => p.field === "fat")?.message).toMatch(/wasn't found in the PDF's text/);
+    // The AI provider's wording, and the default, are unchanged.
+    expect(validateReview(d, "provider").problems.find((p) => p.field === "fat")?.message).toMatch(/isn't on the label/);
+    expect(problemFor(d, "fat")).toMatch(/isn't on the label/);
+  });
+
   it("an unreadable value prevents saving and says so", () => {
     expect(problemFor(draftOf({ columns: [perServing({ protein: unreadableNutrient })] }), "protein")).toMatch(/couldn't be read/);
   });
@@ -247,7 +266,9 @@ describe("serving and nutrient basis", () => {
   });
 
   it.each([1, 3, 5, 7, 15, 30, 33, 47, 100, 250, 333])("what's stored for a %d g serving matches the label's per-100 values", (amount) => {
-    const d = setServing({ ...draftOf(), active: 1 }, String(amount), "G");
+    // CR-0023 (F-c15): servings per container are saved now, and the fixture's 16 servings of 333 g would be a 5328 g
+    // container, over the food API's 5000 g limit. This test is about scaling, so its label states no container.
+    const d = setServing({ ...draftOf({ servingsPerContainer: { status: "absent", value: null, printed: null, reason: null } }), active: 1 }, String(amount), "G");
     const { payload } = validateReview(d);
     expect(payload).not.toBeNull();
     const ps = payload!.perServing;
@@ -356,12 +377,228 @@ describe("servings per container", () => {
     expect(flagCodes(removed, e)).toEqual([]);
   });
 
-  it("refuses text, and isn't part of what's saved", () => {
+  // CR-0023 (F-c15): this test used to say "and isn't part of what's saved", and expected a changed count to leave the
+  // payload untouched. The label's servings per container were read, shown and then dropped on save. The contract now
+  // saves them as the food's "1 container" serving, as the manual form does, so the expectation is reversed on purpose.
+  it("refuses text, and is saved as the container's servings (CR-0023 F-c15)", () => {
     const d = draftOf();
-    expect(problemFor({ ...d, servingsPerContainer: { ...d.servingsPerContainer, value: "abc" } }, "servingsPerContainer")).toMatch(/Enter a number/);
-    const changed = validateReview({ ...d, servingsPerContainer: { ...d.servingsPerContainer, value: "99" } }).payload;
-    expect(changed).toEqual(validateReview(d).payload);
-    expect(JSON.stringify(changed)).not.toContain("99");
+    const withCount = (value: string) => ({ ...d, servingsPerContainer: { ...d.servingsPerContainer, value } });
+    expect(problemFor(withCount("abc"), "servingsPerContainer")).toMatch(/Enter a number/);
+    expect(validateReview(d).payload?.servingsPerContainer).toBe(16);
+    expect(validateReview(withCount("18")).payload?.servingsPerContainer).toBe(18);
+    expect(validateReview(withCount("2,5")).payload?.servingsPerContainer).toBe(2.5);
+    // Everything else in the payload is as it was.
+    const { servingsPerContainer: _a, ...rest } = validateReview(withCount("18")).payload!;
+    const { servingsPerContainer: _b, ...before } = validateReview(d).payload!;
+    expect(rest).toEqual(before);
+  });
+
+  it("left empty, nothing about the container is sent or assumed (CR-0023 F-c15)", () => {
+    const d = draftOf({ servingsPerContainer: { status: "absent", value: null, printed: null, reason: null } });
+    const { payload } = validateReview(d);
+    expect(payload).not.toBeNull();
+    expect("servingsPerContainer" in payload!).toBe(false);
+    expect(savePreview(validateReview(d))!.whole).toBeNull();
+    const removed = validateReview({ ...draftOf(), servingsPerContainer: { ...draftOf().servingsPerContainer, value: "" } });
+    expect("servingsPerContainer" in removed.payload!).toBe(false);
+  });
+
+  it("the preview shows the whole container that will be saved: derived, serving × servings (CR-0023 F-c15)", () => {
+    expect(savePreview(validateReview(draftOf()))!.whole).toEqual({ servings: 16, amount: 480, values: { kcal: 1920, protein: 64, carbs: 320, fat: 40, fiber: 48 } });
+    const noFiber = savePreview(validateReview(draftOf({ columns: [perServing({ fiber: absentNutrient })] })))!;
+    expect(noFiber.whole?.values.fiber).toBeNull(); // missing stays missing in the container too
+  });
+
+  it("a container over the food API's 5000 g limit is refused with the limit's own message, and the way out (CR-0023 F-c15)", () => {
+    const d = draftOf();
+    const big = { ...d, servingsPerContainer: { ...d.servingsPerContainer, value: "200" } }; // 200 × 30 g = 6000 g
+    const v = validateReview(big);
+    expect(v.payload).toBeNull();
+    expect(problemFor(big, "servingsPerContainer")).toMatch(/A whole container can be up to 5000 g\. Check the serving size and servings per container\./);
+    expect(problemFor(big, "servingsPerContainer")).toMatch(/leave servings per container empty to save without a “1 container” serving/);
+    expect(validateReview({ ...d, servingsPerContainer: { ...d.servingsPerContainer, value: "166" } }).payload?.servingsPerContainer).toBe(166); // 4980 g
+    // In millilitres the message says so.
+    const ml = setServing(draftOf({ columns: [perServing()] }), "500", "ML");
+    expect(problemFor({ ...ml, servingsPerContainer: { ...ml.servingsPerContainer, value: "11" } }, "servingsPerContainer")).toMatch(/up to 5000 ml/);
+  });
+
+  it("a count the food API can't hold is refused before saving (CR-0023 F-c15)", () => {
+    const d = draftOf();
+    for (const value of ["0", "0.05", "1001"]) {
+      const bad = { ...d, servingsPerContainer: { ...d.servingsPerContainer, value } };
+      expect(validateReview(bad).payload, value).toBeNull();
+      expect(problemFor(bad, "servingsPerContainer"), value).toMatch(/between 0\.1 and 1000\. Leave it empty if the label doesn't show it/);
+    }
+  });
+});
+
+describe("CR-0023 F4: the review when it corrects a provider's record (the owner's recorded label and record)", () => {
+  const RECORD = { name: REALGOOD_RECORD.name, brand: REALGOOD_RECORD.brand ?? "" };
+  const KEY = recordKey(REALGOOD_RECORD);
+  const read = (e: LabelExtraction, stored: CorrectionDraft | null = null) => applyCorrectionDraft(buildReviewDraft(holdBackUnsupported(e)), stored, RECORD);
+  const origins = (d: ReviewDraft) => Object.fromEntries(originRows(d, RECORD).map((r) => [r.key, ORIGIN_TEXT[r.origin]]));
+  const defaults = (d: ReviewDraft) => ({ ...RECORD, servingLabel: d.servingLabel });
+  const EXTRAS = { correctionOf: { source: "OPEN_FOOD_FACTS", sourceId: "0850036168058" }, barcode: "0850036168058" } as const;
+
+  it("name and brand come from the record and say so; they're never 'recognized'", () => {
+    const d = read(REALGOOD_READ_WHOLE_PACKAGE);
+    expect(d.name.value).toBe("Lightly Breaded Chicken Breast Strips");
+    expect(d.brand.value).toBe("Realgood Foods Co.");
+    expect(origins(d)).toMatchObject({ name: "From the record", brand: "From the record" });
+    const renamed = { ...d, name: { ...d.name, value: "Chicken strips, my bag" } };
+    expect(origins(renamed).name).toBe("Entered manually");
+    // Even an AI reader's own reading of the name isn't used in a correction.
+    expect(read({ ...REALGOOD_READ_WHOLE_PACKAGE, productName: text("REALGOOD STRIPS") }).name.value).toBe("Lightly Breaded Chicken Breast Strips");
+  });
+
+  it("nothing from the record is put into the label's values", () => {
+    const d = read(REALGOOD_READ_CROPPED);
+    const n = d.columns[0].nutrients;
+    expect([n.kcal.value, n.protein.value, n.carbs.value, n.fat.value, n.fiber.value]).toEqual(["170", "23", "", "", ""]);
+    expect(d.servingAmount.value).toBe(""); // not the record's 113.398 g
+    expect(d.servingUnit).toBe("");
+    expect(JSON.stringify(d.columns)).not.toMatch(/182|160\.7|113\.4/);
+  });
+
+  it("shows the owner's origins: recognized, not available, entered manually, and recognized then edited", () => {
+    let d = read(REALGOOD_READ_CROPPED);
+    expect(origins(d)).toEqual({
+      name: "From the record", brand: "From the record", serving: "Not available", "servings-per-container": "Recognized from image",
+      kcal: "Recognized from image", protein: "Recognized from image", carbs: "Not available", fat: "Not available", fiber: "Not available",
+    });
+    d = setServing(set(set(d, "fat", "6"), "protein", "22"), "112", "G");
+    expect(origins(d)).toMatchObject({ serving: "Entered manually", fat: "Entered manually", protein: "Recognized, then edited", kcal: "Recognized from image" });
+    expect(d.columns[0].nutrients.protein.initial).toBe("23"); // what was recognized is still there to show
+    // A recognized value the person removes is an edit, not a missing value.
+    expect(origins(set(d, "kcal", "")).kcal).toBe("Recognized, then edited");
+  });
+
+  it("the whole-package reading compares with the record once the serving size is entered, and finds the two differences", () => {
+    const d = read(REALGOOD_READ_WHOLE_PACKAGE);
+    expect(compareWithRecord(labelSideOf(d)!, REALGOOD_RECORD).notComparable).toMatch(/serving's size in g isn't filled in/);
+    const sized = setServing(d, "112", "G");
+    const c = compareWithRecord(labelSideOf(sized)!, REALGOOD_RECORD);
+    expect(c.basis).toBe("the record, for 112 g");
+    expect(Object.fromEntries((["kcal", "protein", "carbs", "fat", "fiber"] as const).map((k) => [k, c.fields[k].state]))).toEqual({ kcal: "differs", protein: "same", carbs: "same", fat: "differs", fiber: "same" });
+    expect(c.container?.label).toEqual({ kcal: 850, protein: 115, carbs: 25, fat: 30, fiber: 5 });
+  });
+
+  it("saves a correction: the record it corrects, the record's barcode and the container's servings", () => {
+    const d = setServing(read(REALGOOD_READ_WHOLE_PACKAGE), "112", "G");
+    const { payload, problems: found } = validateReview(d, "server", EXTRAS);
+    expect(found).toEqual([]);
+    expect(payload).toEqual({
+      name: "Lightly Breaded Chicken Breast Strips", brand: "Realgood Foods Co.", barcode: "0850036168058", basisUnit: "G", servingLabel: "1 serving", servingAmount: 112,
+      perServing: { kcal: 170, protein: 23, carbs: 5, fat: 6, fiber: 1 }, servingsPerContainer: 5, correctionOf: { source: "OPEN_FOOD_FACTS", sourceId: "0850036168058" },
+    });
+    // No origin, class or photo marker travels with it: how each value was entered isn't stored (owner decision F-2).
+    expect(Object.keys(payload!).sort()).toEqual(["barcode", "basisUnit", "brand", "correctionOf", "name", "perServing", "servingAmount", "servingLabel", "servingsPerContainer"]);
+    expect(JSON.stringify(payload)).not.toMatch(/recogni|origin|manual|photo|verified/i);
+  });
+
+  it("outside a correction the payload carries no record, barcode or class, as before", () => {
+    const { payload } = validateReview(draftOf(), "server");
+    expect(payload).not.toHaveProperty("correctionOf");
+    expect(payload).not.toHaveProperty("barcode");
+  });
+
+  it("a value still missing blocks the save, and is never filled with the record's or 0", () => {
+    const d = setServing(read(REALGOOD_READ_CROPPED), "112", "G");
+    const v = validateReview(d, "server", EXTRAS);
+    expect(v.payload).toBeNull();
+    expect(v.problems.map((p) => p.field)).toEqual(expect.arrayContaining(["carbs", "fat"]));
+    expect(v.problems.find((p) => p.field === "fat")?.message).toMatch(/couldn't be read from the photo[\s\S]*Don't enter 0 unless the label says 0/);
+  });
+
+  describe("F-c11: what the person typed in the manual form is never overwritten by the photo", () => {
+    const typedCalories = typeInForm(emptyDraft(KEY), "kcal", "175", "G");
+
+    it("the typed value stays, marked as entered manually, with the photo's reading offered beside it", () => {
+      const d = read(REALGOOD_READ_WHOLE_PACKAGE, typedCalories);
+      const kcal = d.columns[0].nutrients.kcal;
+      expect(kcal).toMatchObject({ value: "175", initial: "", offered: "170" });
+      expect(origins(d).kcal).toBe("Entered manually");
+      expect(d.columns[0].nutrients.protein).toMatchObject({ value: "23", initial: "23" }); // untouched fields are the photo's
+      expect(origins(d).protein).toBe("Recognized from image");
+    });
+
+    it("taking the photo's reading is the person's own choice, and then it's recognized", () => {
+      const d = read(REALGOOD_READ_WHOLE_PACKAGE, typedCalories);
+      const taken = acceptOffered(d.columns[0].nutrients.kcal);
+      expect(taken).toMatchObject({ value: "170", initial: "170", offered: null });
+      expect(fieldOrigin(taken)).toBe("ai");
+      expect(acceptOffered(d.columns[0].nutrients.protein)).toBe(d.columns[0].nutrients.protein); // nothing offered: nothing changes
+    });
+
+    it("when the photo reads the very value that was typed, there's nothing to choose between, and it stays the person's", () => {
+      const same = read(REALGOOD_READ_WHOLE_PACKAGE, typeInForm(emptyDraft(KEY), "kcal", "170.0", "G"));
+      const kcal = same.columns[0].nutrients.kcal;
+      expect(kcal).toMatchObject({ value: "170.0", initial: "", offered: "170" });
+      expect(offeredAgrees(kcal)).toBe(true);
+      expect(origins(same).kcal).toBe("Entered manually"); // they typed it; the photo agreeing doesn't make it "recognized"
+      expect(offeredAgrees(read(REALGOOD_READ_WHOLE_PACKAGE, typedCalories).columns[0].nutrients.kcal)).toBe(false); // 175 typed, 170 read
+      expect(offeredAgrees(same.columns[0].nutrients.protein)).toBe(false); // nothing offered
+    });
+
+    it("round trip: manual form, photo review, manual form again, with nothing lost", () => {
+      const d = read(REALGOOD_READ_WHOLE_PACKAGE, typedCalories);
+      const stored = correctionDraftFromReview(d, typedCalories, defaults(buildReviewDraft(REALGOOD_READ_WHOLE_PACKAGE)));
+      expect(stored.fields["per_serving.kcal"]).toEqual({ value: "175", origin: "manual", recognized: "170" });
+      expect(stored.fields["per_serving.protein"]).toEqual({ value: "23", origin: "recognized", recognized: "23" });
+      expect(stored.fields.name).toBeUndefined(); // the record's own name isn't the person's value
+      const back = formFromDraft(prefillFrom(REALGOOD_RECORD), stored);
+      expect(back.form).toMatchObject({ kcal: "175", protein: "23", carbs: "5", fat: "6", fiber: "1", perContainer: "5" });
+      expect(back.form.servingAmount).toBe("113.4"); // the photo read no serving size, so the form still shows the record's
+      // And the review opened again on the same reading comes back the same.
+      expect(read(REALGOOD_READ_WHOLE_PACKAGE, stored).columns[0].nutrients.kcal).toMatchObject({ value: "175", offered: "170" });
+    });
+
+    it("a serving size typed by hand arrives with its unit, and a value changed in the review survives another photo", () => {
+      let stored = typeInForm(typeInForm(emptyDraft(KEY), "servingAmount", "112", "G"), "fat", "6", "G");
+      let d = read(REALGOOD_READ_CROPPED, stored);
+      expect(d.servingAmount.value).toBe("112");
+      expect(d.servingUnit).toBe("G");
+      expect(d.columns[0].nutrients.fat).toMatchObject({ value: "6", offered: null }); // the photo read no fat: nothing to offer
+      d = set(d, "protein", "22");
+      stored = correctionDraftFromReview(d, stored, defaults(buildReviewDraft(REALGOOD_READ_CROPPED)));
+      expect(stored.fields.servingUnit).toMatchObject({ value: "G" });
+      expect(stored.fields["per_serving.protein"]).toEqual({ value: "22", origin: "edited", recognized: "23" });
+      const again = read(REALGOOD_READ_WHOLE_PACKAGE, stored);
+      expect(again.columns[0].nutrients.protein).toMatchObject({ value: "22", initial: "23" });
+      expect(origins(again)).toMatchObject({ protein: "Recognized, then edited", fat: "Entered manually", carbs: "Recognized from image", serving: "Entered manually" });
+      expect(again.columns[0].nutrients.fat.offered).toBe("6"); // this photo did read fat: offered beside the typed 6
+    });
+
+    it("per-serving values typed by hand, beside a label with only a per-100 g column: kept in the 'enter the values myself' column", () => {
+      const per100Only = goodLabel({ servingSize: absentServing, columns: [per100g()] });
+      const d = read(per100Only, typedCalories);
+      expect(d.columns[0].nutrients.kcal.value).toBe("400"); // the label's per-100 g reading is its own
+      expect(isManualColumn(d, 1)).toBe(true);
+      expect(d.columns[1]).toMatchObject({ basis: "per_serving", nutrients: { kcal: { value: "175" } } });
+      const stored = correctionDraftFromReview(d, typedCalories, defaults(buildReviewDraft(per100Only)));
+      expect(stored.fields["per_serving.kcal"]).toMatchObject({ value: "175", origin: "manual" });
+      expect(stored.fields["per_100g.kcal"]).toMatchObject({ value: "400", origin: "recognized" });
+    });
+
+    it("what the review doesn't show is left in the draft as it was", () => {
+      const withBarcode = typeInForm(typedCalories, "barcode", "00850036168058", "G");
+      const d = read(REALGOOD_READ_WHOLE_PACKAGE, withBarcode);
+      const stored = correctionDraftFromReview(d, withBarcode, defaults(buildReviewDraft(REALGOOD_READ_WHOLE_PACKAGE)));
+      expect(stored.fields.barcode).toEqual(withBarcode.fields.barcode);
+      expect(stored.record).toBe(KEY);
+    });
+  });
+
+  it("an unreadable photo (nothing read at all) still opens on the person's own values", () => {
+    const nothing: LabelExtraction = { ...REALGOOD_READ_CROPPED, servingsPerContainer: { status: "absent", value: null, printed: null, reason: null }, columns: [] };
+    const d = read(nothing, typeInForm(emptyDraft(KEY), "kcal", "170", "G"));
+    expect(isManualColumn(d, d.active)).toBe(true);
+    expect(d.columns[d.active].nutrients.kcal.value).toBe("170");
+    expect(origins(d)).toMatchObject({ kcal: "Entered manually", protein: "Not available", "servings-per-container": "Not available" });
+  });
+
+  it("the origin of each value maps onto the owner's words only", () => {
+    expect((["ai", "corrected", "entered", "cleared", "missing", "unreadable", "needs_value"] as const).map(correctionOrigin)).toEqual(["recognized", "edited", "manual", "edited", "unavailable", "unavailable", "unavailable"]);
   });
 });
 
@@ -490,5 +727,60 @@ describe("scaling precision", () => {
 
   it("keeps more decimals when asked", () => {
     expect(scaleNutrients(per100, 1, 6)).toEqual({ kcal: 4, protein: 0.133, carbs: 0.667, fat: 0.083, fiber: null });
+  });
+});
+
+describe("audit L4 (2026-11-10): an empty field's badge claims only what its reader did", () => {
+  it("a field the reader looked for and didn't find gets the reader's own wording", () => {
+    expect(missingBadge({ status: "absent" }, "server")).toBe("Couldn't read");
+    expect(missingBadge({ status: "absent" }, "pdf-text")).toBe("Not found in PDF");
+    expect(missingBadge({ status: "absent" }, "provider")).toBe("Not on label");
+  });
+  it("the \"enter the values myself\" column claims nothing about the image", () => {
+    const d = draftOf();
+    const last = d.columns.length - 1;
+    expect(isManualColumn(d, last)).toBe(true);
+    const manual = d.columns[last];
+    expect(manual.nutrients.fat.status).toBe("manual");
+    for (const source of ["server", "pdf-text", "provider"] as const) expect(missingBadge(manual.nutrients.fat, source)).toBe(NOT_READ_BADGE);
+  });
+  it("name and brand, which text recognition and a PDF's text never read, claim nothing either", () => {
+    expect(readsNameAndBrand("server")).toBe(false);
+    expect(readsNameAndBrand("pdf-text")).toBe(false);
+    expect(readsNameAndBrand("provider")).toBe(true);
+    expect(missingBadge({ status: "absent" }, "server", readsNameAndBrand("server"))).toBe(NOT_READ_BADGE);
+    expect(missingBadge({ status: "absent" }, "provider", readsNameAndBrand("provider"))).toBe("Not on label");
+  });
+});
+
+describe("CR-0023 F-c9: does the photo show the product being corrected?", () => {
+  const CODE = "0850036168058"; // the record's barcode, as Open Food Facts keys it (13 digits)
+
+  it("the same barcode, in any of its printed forms, is a match", () => {
+    expect(judgeIdentity(CODE, ["0850036168058"])).toEqual({ state: "same", codes: [CODE] });
+    expect(judgeIdentity(CODE, ["850036168058"]).state).toBe("same"); // the 12 digits printed on a US package
+    expect(judgeIdentity(CODE, ["00850036168058"]).state).toBe("same"); // as the owner typed it
+    expect(judgeIdentity(CODE, ["3017624010961", "850036168058"]).state).toBe("same"); // any one that matches counts
+  });
+
+  it("another product's barcode is named, never passed over", () => {
+    expect(judgeIdentity(CODE, ["3017624010961"])).toEqual({ state: "different", codes: ["3017624010961"] });
+  });
+
+  it("no barcode in the photo, or no barcode on the record: the app can't tell, and says so", () => {
+    expect(judgeIdentity(CODE, [])).toEqual({ state: "none", codes: [] });
+    expect(judgeIdentity(null, ["3017624010961"])).toEqual({ state: "no_code", codes: [] });
+    expect(judgeIdentity("", []).state).toBe("no_code");
+  });
+
+  it("is worded as the design fixes it, and never as a check of the values", () => {
+    expect(identityText(judgeIdentity(CODE, [CODE]))).toMatch(/^This photo shows the same barcode as the product you scanned \(0850036168058\)\. That's about the package only: it doesn't check the values\.$/);
+    expect(identityText(judgeIdentity(CODE, ["3017624010961"]))).toMatch(/^This photo shows a different barcode: 3017624010961\./);
+    expect(identityText(judgeIdentity(CODE, []))).toMatch(/no barcode in this photo, so the app can't tell it's the same product\.$/);
+    expect(identityText({ state: "failed", codes: [] })).toMatch(/couldn't look for a barcode in this photo, so it can't tell it's the same product/);
+    expect(identityText({ state: "no_code", codes: [] })).toMatch(/no barcode to compare with/);
+    for (const state of ["checking", "same", "different", "none", "failed", "no_code"] as const) {
+      expect(identityText({ state, codes: [CODE] })).not.toMatch(/\bverified\b|\bconfirmed\b|correct product|genuine|authentic/i);
+    }
   });
 });

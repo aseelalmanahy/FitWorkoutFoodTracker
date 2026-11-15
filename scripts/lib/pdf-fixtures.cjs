@@ -233,4 +233,4 @@ const fixtures = {
   scannedThenLabel: (jpeg, width, height) => buildPdf({ pages: [{ width: 612, height: 792, image: { jpeg, width, height }, content: "" }, page(US_LABEL())] }),
 };
 
-module.exports = { buildPdf, textPage, fixtures, US_LABEL, EU_LABEL };
+module.exports = { buildPdf, textPage, textOp, fixtures, US_LABEL, EU_LABEL };

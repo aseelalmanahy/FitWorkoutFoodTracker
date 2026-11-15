@@ -135,10 +135,18 @@ function rowGroups(key: NutrientKey, cells: string[]): Amount[][] {
 const absent = () => ({ status: "absent", value: null, unit: null, printed: null, reason: null }) as const;
 const unreadable = (reason: string) => ({ status: "unreadable", value: null, unit: null, printed: null, reason }) as const;
 
-function fieldFromGroup(key: NutrientKey, group: Amount[]): LabelColumn[NutrientKey] {
+function fieldFromGroup(key: NutrientKey, group: Amount[], label: string): LabelColumn[NutrientKey] {
   const printed = group.map((a) => a.printed).join(" / ");
   // With both printed, kcal is the value, as a label's own kJ is only another unit for it.
   const chosen = key === "kcal" ? (group.find((a) => /^k?cal$/i.test(a.unit ?? "")) ?? group[0]) : group[0];
+  if (key === "kcal" && !chosen.unit) {
+    // L2 (audit, 2026-11-10): an energy figure printed without its unit was read with none, which the review then
+    // filled in as kcal ("Energy (kJ) 1580" became 1580 kcal). As on a photo (text-parse.ts), the unit comes from the
+    // row's own label, or the value isn't taken.
+    if (/k?cal|calorie/i.test(label) && !/kj/i.test(label)) return { status: "read", value: chosen.value, unit: "kcal", printed, reason: null };
+    if (/kj/i.test(label) && !/k?cal/i.test(label)) return { status: "read", value: chosen.value, unit: "kJ", printed, reason: null };
+    return { status: "unreadable", value: null, unit: null, printed: printed.slice(0, 200), reason: "The energy unit isn't printed with this value, so it isn't known whether it's kcal or kJ." };
+  }
   return { status: "read", value: chosen.value, unit: chosen.unit, printed, reason: null };
 }
 
@@ -187,7 +195,7 @@ export function parseLabelSection(allLines: PageLine[]): SectionResult {
   if (columns.length === 0 && hasServingLine) columns = [{ basis: "per_serving", heading: "Per serving", position: 0 }];
   if (columns.length === 0) return { reliable: false, reason: "No per-serving or per-100 column could be identified." };
 
-  const rows = new Map<NutrientKey, { groups: Amount[][]; count: number; tooLong?: boolean }>();
+  const rows = new Map<NutrientKey, { groups: Amount[][]; count: number; tooLong?: boolean; label?: string }>();
   for (const line of allLines) {
     const joined = line.join(" ");
     const row = ROWS.find((r) => r.pattern.test(joined) && !r.exclude?.test(joined));
@@ -199,7 +207,7 @@ export function parseLabelSection(allLines: PageLine[]): SectionResult {
     const label = row.pattern.exec(joined)![0];
     const remainder = line.length > 1 ? [line[0].slice(label.length), ...line.slice(1)] : [joined.slice(label.length)];
     const current = rows.get(row.key);
-    rows.set(row.key, { groups: rowGroups(row.key, remainder), count: (current?.count ?? 0) + 1 });
+    rows.set(row.key, { groups: rowGroups(row.key, remainder), count: (current?.count ?? 0) + 1, label: line[0] ?? label });
   }
 
   const built: LabelColumn[] = columns.map((column) => ({ basis: column.basis, printedHeading: column.heading.slice(0, 200), kcal: absent(), protein: absent(), carbs: absent(), fat: absent(), fiber: absent() }));
@@ -210,7 +218,7 @@ export function parseLabelSection(allLines: PageLine[]): SectionResult {
       if (row.tooLong) column[key] = unreadable("This row is too long to be a nutrition value.");
       else if (row.count > 1) column[key] = unreadable("This row appears more than once on the label.");
       else if (row.groups.length !== columns.length) column[key] = unreadable("The values in this row couldn't be matched to the columns.");
-      else column[key] = fieldFromGroup(key, row.groups[i]);
+      else column[key] = fieldFromGroup(key, row.groups[i], row.label ?? "");
     });
   }
 

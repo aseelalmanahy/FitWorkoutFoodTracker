@@ -34,7 +34,7 @@ const usdaDetail = {
 };
 
 const offProduct = {
-  code: "3017624010966",
+  code: "3017624010961",
   product_name: "Nutella",
   brands: "Ferrero, Nutella",
   serving_size: "15 g",
@@ -135,7 +135,7 @@ describe("USDA client", () => {
 describe("Open Food Facts", () => {
   it("normalises products with serving and brand", () => {
     const f = normalizeOffProduct(offProduct)!;
-    expect(f).toMatchObject({ source: "OPEN_FOOD_FACTS", sourceId: "3017624010966", barcode: "3017624010966", brand: "Ferrero", basisUnit: "G" });
+    expect(f).toMatchObject({ source: "OPEN_FOOD_FACTS", sourceId: "3017624010961", barcode: "3017624010961", brand: "Ferrero", basisUnit: "G" });
     expect(f.per100).toEqual({ kcal: 539, protein: 6.3, carbs: 57.5, fat: 30.9, fiber: null });
     expect(f.servings[0]).toEqual({ label: "1 serving · 15 g", amount: 15 });
   });
@@ -160,7 +160,7 @@ describe("Open Food Facts", () => {
   });
   it("barcode lookup: found, not found, invalid", async () => {
     mockFetch(() => json({ status: 1, product: offProduct }));
-    expect((await getOffProduct("3017624010966")).name).toBe("Nutella");
+    expect((await getOffProduct("3017624010961")).name).toBe("Nutella");
     mockFetch(() => json({ status: 0, status_verbose: "product not found" }));
     await expect(getOffProduct("0000000000000")).rejects.toMatchObject({ kind: "not_found" });
     await expect(getOffProduct("12ab")).rejects.toMatchObject({ kind: "not_found" });
@@ -169,7 +169,7 @@ describe("Open Food Facts", () => {
 
 describe("implausible provider data is not persisted as real values (D1)", () => {
   it("OFF: reproduced 54,000,000 kcal/100 g becomes null; other values kept", () => {
-    const f = normalizeOffProduct({ code: "1234567890123", product_name: "Data-entry error product",
+    const f = normalizeOffProduct({ code: "1234567890128", product_name: "Data-entry error product",
       nutriments: { "energy-kcal_100g": 54000000, proteins_100g: 6, carbohydrates_100g: 50, fat_100g: 30 } })!;
     expect(f.per100).toEqual({ kcal: null, protein: 6, carbs: 50, fat: 30, fiber: null });
   });

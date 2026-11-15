@@ -102,7 +102,13 @@ const mealItem = z.strictObject({
   possibleIngredients: z.array(safeText(80)).max(MAX_INGREDIENTS),
   /** Only when it can be seen. */
   preparation: visibleText(80).nullable(),
+  /**
+   * GR-0011: other names this food could be, most likely next, shown with the name as choices for the person. Names
+   * only, checked like the name. Optional: a reader that gives one name per food sends none.
+   */
+  alternatives: z.array(safeText(120)).max(3).optional(),
 }).superRefine((item, ctx) => {
+  if (item.certainty === "unknown" && (item.alternatives?.length ?? 0) > 0) ctx.addIssue({ code: "custom", message: "An unknown item has no alternatives" });
   if (item.certainty === "unknown" && item.name !== null) ctx.addIssue({ code: "custom", message: "An unknown item has no name" });
   if (item.certainty !== "unknown" && item.name === null) ctx.addIssue({ code: "custom", message: "A likely or possible item needs a name" });
 });

@@ -587,7 +587,7 @@ const GUARDED = [
   "e2e-demo-account.cjs",
   "workout-sets.test.cjs", "gyms-api.test.cjs", "e2e-gyms.cjs", "e2e-ux.cjs", "e2e-csp.cjs", "feedback-api.test.cjs", "e2e-pwa.cjs", "e2e-barcode.cjs", "workout-import-api.test.cjs", "e2e-workout-import.cjs", "e2e-readiness.cjs", "readiness-performance.test.cjs",
   "account-data.test.cjs", "account-tokens.test.cjs", "privacy-consent.test.cjs", "e2e-privacy.cjs", "e2e-privacy-cleanup.test.cjs", "e2e-account-data.cjs", "e2e-eligibility.cjs", "e2e-production-security.cjs", "e2e-hardening.cjs", "e2e-label-pdf.cjs", "e2e-label-scan.cjs", "e2e-meal.cjs", "e2e-nutrition-targets.cjs", "e2e-nutrition.cjs", "e2e-profile-minimization.cjs", "e2e-smoke.cjs",
-  "nutrition-api.test.cjs", "nutrition-target-migration-check.cjs", "nutrition-targets.test.cjs", "production-security.test.cjs", "profile-migration-check.cjs", "profile-minimization.test.cjs", "profile-nulls.test.cjs", "provider-config.test.cjs", "provider-malformed.test.cjs", "provider-protection.test.cjs", "release-workflow.test.cjs",
+  "food-v261-api.test.cjs", "nutrition-api.test.cjs", "nutrition-target-migration-check.cjs", "nutrition-targets.test.cjs", "production-security.test.cjs", "profile-migration-check.cjs", "profile-minimization.test.cjs", "profile-nulls.test.cjs", "provider-config.test.cjs", "provider-malformed.test.cjs", "provider-protection.test.cjs", "release-workflow.test.cjs",
   "weight-progress.test.cjs", "e2e-weight.cjs", "e2e-responsive.cjs",
 ];
 const OTHER_WRITE_CAPABLE = {
@@ -605,6 +605,7 @@ const OTHER_WRITE_CAPABLE = {
   "run-guarded-suites.cjs": { must: ["databaseUrlProblem(", "verifyServerIdentity("], reason: "starts apps for the suites, and verifies each one first" },
   "local-db.cjs": { must: ["envFileProblem(", "localDatabaseProblem(", "readLocalIdentity(", "LOCAL_DATABASES"], reason: "by hand: creates and migrates fitdb_review or fitdb_test_isolated only, refuses any database it didn't prepare, never drops" },
   "migrate-approved.cjs": { must: ["unapprovedMigrations(", "REFUSED (nothing was applied)", "process.exit(4)"], reason: "the production image's migration step: applies nothing unless every migration in the image is in prisma/approved-migrations.json" },
+  "qa-phone-preview.cjs": { must: ['!== "fitdb_test_isolated"', 'refuse("only the isolated test database', '"start", "-H", "127.0.0.1"', "FIT_LOCAL_TEST_SERVER: \"1\""], reason: "by hand: serves this worktree's build on fitdb_test_isolated only, on loopback, for the owner's phone through Tailscale Serve (never Funnel)" },
   "review-server.cjs": { must: ["envFileProblem(", "localDatabaseProblem(", "readLocalIdentity(", "REVIEW_MARKER", "-H\", \"127.0.0.1"], reason: "by hand: serves the review build on fitdb_review, on loopback only, after checking its marker" },
   "review-account.cjs": { must: ["envFileProblem(", "localDatabaseProblem(", "readLocalIdentity(", "REVIEW_MARKER", "check-ignore"], reason: "by hand, on fitdb_review: adds one User row per account, never changes one" },
   "restore-check.cjs": { must: ["envFileProblem(", "localDatabaseProblem(", "readLocalIdentity(", "REVIEW_MARKER", "--confirm=${SCRATCH}", "isn't empty"], reason: "by hand: restores a backup only into an empty fitdb_restore_check the owner created, reads fitdb_review, never creates or drops a database (DEPLOY-03)" },

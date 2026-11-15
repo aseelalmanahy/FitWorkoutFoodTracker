@@ -6,7 +6,7 @@
  */
 import "server-only";
 import { MAX_SERVING_AMOUNT, sanitizePer100, type Nutrients } from "@/lib/nutrition";
-import { guardedFetchJson, isObject, logProviderConfigError, PROVIDER_UNAVAILABLE, searchKey, SingleFlight, TtlCache } from "./http";
+import { guardedFetchJson, isObject, isOwnRateLimit, logProviderConfigError, PROVIDER_UNAVAILABLE, searchKey, SingleFlight, TtlCache } from "./http";
 
 /** /foods/search must return an object with a `foods` array. */
 export const isUsdaSearchResponse = (d: unknown) => isObject(d) && Array.isArray(d.foods);
@@ -145,7 +145,7 @@ export async function searchUsda(query: string, userId?: string, pageSize = 20):
   const cacheKey = searchKey(query, pageSize);
   const cached = searchCache.get(cacheKey);
   if (cached) return cached;
-  return inFlight.run(cacheKey, () => fetchUsdaSearch(query, userId, pageSize, key, cacheKey));
+  return inFlight.run(cacheKey, () => fetchUsdaSearch(query, userId, pageSize, key, cacheKey), isOwnRateLimit);
 }
 
 async function fetchUsdaSearch(query: string, userId: string | undefined, pageSize: number, key: string, cacheKey: string): Promise<NormalizedFood[]> {

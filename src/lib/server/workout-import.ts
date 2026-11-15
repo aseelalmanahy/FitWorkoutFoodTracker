@@ -2,8 +2,9 @@ import "server-only";
 import { HttpError } from "./api";
 import { prisma } from "./db";
 import { idempotentId, isUniqueViolation } from "./idempotency";
-import { assertExercisesVisible } from "./workouts";
+import { assertExercisesVisible, sameNameIgnoringCase } from "./workouts";
 import type { ImportSave } from "@/lib/workout-import/save-schema";
+import { EQUIPMENT_LABELS, MUSCLE_LABELS } from "@/lib/labels";
 
 const MAX_SLOTS_PER_WEEKDAY = 3;
 
@@ -21,19 +22,40 @@ export async function saveImport(userId: string, input: ImportSave, key: string 
   await assertExercisesVisible(userId, input.days.flatMap((d) => d.exercises.flatMap((e) => (e.exerciseId ? [e.exerciseId] : []))));
   const programId = key ? idempotentId("program", userId, key) : undefined;
   const ids = input.days.map((_, i) => (key ? idempotentId("template", userId, `${key}:${i}`) : undefined));
+  // WI-D16b (review GR-0007): an exercise this save creates gets an id from the key too, so a retry can tell it from
+  // one it reused, and compare its muscle and equipment.
+  const exerciseId = (name: string) => (key ? idempotentId("exercise", userId, `${key}:${name.toLowerCase()}`) : undefined);
   try {
     return await prisma.$transaction(async (tx) => {
-      // New exercises: the person's own with the same name (any case) or a built-in one is reused.
+      // New exercises: the person's own with the same name (any case) or a built-in one is reused, but only when it
+      // has the muscle and equipment the person chose. CR-0022 (review F3): a different one is never put in its place
+      // silently; the save stops and says which exercise already has that name.
       const resolved = new Map<string, string>();
+      const chosen = new Map<string, { primaryMuscle: string; equipment: string }>();
       for (const e of input.days.flatMap((d) => d.exercises)) {
         if (!e.newExercise) continue;
-        const name = e.newExercise.name;
+        const { name, primaryMuscle, equipment } = e.newExercise;
         const k = name.toLowerCase();
-        if (resolved.has(k)) continue;
-        const existing = await tx.exercise.findFirst({ where: { name: { equals: name, mode: "insensitive" }, OR: [{ userId }, { userId: null }] }, orderBy: { userId: { sort: "desc", nulls: "last" } }, select: { id: true } });
-        resolved.set(k, existing?.id ?? (await tx.exercise.create({ data: { userId, name, primaryMuscle: e.newExercise.primaryMuscle, equipment: e.newExercise.equipment }, select: { id: true } })).id);
+        const before = chosen.get(k);
+        if (before) {
+          if (before.primaryMuscle !== primaryMuscle || before.equipment !== equipment) {
+            throw new HttpError(400, `“${name}” is a new exercise in more than one place, with a different muscle or equipment. Choose the same for each, or name them differently.`, { reason: "new_exercise_differs", name });
+          }
+          continue;
+        }
+        chosen.set(k, { primaryMuscle, equipment });
+        // ILIKE candidates ("_" and "%" are wildcards there), confirmed by the same name ignoring case: the person's own
+        // first, then the oldest, so the choice doesn't depend on the database's row order.
+        const existing = (await tx.exercise.findMany({ where: { name: { equals: name, mode: "insensitive" }, OR: [{ userId }, { userId: null }] }, orderBy: [{ userId: { sort: "desc", nulls: "last" } }, { createdAt: "asc" }], select: { id: true, name: true, userId: true, primaryMuscle: true, equipment: true } }))
+          .find((x) => sameNameIgnoringCase(x.name, name));
+        const id = exerciseId(name);
+        // One this same save made on an earlier attempt is left to the retry's comparison (earlierSave), which reports it.
+        if (existing && existing.id !== id && (existing.primaryMuscle !== primaryMuscle || existing.equipment !== equipment)) {
+          throw new HttpError(409, `“${existing.name}” is already ${existing.userId ? "one of your exercises" : "in the exercise library"}, as ${MUSCLE_LABELS[existing.primaryMuscle]} · ${EQUIPMENT_LABELS[existing.equipment]}. Choose it from the library, or give your new exercise another name.`, { reason: "exercise_exists", name: existing.name });
+        }
+        resolved.set(k, existing?.id ?? (await tx.exercise.create({ data: { ...(id ? { id } : {}), userId, name, primaryMuscle, equipment }, select: { id: true } })).id);
       }
-      const program = await tx.workoutProgram.create({ data: { ...(programId ? { id: programId } : {}), userId, name: input.programName, origin: "import" }, select: { id: true, name: true } });
+      const program = await tx.workoutProgram.create({ data: { ...(programId ? { id: programId } : {}), userId, name: input.programName, origin: input.source === "hand" ? "manual" : "import" }, select: { id: true, name: true } });
       const templates: { id: string; name: string; weekday: number | null }[] = [];
       for (const [i, day] of input.days.entries()) {
         const t = await tx.workoutTemplate.create({
@@ -76,10 +98,60 @@ export async function saveImport(userId: string, input: ImportSave, key: string 
     }, { maxWait: 10_000, timeout: 30_000 });
   } catch (err) {
     if (!key || !isUniqueViolation(err)) throw err;
-    // The same save, retried: the first one's program and plans, unchanged, and nothing scheduled again.
-    const program = await prisma.workoutProgram.findFirst({ where: { id: programId, userId }, select: { id: true, name: true } });
-    const existing = await prisma.workoutTemplate.findMany({ where: { id: { in: ids as string[] }, userId }, select: { id: true, name: true }, orderBy: { programPosition: "asc" } });
-    if (!program || existing.length !== ids.length) throw new HttpError(409, "An earlier attempt saved part of this differently. Check your plans before importing again.");
-    return { program, templates: existing.map((t) => ({ ...t, weekday: null })), scheduled: [], unscheduled: [], repeated: true };
+    return earlierSave(userId, input, programId!, ids as string[], exerciseId);
   }
+}
+
+/**
+ * The same key came back. The first attempt was saved, and its answer may have been lost on the way, so the person
+ * pressed Save again. If what they send now is what was saved, it's the same save: its program and plans are returned,
+ * and nothing is made or scheduled again. If they changed anything in between (audit D16, 2026-11-10), returning the
+ * first save would silently drop those changes, and saving them would make a second program unasked, so neither
+ * happens: the answer names the program that was saved, and the person decides.
+ */
+async function earlierSave(userId: string, input: ImportSave, programId: string, ids: string[], createdId: (name: string) => string | undefined) {
+  const program = await prisma.workoutProgram.findFirst({ where: { id: programId, userId }, select: { id: true, name: true } });
+  if (!program) throw new HttpError(409, "An earlier attempt saved part of this differently. Check your plans before importing again.");
+  const templates = await prisma.workoutTemplate.findMany({
+    where: { programId, userId },
+    orderBy: { programPosition: "asc" },
+    select: {
+      id: true, name: true, notes: true,
+      slots: { select: { weekday: true } },
+      exercises: { orderBy: { position: "asc" }, select: { exerciseId: true, targetSets: true, targetRepsMin: true, targetRepsMax: true, targetWeightKg: true, restSeconds: true, notes: true, exercise: { select: { name: true, primaryMuscle: true, equipment: true } } } },
+    },
+  });
+  const full = new Set<number>();
+  if (input.schedule) {
+    for (const wd of new Set(input.days.flatMap((d) => (d.weekday === null ? [] : [d.weekday])))) {
+      if ((await prisma.scheduleSlot.count({ where: { userId, weekday: wd } })) >= MAX_SLOTS_PER_WEEKDAY) full.add(wd);
+    }
+  }
+  const same = program.name === input.programName && templates.length === input.days.length && input.days.every((day, i) => {
+    const t = templates[i];
+    const wanted = input.schedule && day.weekday !== null ? day.weekday : null;
+    const slots = t.slots.map((x) => x.weekday);
+    const scheduleSame = wanted === null ? slots.length === 0 : (slots.length === 1 && slots[0] === wanted) || (slots.length === 0 && full.has(wanted));
+    return t.id === ids[i] && t.name === day.name.slice(0, 80) && (t.notes ?? null) === (day.notes ?? null) && scheduleSame
+      && t.exercises.length === day.exercises.length
+      && day.exercises.every((e, j) => {
+        const x = t.exercises[j];
+        // A new exercise: the same name, and, if the first save created it (rather than reusing one of the same name,
+        // whose muscle and equipment a save never changes), the same muscle and equipment (WI-D16b).
+        const created = e.newExercise && x.exerciseId === createdId(e.newExercise.name);
+        const exercise = e.exerciseId
+          ? x.exerciseId === e.exerciseId
+          : x.exercise.name.toLowerCase() === e.newExercise!.name.toLowerCase()
+            && (!created || (x.exercise.primaryMuscle === e.newExercise!.primaryMuscle && x.exercise.equipment === e.newExercise!.equipment));
+        return exercise && x.targetSets === e.targetSets && x.targetRepsMin === e.targetRepsMin && x.targetRepsMax === e.targetRepsMax
+          && (x.targetWeightKg ?? null) === (e.targetWeightKg ?? null) && (x.restSeconds ?? null) === (e.restSeconds ?? null) && (x.notes ?? null) === (e.notes ?? null);
+      });
+  });
+  if (!same) {
+    throw new HttpError(409, `Your earlier save already went through as the program “${program.name}”, before the changes you made since. Those changes weren't saved, and nothing was overwritten.`, { reason: "idempotency_conflict", program });
+  }
+  // The first save's answer, as it was: what it put on the schedule, and what it couldn't.
+  const scheduled = templates.flatMap((t) => t.slots.map((x) => ({ name: t.name, weekday: x.weekday })));
+  const unscheduled = templates.filter((t, i) => input.schedule && input.days[i].weekday !== null && t.slots.length === 0).map((t) => t.name);
+  return { program, templates: templates.map((t, i) => ({ id: t.id, name: t.name, weekday: input.days[i].weekday })), scheduled, unscheduled, repeated: true };
 }

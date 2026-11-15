@@ -21,7 +21,10 @@ describe("IMG-01: the three-day table image", () => {
   const draft = parseWorkoutText(fixture("three-day-table.ocr.txt"), { ocr: true });
 
   it("reads three days, on the right weekdays", () => {
-    expect(draft.days.map((d) => [d.name, d.weekday])).toEqual([["MONDAY", 0], ["WEDNESDAY", 2], ["FRIDAY", 4]]);
+    // CR-0023 (W-c2): each group's heading ("PUSH (CHEST, SHOULDERS, TRICEPS)") is printed above the row that carries
+    // its day, and is named with that day. Before, the days were "MONDAY", "WEDNESDAY", "FRIDAY" and the groups were lost.
+    expect(draft.days.map((d) => [d.name, d.weekday])).toEqual([["MONDAY · PUSH", 0], ["WEDNESDAY · PULL", 2], ["FRIDAY · LEGS", 4]]);
+    expect(draft.unparsed.some((u) => /PUSH|PULL|LEGS/.test(u))).toBe(false); // used, so no longer listed as unused text
   });
 
   it("reads all 18 exercises under the right day, each 3 sets of 8-12", () => {
@@ -29,7 +32,7 @@ describe("IMG-01: the three-day table image", () => {
       const names = day.exercises.map((e) => e.name);
       // Exactly as printed, except one word the recognizer misread ("Leg" as "Log"), which is left as read: the
       // review shows it, and offers Lying Leg Curl first (below), rather than changing it silently.
-      const expected = EXPECTED[day.name as keyof typeof EXPECTED].map((n) => (n === "Lying Leg Curls" ? "Lying Log Curls" : n));
+      const expected = EXPECTED[day.name.split(" · ")[0] as keyof typeof EXPECTED].map((n) => (n === "Lying Leg Curls" ? "Lying Log Curls" : n));
       expect(names).toEqual(expected);
       for (const e of day.exercises) expect([e.sets, e.repsMin, e.repsMax, e.weight, e.restSeconds]).toEqual([3, 8, 12, null, null]);
     }
@@ -48,18 +51,21 @@ describe("IMG-01: the three-day table image", () => {
     const exact = matches.filter(([, m]) => m.kind === "exact").map(([n, m]) => [n, m.kind === "exact" ? m.exercise.name : ""]);
     expect(exact).toEqual([
       ["Barbell Bench Press", "Barbell Bench Press"], ["Incline Dumbbell Press", "Dumbbell Incline Press"], ["Cable Flyes", "Cable Fly"],
-      ["Tricep Pushdowns", "Triceps Pushdown"], ["Seated Cable Rows", "Seated Cable Row"], ["Face Pulls", "Face Pull"],
+      // CR-0023 (W-c1, W4): "Barbell Bent Over Rows" names the barbell row and its equipment: a reviewed exact alias.
+      ["Tricep Pushdowns", "Triceps Pushdown"], ["Barbell Bent Over Rows", "Barbell Row"], ["Seated Cable Rows", "Seated Cable Row"], ["Face Pulls", "Face Pull"],
       ["Barbell Curls", "Barbell Curl"], ["Hammer Curls", "Hammer Curl"], ["Romanian Deadlifts", "Romanian Deadlift"],
       ["Leg Press", "Leg Press"], ["Leg Extensions", "Leg Extension"], ["Standing Calf Raises", "Standing Calf Raise"],
     ].filter(([n]) => exact.some(([x]) => x === n)));
-    expect(exact.length).toBeGreaterThanOrEqual(11);
+    expect(exact.length).toBeGreaterThanOrEqual(12);
     // The uncertain ones are offered, with the right exercise first, and left for the person to choose.
     const first = (n: string) => { const m = matchExercise(n, library); return m.kind === "choose" ? m.suggestions[0]?.name : `exact:${m.exercise.name}`; };
-    expect(first("Barbell Squats")).toBe("Back Squat");
+    expect(first("Barbell Squats")).toBe("Back Squat"); // CR-0023 (W-c14): still a choice, as a front squat is a barbell squat too
     expect(first("Lying Log Curls")).toBe("Lying Leg Curl");
-    expect(first("Pull-Ups / Lat Pulldowns")).toBe("Lat Pulldown");
+    // CR-0023 (W-c15): a row that offers a choice lists what each side names, in the plan's own order (was Lat Pulldown first, by likeness).
+    expect(first("Pull-Ups / Lat Pulldowns")).toBe("Pull-Up");
     expect(first("Dumbbell Shoulder Press")).toBe("Seated Dumbbell Shoulder Press");
-    expect(first("Barbell Bent Over Rows")).toBe("Barbell Row");
+    // CR-0023 (W-c1): was a suggestion (Barbell Row first); now the reviewed exact alias chooses it.
+    expect(first("Barbell Bent Over Rows")).toBe("exact:Barbell Row");
   });
 
   it("before the fix (read at the image's own size): nothing is invented, the lines are listed, and the message says why", () => {

@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { createStableReader, productCode } from "@/lib/barcode";
 import { getBarcodeDetector, detectInImage } from "@/lib/client/barcode-detect";
-import { hasNoNutrition, missingText, recordOrigin } from "@/lib/food-provenance";
+import { hasNoNutrition, missingText, recordOrigin, staleNotice } from "@/lib/food-provenance";
 import { fmtG, fmtKcal } from "@/lib/nutrition";
+import { consistencyIssues, describeIssue } from "@/lib/food/consistency";
 import type { FoodDto, SearchResponse } from "@/lib/server/foods/service";
 import { localTestNotice, MIN_EXTERNAL_QUERY_LENGTH, searchPath } from "@/lib/food-search-view";
 import { isSameRecord, packageQuery, rankCandidates, type Candidate } from "@/lib/package-match";
-import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
+import Link from "next/link";
+import { Button, buttonClass, Card, ErrorText, Field, Input } from "@/components/ui";
+import { PHOTO_OPTION_TEXT } from "@/lib/food/correction-draft";
 
 type Matches = { state: "searching" } | { state: "done"; query: string; items: Candidate[]; testNotice: string | null; errors: string[] };
 
@@ -17,6 +20,8 @@ type Phase =
   | { kind: "camera" }
   | { kind: "looking"; code: string }
   | { kind: "found"; code: string; food: FoodDto; fromWords?: string[] }
+  /** V2.6.1: several different foods carry this barcode (the person's own and a provider's, say): they choose. */
+  | { kind: "choose"; code: string; foods: FoodDto[] }
   | { kind: "unknown"; code: string }
   | { kind: "reading" }
   | { kind: "words"; lines: string[] }
@@ -41,30 +46,49 @@ const CAMERA_HELP: Record<string, string> = {
  * chooses an amount. Its words never become values: a record's nutrition is the provider's, as it came. The person can
  * edit the words and search again, open the full search, scan the label, or create a food.
  */
-export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConfirm: (food: FoodDto) => void; onCreate: (code: string) => void; onSearch: (query: string) => void; onClose: () => void }) {
+export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScanning = false, photoHref }: { onConfirm: (food: FoodDto) => void; onCreate: (code: string) => void; onSearch: (query: string) => void; onClose: () => void; labelScanning?: boolean; /** CR-0024: the label-photo page for a new food with this barcode, where a reader is set up. */ photoHref?: (code: string) => string }) {
+  // CR-0024: after "Create my own food" for an unknown barcode, the two equal ways to enter its nutrition.
+  const [newChoice, setNewChoice] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "camera" });
-  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
-  const [cameraId, setCameraId] = useState<string>("");
   const [message, setMessage] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   const [engine, setEngine] = useState<string | null>(null);
+  // CR-0018 P6: the camera's picture is showing (until then, it's starting or waiting for the person's permission).
+  const [live, setLive] = useState(false);
+  // Product review: the camera stops while the page is hidden (another app, the lock screen), so the phone's camera
+  // indicator goes off, and starts again when the person comes back.
+  const [pageHidden, setPageHidden] = useState(false);
+  useEffect(() => {
+    const onVisibility = () => setPageHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const [matches, setMatches] = useState<Matches | null>(null);
   const searchId = useRef(0);
+  // CR-0014: only the latest lookup is shown. A slower answer for an earlier code (typed twice, or a scan and then a
+  // typed code) must not replace the product for the code looked up last.
+  const lookupId = useRef(0);
   const choosing = useRef(false);
 
   const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; };
 
   async function lookUp(code: string) {
+    const id = ++lookupId.current;
     stop();
     setMessage(null);
     setPhase({ kind: "looking", code });
     try {
-      const { food } = await api<{ food: FoodDto }>("GET", `/api/foods/barcode/${code}`);
-      setPhase({ kind: "found", code, food });
+      const r = await api<{ food: FoodDto | null; foods?: FoodDto[]; conflict?: boolean }>("GET", `/api/foods/barcode/${code}`);
+      if (id !== lookupId.current) return;
+      // V2.6.1 (FOOD_RESOLVER_V2): no food is chosen for the person when several differ, or the only one is stale.
+      if (r.food) setPhase({ kind: "found", code, food: r.food });
+      else if (r.foods?.length) setPhase({ kind: "choose", code, foods: r.foods });
+      else setPhase({ kind: "unknown", code });
     } catch (e) {
+      if (id !== lookupId.current) return;
       if (e instanceof ApiError && e.status === 404) setPhase({ kind: "unknown", code });
       else { setMessage(e instanceof ApiError ? e.message : "The lookup failed. Try again."); setPhase({ kind: "manual" }); }
     }
@@ -72,20 +96,21 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
 
   // The camera, while scanning: the chosen one, or the back one by default.
   useEffect(() => {
-    if (phase.kind !== "camera") return;
+    if (phase.kind !== "camera" || pageHidden) return;
     let stopped = false;
+    setLive(false);
     let timer: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { setMessage("This browser can't use the camera here. Type the barcode below, or choose a photo."); setPhase({ kind: "manual" }); return; }
       try {
         const detector = await getBarcodeDetector();
         setEngine(detector.native ? "this browser's barcode reader" : "the app's barcode reader");
-        stream.current = await navigator.mediaDevices.getUserMedia({ video: cameraId ? { deviceId: { exact: cameraId } } : { facingMode: { ideal: "environment" } }, audio: false });
+        stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
         if (stopped) { stop(); return; }
-        setCameras((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"));
         const v = video.current!;
         v.srcObject = stream.current;
         await v.play();
+        if (!stopped) setLive(true);
         const read = createStableReader();
         const tick = async () => {
           if (stopped) return;
@@ -111,7 +136,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
     })();
     return () => { stopped = true; if (timer) clearTimeout(timer); stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase.kind, cameraId]);
+  }, [phase.kind, pageHidden]);
 
   useEffect(() => () => stop(), []);
 
@@ -179,23 +204,54 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
     lookUp(code);
   }
 
+  // Typing the code, or choosing a photo: under the camera while it runs, and on its own when the camera can't be used.
+  // The photo input itself is one element that stays put (below), so a photo chosen while the camera is failing isn't lost
+  // when the form moves from the camera view to the sheet; each place has a label for it.
+  const photoId = useId();
+  const typedEntry = (
+    <form onSubmit={submitTyped} className="space-y-2">
+      <Field label="Or type the barcode">
+        <Input inputMode="numeric" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="e.g. 3017620425035" data-testid="barcode-typed" />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" data-testid="barcode-lookup">Look up</Button>
+        <label htmlFor={photoId} className="inline-flex h-8 cursor-pointer items-center rounded-lg bg-surface-2 px-3 text-sm font-medium">
+          Choose a photo of the package
+        </label>
+        {phase.kind === "manual" && <Button variant="secondary" size="sm" onClick={() => { setMessage(null); setPhase({ kind: "camera" }); }}>Try the camera again</Button>}
+      </div>
+    </form>
+  );
+
   return (
     <div className="space-y-4" data-testid="barcode-scan">
+      {(phase.kind === "camera" || phase.kind === "manual") && (
+        <input id={photoId} type="file" accept="image/*" className="sr-only" onChange={(e) => { fromPhoto(e.target.files?.[0]); e.target.value = ""; }} data-testid="barcode-photo" />
+      )}
       {phase.kind === "camera" && (
+        // CR-0018 P6: the camera fills the screen, as phone scanners do, inside the device's safe area (the notch and the
+        // home indicator), with a box to aim at, a close control always in reach, and typing the code below it. The
+        // reading is CR-0014's, unchanged: the same reader, the same stable-read check, the same lookup.
         <>
-          <div className="relative overflow-hidden rounded-2xl bg-black">
-            <video ref={video} playsInline muted className="aspect-[4/3] w-full object-cover" data-testid="barcode-video" />
-            <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-white/80" />
+        {/* Behind the full-screen camera, in the sheet itself: what's happening, for a screen reader and if it's closed. */}
+        <p className="text-sm text-muted" data-testid="barcode-camera-open">The camera is open full screen. Close it with × to come back here.</p>
+        <div className="fixed inset-0 z-[60] flex flex-col bg-black" data-testid="barcode-fullscreen">
+          <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" data-testid="barcode-video" />
+          <div aria-hidden className="pointer-events-none absolute left-1/2 top-[38%] h-[24vh] max-h-56 w-[84vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 border-white/90 shadow-[0_0_0_100vmax_rgba(0,0,0,0.45)]" data-testid="barcode-guide" />
+          <div className="relative flex items-center justify-between gap-3 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white">
+            <p className="text-base font-semibold drop-shadow">Scan barcode</p>
+            <button type="button" onClick={onClose} aria-label="Close the scanner" className="grid h-11 w-11 place-items-center rounded-full bg-black/60 text-2xl leading-none text-white" data-testid="barcode-close">×</button>
           </div>
-          <p className="text-sm text-muted">Hold the barcode inside the box. It&apos;s read on this device{engine ? `, by ${engine}` : ""}; the picture isn&apos;t sent or kept.</p>
-          {cameras.length > 1 && (
-            <Field label="Camera">
-              <Select value={cameraId} onChange={(e) => setCameraId(e.target.value)} data-testid="barcode-camera">
-                <option value="">Default (back camera)</option>
-                {cameras.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}
-              </Select>
-            </Field>
-          )}
+          <p role="status" className="absolute inset-x-4 top-[calc(38%+min(12vh,7rem)+0.75rem)] text-center text-sm text-white drop-shadow" data-testid="barcode-camera-state">
+            {live ? "Hold the barcode inside the box, steady, until it's read." : "Starting the camera… If you're asked, allow camera access."}
+          </p>
+          <div className="relative mt-auto max-h-[45dvh] space-y-3 overflow-y-auto rounded-t-3xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <p className="text-xs text-muted">It&apos;s read on this device{engine ? `, by ${engine}` : ""}; the picture isn&apos;t sent or kept.</p>
+            <ErrorText>{message}</ErrorText>
+            {/* CR-0032 (owner): the live scanner only scans. Typing the code or choosing a photo stays where the camera
+                can't be used (the "manual" view below). */}
+          </div>
+        </div>
         </>
       )}
 
@@ -209,6 +265,13 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
           <p className="text-[11px] text-muted" data-testid="barcode-source">{recordOrigin(phase.food).badge}</p>
           <p className="num text-sm">per 100 {phase.food.basisUnit === "ML" ? "ml" : "g"}: {fmtKcal(phase.food.per100.kcal)} kcal · P {fmtG(phase.food.per100.protein)} · C {fmtG(phase.food.per100.carbs)} · F {fmtG(phase.food.per100.fat)}</p>
           {missingText(phase.food.per100) && <p className="text-[11px] text-down">{missingText(phase.food.per100)}</p>}
+          {/* CR-0018: values that contradict each other are said before the person chooses it. */}
+          {consistencyIssues(phase.food.per100).filter((i) => i.level === "severe").slice(0, 1).map((i) => (
+            <p key={i.kind} role="note" className="rounded-lg border border-down/60 p-2.5 text-xs text-down" data-testid="barcode-inconsistent">
+              {describeIssue(i, `per 100 ${phase.food.basisUnit === "ML" ? "ml" : "g"}`)} After choosing it, “Nutrition incorrect?” lets you make your own version, or report it.
+            </p>
+          ))}
+          {staleNotice(phase.food) && <p role="note" className="rounded-lg border border-warn/60 p-2.5 text-xs" data-testid="barcode-stale">{staleNotice(phase.food)}</p>}
           {hasNoNutrition(phase.food.per100)
             ? <p className="text-sm text-down" data-testid="barcode-no-nutrition">This record has no nutrition values, so it can&apos;t be logged. You can create your own food with this barcode.</p>
             : <Button onClick={() => onConfirm(phase.food)} data-testid="barcode-confirm">Yes, choose an amount</Button>}
@@ -221,14 +284,46 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
         </Card>
       )}
 
+      {phase.kind === "choose" && (
+        <Card className="space-y-2 p-4" data-testid="barcode-choose">
+          <p className="font-semibold">{phase.foods.length > 1 ? `${phase.foods.length} different records carry barcode ${phase.code}.` : `Barcode ${phase.code}: this record may be out of date.`}</p>
+          <p className="text-sm text-muted">Nothing is chosen for you. Pick the one that matches your package, or create your own food.</p>
+          <ul className="space-y-2">
+            {phase.foods.map((f) => (
+              <li key={f.id}>
+                {/* CR-0014: wraps, so a long name never hides the source and kcal on a phone. */}
+                <button type="button" className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-left" data-testid="barcode-choice" onClick={() => setPhase({ kind: "found", code: phase.code, food: f })}>
+                  <span className="block font-medium">{f.name}{f.brand ? <span className="font-normal text-muted"> · {f.brand}</span> : null}</span>
+                  <span className="num block text-xs text-muted">{recordOrigin(f).badge} · per 100 {f.basisUnit === "ML" ? "ml" : "g"}: {fmtKcal(f.per100.kcal)} kcal · P {fmtG(f.per100.protein)} · C {fmtG(f.per100.carbs)} · F {fmtG(f.per100.fat)}</span>
+                  {f.stale && <span className="block text-xs text-down">May be out of date</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setPhase({ kind: "camera" })}>Scan again</Button>
+            <Button variant="ghost" size="sm" onClick={() => onCreate(phase.code)}>Create my own food</Button>
+          </div>
+        </Card>
+      )}
+
       {phase.kind === "unknown" && (
         <Card className="space-y-2 p-4" data-testid="barcode-unknown">
           <p className="font-semibold">No product with barcode {phase.code} was found.</p>
           <p className="text-sm text-muted">Nothing has been guessed. You can create your own food with this barcode, from the label, or search by name.</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => onCreate(phase.code)} data-testid="barcode-create">Create my own food</Button>
+            <Button size="sm" onClick={() => (photoHref ? setNewChoice(true) : onCreate(phase.code))} aria-expanded={photoHref ? newChoice : undefined} data-testid="barcode-create">Create my own food</Button>
             <Button variant="secondary" size="sm" onClick={() => setPhase({ kind: "camera" })}>Scan again</Button>
           </div>
+          {/* CR-0024 (owner F-1): two options of equal standing; the barcode and the meal go with either. */}
+          {photoHref && newChoice && (
+            <div className="space-y-1.5 border-t border-line pt-3" data-testid="barcode-create-choice">
+              <p className="text-sm font-medium">Enter its nutrition from the label:</p>
+              <Link href={photoHref(phase.code)} className={buttonClass("primary", "md", "w-full")} data-testid="barcode-create-photo">Photograph nutrition label</Link>
+              <p className="text-xs text-muted">{PHOTO_OPTION_TEXT}</p>
+              <Button className="w-full" onClick={() => onCreate(phase.code)} data-testid="barcode-create-manual">Enter manually</Button>
+            </div>
+          )}
         </Card>
       )}
 
@@ -238,7 +333,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
       {phase.kind === "words" && (
         <Card className="space-y-3 p-4" data-testid="package-words">
           {phase.lines.length === 0 ? (
-            <p className="text-sm">No barcode and no clear words could be read from that photo. Search by name, scan the nutrition label, or create your own food.</p>
+            <p className="text-sm">No barcode and no clear words could be read from that photo. Search by name{labelScanning ? ", scan the nutrition label," : ""} or create your own food.</p>
           ) : (
             <>
               <p className="text-sm text-muted">No barcode was found. These words were read from the package. They were searched for below; tap others to change the search.</p>
@@ -259,7 +354,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
               {matches.testNotice && <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs" data-testid="package-test-notice">{matches.testNotice}</p>}
               {matches.errors.map((e) => <p key={e} className="text-xs text-down">{e}</p>)}
               {matches.items.length === 0
-                ? <p className="text-sm" data-testid="package-no-match">No product matched “{matches.query}”. Change the words, scan the nutrition label, or create your own food.</p>
+                ? <p className="text-sm" data-testid="package-no-match">No product matched “{matches.query}”. Change the words{labelScanning ? ", scan the nutrition label," : ""} or create your own food.</p>
                 : <p className="text-sm font-medium">Possible matches for “{matches.query}”. Choose yours to check it:</p>}
               <ul className="space-y-1.5">
                 {matches.items.map((c) => (
@@ -281,30 +376,16 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose }: { onConf
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={query.trim().length < MIN_EXTERNAL_QUERY_LENGTH || matches?.state === "searching"} onClick={() => findMatches(query, phase.lines)} data-testid="package-search">Search</Button>
             <Button variant="secondary" size="sm" disabled={query.trim().length < 2} onClick={() => onSearch(query.trim())} data-testid="package-full-search">Open in food search</Button>
-            <a className="inline-flex h-8 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium" href="/nutrition/scan" data-testid="package-label-scan">Scan the nutrition label</a>
+            {labelScanning && <a className="inline-flex h-8 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium" href="/nutrition/scan" data-testid="package-label-scan">Scan the nutrition label</a>}
             <Button variant="ghost" size="sm" onClick={() => onCreate("")} data-testid="package-create">Create my own food</Button>
           </div>
           <p className="text-xs text-muted">The photo was read and released; it isn&apos;t kept. Results come from USDA and Open Food Facts, each with its source.</p>
         </Card>
       )}
 
-      <ErrorText>{message}</ErrorText>
+      {phase.kind !== "camera" && <ErrorText>{message}</ErrorText>}
 
-      {(phase.kind === "camera" || phase.kind === "manual") && (
-        <form onSubmit={submitTyped} className="space-y-2">
-          <Field label="Or type the barcode">
-            <Input inputMode="numeric" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="e.g. 3017620425035" data-testid="barcode-typed" />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm" data-testid="barcode-lookup">Look up</Button>
-            <label className="inline-flex h-8 cursor-pointer items-center rounded-lg bg-surface-2 px-3 text-sm font-medium">
-              Choose a photo of the package
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { fromPhoto(e.target.files?.[0]); e.target.value = ""; }} data-testid="barcode-photo" />
-            </label>
-            {phase.kind === "manual" && <Button variant="secondary" size="sm" onClick={() => { setMessage(null); setPhase({ kind: "camera" }); }}>Try the camera again</Button>}
-          </div>
-        </form>
-      )}
+      {phase.kind === "manual" && typedEntry}
       {/* WT-08: the sheet's own Close (in its header) closes the scanner; unmounting stops the camera. */}
     </div>
   );

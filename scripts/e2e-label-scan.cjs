@@ -4,8 +4,11 @@
 // With EXPECT_UNCONFIGURED=1, checks only that a server with no provider settings reports that clearly.
 // With EXPECT_LOCAL=1 (the app run with LABEL_OCR=local and MEAL_RECOGNITION=local), checks that the label and meal
 // pages say the image is read on this server, never that it's sent to a provider (RC-07).
+// CR-0023: the default run also walks the correction journey (correctionJourney): a provider's record corrected from a
+// photo of its label and by hand, with the stub reader and the stand-in food providers the guarded runner starts.
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const playwright = require("playwright");
 const sharp = require("sharp");
 
@@ -133,7 +136,9 @@ async function runBrowser(name, files) {
   const errors = [];
   page.on("pageerror", (e) => {
     // WebKit reports Next's background page prefetches this way when navigating away interrupts them.
-    if (name === "webkit" && /\?_rsc=\S* due to access control checks/.test(e.message)) return;
+    // GR-0007 (2026-11-10): "&" too. A link that already has a query (the feedback link, "/feedback?from=/page") is
+    // prefetched as "...?from=/page&_rsc=...": the same interrupted prefetch, which this filter used to miss.
+    if (name === "webkit" && /[?&]_rsc=\S* due to access control checks/.test(e.message)) return;
     errors.push(e.message);
   });
   page.on("dialog", (d) => { errors.push(`dialog: ${d.message()}`); d.dismiss(); });
@@ -301,15 +306,19 @@ async function runBrowser(name, files) {
   assert.equal(await page.getByTestId("scan-result").locator("img, script").count(), 0);
   step("markup and instructions printed on a label are shown as plain text");
 
-  // 10. Discrepancies are flagged, and values aren't changed.
+  // 10. A number its own printed text doesn't show isn't filled in (2026-11-10, round 2; it used to be filled in and flagged).
+  // The reason is shown, without quoting what was read, and the person enters the value.
   await stub.scenario("flagged");
   await page.getByRole("button", { name: "Scan another label" }).click();
   await pick(files.smallUpright);
   await toReview();
   await useThis();
-  await page.getByTestId("scan-flags").waitFor();
-  assert.match(await page.getByTestId("scan-flags").innerText(), /read as 180/);
-  step("wrong number flagged against the printed text");
+  await page.getByTestId("scan-result").waitFor();
+  assert.equal(await page.getByTestId("input-kcal").inputValue(), "", "180 read from \"130 kcal\" isn't filled in");
+  assert.match(await page.getByTestId("scan-result").innerText(), /number read isn't in the label's printed text, so it wasn't filled in/);
+  assert.doesNotMatch(await page.getByTestId("scan-result").innerText(), /180/, "the misread number isn't shown");
+  assert.equal(await page.getByTestId("input-protein").inputValue(), "4", "values the text supports are filled in");
+  step("a number its printed text doesn't show is left empty, with its reason");
 
   // 11. Failures are generic.
   for (const [scenario, pattern] of [
@@ -334,6 +343,11 @@ async function runBrowser(name, files) {
   await ctx.clearCookies();
   await signUp(page);
   await reviewFlows({ name, page, scanPage, pick, toReview, useThis, files });
+
+  // CR-0023: and another, for the correction journey (it reads a label seven times: three reviews, two that fail, two for Cancel).
+  await ctx.clearCookies();
+  await signUp(page);
+  await correctionJourney({ name, page, files });
 
   assert.deepEqual(errors, [], "no page errors");
   await ctx.tracing.stop();
@@ -411,6 +425,13 @@ async function reviewFlows({ name, page, scanPage, pick, toReview, useThis, file
   assert.equal(await savedPer100("kcal"), "400 kcal");
   assert.equal(await savedPer100("fiber"), "Not reported", "missing fiber isn't saved as 0");
   assert.match(await page.getByTestId("saved-food").innerText(), /hasn't been added to your diary/);
+  // CR-0023 (F-c15): the label's servings per container (corrected to 18 above) are saved as the "1 container" serving,
+  // as the manual form saves them. They used to be read, shown and dropped. A plain scan is still an ordinary food.
+  const oats = (await foods()).find((f) => f.name === "Rolled Oats");
+  assert.deepEqual(oats.servings.map((s) => s.label), ["1 serving (30 g)", "1 container (540 g)", "100 g"]);
+  assert.deepEqual([oats.dataType, oats.barcode], ["Custom", null], "a plain scan corrects no record and carries no barcode");
+  assert.match(await page.getByTestId("saved-provenance").innerText(), /not independent verification[\s\S]*How each value was entered isn't recorded\./);
+  assert.equal(await page.getByTestId("saved-origins").count(), 0, "the per-field origin table is for a correction only");
   assert.equal((await stub.requests()).length, uploads, "reviewing and saving didn't upload the image again");
   await page.screenshot({ path: `${SHOTS}label-${name}-saved.png`, fullPage: true });
   step("values are marked by origin, need confirming, save once, and don't upload again");
@@ -492,19 +513,21 @@ async function reviewFlows({ name, page, scanPage, pick, toReview, useThis, file
   assert.equal(await origin("kcal"), "entered");
   step("kJ isn't converted: calories stay empty until entered");
 
-  // 20. Conflicting columns need acknowledging, and a correction clears them.
+  // 20. Conflicting columns: neither value is filled in (2026-11-10, round 2; it used to be filled in and flagged), each says
+  // why, and the person enters it from the label. Values the columns agree on are filled in as before.
   await scanWith("contradictory");
-  assert.ok((await page.getByTestId("flag-protein").count()) > 0, "the flagged field is marked");
-  assert.match(await page.getByTestId("scan-flags").innerText(), /per-100 column suggests/);
-  await page.getByTestId("confirm-values").check();
-  assert.equal(await saveButton().isDisabled(), true, "conflicts aren't accepted automatically");
-  await page.getByTestId("confirm-warnings").check();
-  assert.equal(await saveButton().isEnabled(), true);
+  assert.equal(await input("protein").inputValue(), "", "a value the columns disagree about isn't filled in");
+  assert.match(await page.getByTestId("scan-result").innerText(), /columns disagree about this value, so neither was filled in/);
+  assert.equal(await input("carbs").inputValue(), "20", "values the columns agree on are filled in");
+  assert.equal(await page.getByTestId("scan-flags").count(), 0, "nothing contradictory is left filled in to warn about");
+  assert.match(await page.getByTestId("save-blockers").innerText(), /Protein/, "protein must be entered before saving");
+  assert.equal(await page.getByTestId("save-preview").count(), 0);
   await input("protein").fill("4");
   await input("kcal").fill("120");
-  assert.equal(await page.getByTestId("scan-flags").count(), 0, "correcting the values clears the conflict");
-  assert.equal(await page.getByTestId("confirm-warnings").count(), 0);
-  step("conflicting columns need acknowledging, and a correction clears them");
+  assert.equal(await origin("protein"), "entered");
+  await page.getByTestId("confirm-values").check();
+  assert.equal(await saveButton().isEnabled(), true);
+  step("conflicting columns are left for the person, each with its reason, and entering the value allows saving");
 
   // 21. Scanning again is explicit.
   const beforeRescan = (await stub.requests()).length;
@@ -564,6 +587,301 @@ async function reviewFlows({ name, page, scanPage, pick, toReview, useThis, file
   assert.equal(await diaryCount(), 0, "no diary entries were created");
   assert.deepEqual(entryWrites, [], "nothing tried to log a food");
   step(`${expectedFoods} confirmed foods, and 0 diary entries`);
+}
+
+/** A white photo with one EAN-13 barcode on it, as scripts/e2e-barcode.cjs draws them. Read in the browser, never uploaded for it. */
+async function barcodePhoto(code) {
+  const { writeBarcode, prepareZXingModule } = await import("zxing-wasm/writer");
+  prepareZXingModule({ overrides: { wasmBinary: fs.readFileSync(require.resolve("zxing-wasm/writer/zxing_writer.wasm")) }, fireImmediately: true });
+  const out = await writeBarcode(code, { format: "EAN13", scale: 4 });
+  assert.ok(out.image, `encoded ${code}`);
+  const symbol = await sharp(Buffer.from(await out.image.arrayBuffer())).resize({ width: 420 }).png().toBuffer();
+  const buffer = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#ffffff" } }).composite([{ input: symbol, gravity: "center" }]).png().toBuffer();
+  return { name: `barcode-${code}.png`, mimeType: "image/png", buffer };
+}
+
+/**
+ * CR-0023 (design v2, F2 to F6): a provider's record whose nutrition is wrong, corrected from a photo of its label and by
+ * hand. The record is the stand-in's Open Food Facts product 8800000000138 ("Stub light ice cream vanilla": 85 g serving,
+ * 105.882 kcal per 100 g). The stub reader answers every photo with its "good" label (30 g serving, 16 servings, 120 kcal,
+ * 4 g protein, 20 g carbohydrate, 2.5 g fat, no fiber), whatever the photo shows.
+ *  1. "Nutrition incorrect?" offers two EQUAL options; a generic USDA food has no photo option.
+ *  2. A value typed in the manual form survives the switch to the photo, with the photo's reading offered beside it, and
+ *     the switch back. The five field states are shown. The label is compared with the record on the label's own basis.
+ *  3. "Save and log it" saves the food, then opens the amount step in the same meal with the servings chosen before. The
+ *     person presses Add. Saving alone creates no diary entry.
+ *  4. "Save to My Foods only" ends on the saved confirmation, with how each value was entered and a link back to the meal.
+ *  5. A photo that can't be read: "Try another photo" and "Enter manually", which opens the manual form for the record.
+ *     Cancel on the review goes back to the meal and keeps nothing.
+ *  6. Addresses that name nothing: said so, with the way back. The plain scan page is as it was.
+ */
+async function correctionJourney({ name, page, files }) {
+  const CODE = "8800000000138";
+  const OTHER = "3017624010961"; // the stand-in's Nutella: another product's barcode
+  const KEY = `OPEN_FOOD_FACTS:${CODE}`;
+  const dialog = page.getByRole("dialog");
+  const entryWrites = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" && new URL(request.url()).pathname.startsWith("/api/nutrition/entries")) entryWrites.push(request.url());
+  });
+  const foods = () => page.evaluate(() => fetch("/api/foods").then((r) => r.json()).then((b) => b.foods));
+  const diary = () => page.evaluate(() => fetch("/api/nutrition/day").then((r) => r.json()).then((d) => d.meals.flatMap((m) => m.entries)));
+  const corrections = async () => (await foods()).filter((f) => f.dataType === `Correction:OPEN_FOOD_FACTS:${CODE}`);
+  const hydrated = () => page.waitForFunction(() => !(document.querySelector("main")?.innerText ?? "").includes("Loading…"));
+  const input = (id) => page.getByTestId(`input-${id}`);
+  const originText = (id) => page.getByTestId(`origin-${id}`).innerText();
+  const state = async (id) => [await input(id).inputValue(), await originText(id)];
+  const mark = (id) => dialog.getByTestId(`custom-origin-${id}`).innerText();
+  const record = () => page.getByTestId("food-result").filter({ hasText: "Stub light ice cream vanilla" }).filter({ hasText: "Open Food Facts" }).filter({ hasNotText: "My corrected version" }).first();
+  const openFood = async (query, row) => {
+    await page.goto(`${BASE}/nutrition/add?meal=LUNCH`);
+    await hydrated();
+    await page.getByLabel("Search foods").fill(query);
+    await row().click();
+    await dialog.waitFor();
+  };
+  /** From the scan page's file picker to the review, or to the failure. The stub answers; the photo's content is only looked at for a barcode, in the browser. */
+  const readLabel = async (file, { fails = false } = {}) => {
+    await page.locator("#label-photo").setInputFiles(file);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByTestId("prepared-image").waitFor();
+    await page.getByRole("button", { name: "Use this" }).click();
+    if (!fails) await page.getByTestId("scan-result").waitFor();
+  };
+  const identity = async () => {
+    await page.waitForFunction(() => { const s = document.querySelector("[data-testid=identity-result]")?.getAttribute("data-identity"); return s && s !== "checking"; }, null, { timeout: 30_000 });
+    return [await page.getByTestId("identity-result").getAttribute("data-identity"), await page.getByTestId("identity-result").innerText()];
+  };
+  const photos = { same: await barcodePhoto(CODE), other: await barcodePhoto(OTHER) };
+  await stub.scenario("good");
+
+  // 1. Two equal options for a packaged record, where a reader is set up. The photo link carries the record, day, meal and servings.
+  await openFood("Stub light ice cream", record);
+  await dialog.getByTestId("portion-quantity").fill("2");
+  await dialog.getByTestId("food-incorrect").click();
+  const photoOption = dialog.getByTestId("food-correct-photo");
+  const manualOption = dialog.getByTestId("food-create-corrected");
+  assert.deepEqual([await photoOption.innerText(), await manualOption.innerText()], ["Photograph nutrition label", "Enter manually"]);
+  assert.equal(await photoOption.getAttribute("class"), await manualOption.getAttribute("class"), "the same class of button: neither option is the default");
+  const [photoBox, manualBox] = [await photoOption.boundingBox(), await manualOption.boundingBox()];
+  assert.ok(Math.abs(photoBox.width - manualBox.width) < 1 && Math.abs(photoBox.height - manualBox.height) < 1, `equal in size: ${JSON.stringify([photoBox, manualBox])}`);
+  assert.equal(await dialog.getByTestId("food-correct-photo-note").innerText(), "Reads what it can from the label; you fill in and check the rest.");
+  const noteBox = await dialog.getByTestId("food-correct-photo-note").boundingBox();
+  assert.ok(noteBox.y >= photoBox.y + photoBox.height && noteBox.y < manualBox.y, "what the photo option does is said directly under it, not under manual entry");
+  assert.equal(await dialog.getByTestId("food-report").count(), 1, "Report stays where it was offered");
+  const link = async () => new URL(await photoOption.getAttribute("href"), BASE);
+  assert.equal((await link()).pathname, "/nutrition/scan");
+  const first = await link();
+  assert.deepEqual(["correct", "meal", "qty"].map((k) => first.searchParams.get(k)), [KEY, "LUNCH", "2"]);
+  const date = first.searchParams.get("date");
+  assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+  // Grams aren't a number of servings of the corrected food, so an amount in grams isn't carried.
+  await dialog.getByTestId("portion-unit").selectOption("__raw");
+  assert.equal(await dialog.getByTestId("portion-quantity").inputValue(), "170");
+  assert.equal((await link()).searchParams.get("qty"), null, "170 g isn't carried as 170 servings");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  // A generic USDA food has no package: no photo option, and its own wording, as before.
+  await openFood("Yogurt Greek whole", () => page.getByTestId("food-result").filter({ hasText: "Yogurt, Greek, plain, whole milk" }).first());
+  await dialog.getByTestId("food-incorrect").click();
+  assert.equal(await dialog.getByTestId("food-correct-photo").count(), 0, "no photo option for a food with no package");
+  assert.equal(await dialog.getByTestId("food-create-corrected").innerText(), "Make my own version");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  step("\"Nutrition incorrect?\": two equal options for a packaged record, carrying the record, day, meal and servings (grams aren't carried); none for a generic USDA food");
+
+  // 2. Typed by hand first, then the photo: the typed value is never overwritten.
+  await openFood("Stub light ice cream", record);
+  await dialog.getByTestId("portion-quantity").fill("2");
+  await dialog.getByTestId("food-incorrect").click();
+  await manualOption.click();
+  await page.getByRole("dialog", { name: "Your corrected version" }).waitFor();
+  assert.equal(await mark("kcal"), "From the record, unchanged", "a prefilled value doesn't pass as the person's");
+  assert.equal(await mark("fiber"), "Empty", "a value the record lacks is empty, with no origin claimed");
+  assert.equal(await dialog.getByTestId("custom-save-log").isDisabled(), true, "a correction isn't saved before the person says they checked it");
+  assert.equal(await dialog.getByTestId("custom-cant-verify").innerText(), "The app can't verify a label. A photo shows what was printed on one package; it doesn't prove the values are right.");
+  await dialog.getByTestId("custom-kcal").fill("118");
+  assert.deepEqual([await mark("kcal"), await mark("protein")], ["Entered manually", "From the record, unchanged"]);
+  await dialog.getByTestId("custom-photo-instead").click();
+  await page.waitForURL(/\/nutrition\/scan\?/);
+  await page.getByTestId("correction-product").waitFor();
+  assert.deepEqual(["correct", "date", "meal", "qty"].map((k) => new URL(page.url()).searchParams.get(k)), [KEY, date, "LUNCH", "2"]);
+  assert.equal(await page.getByTestId("page-title").innerText(), "Correct this product from its label");
+  assert.match(await page.getByTestId("correction-product").innerText(), /Stub light ice cream vanilla[\s\S]*Example[\s\S]*Open Food Facts · 8800000000138/);
+  assert.equal(await page.locator("#label-photo").getAttribute("accept"), "image/jpeg,image/png,image/webp", "a correction is made from a photo only");
+  assert.match(await page.getByTestId("correction-processing-note").innerText(), /sends this image to our AI provider/, "where the photo is read comes from the reader's own wording");
+  await page.locator("#label-photo").setInputFiles({ name: "label.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+  await page.getByText("A PDF can't be used to correct a product.").waitFor();
+  await readLabel(files.smallUpright);
+  assert.match((await identity()).join(" "), /^none .*no barcode in this photo, so the app can't tell it's the same product/);
+  assert.deepEqual(await state("name"), ["Stub light ice cream vanilla", "From the record"], "the name is the record's, never 'recognized'");
+  assert.deepEqual(await state("brand"), ["Example", "From the record"]);
+  assert.deepEqual(await state("kcal"), ["118", "Entered manually"], "the typed value is still there");
+  assert.match(await page.getByTestId("offered-kcal").innerText(), /The photo reads 120 kcal\. Your value is kept\./);
+  assert.deepEqual(await state("protein"), ["4", "Recognized from image"]);
+  assert.deepEqual(await state("fiber"), ["", "Not available"], "nothing read stays empty, never 0");
+  assert.deepEqual([await input("serving-amount").inputValue(), await input("serving-unit").inputValue(), await originText("serving")], ["30", "G", "Recognized from image"]);
+  assert.deepEqual(await state("servings-per-container"), ["16", "Recognized from image"]);
+  await input("protein").fill("4.5");
+  assert.equal(await originText("protein"), "Recognized, then edited");
+  assert.match(await page.getByTestId("recognized-protein").innerText(), /The photo read 4 g\./, "the recognized value stays in view");
+  // Compared on the label's own basis: the record's per-100 g values for the label's 30 g serving. Nothing of the record is in the label's column.
+  assert.match(await page.getByTestId("comparison-basis").innerText(), /compared with the record, for 30 g/);
+  assert.deepEqual([await page.getByTestId("compare-kcal").getAttribute("data-state"), await page.getByTestId("compare-record-kcal").innerText(), await page.getByTestId("compare-difference-kcal").innerText()], ["differs", "32 kcal", "+86 kcal"]);
+  assert.deepEqual([await page.getByTestId("compare-record-servingSize").innerText(), await page.getByTestId("compare-difference-servingSize").innerText()], ["85 g", "−55 g"]);
+  assert.deepEqual([await page.getByTestId("compare-fiber").getAttribute("data-state"), await page.getByTestId("compare-servingsPerContainer").getAttribute("data-state")], ["both_missing", "label_only"]);
+  assert.deepEqual(await Promise.all(["kcal", "protein", "carbs", "fat", "fiber"].map((k) => input(k).inputValue())), ["118", "4.5", "20", "2.5", ""], "only what was read or typed: none of the record's 31.8, 2.1, 6.7 or 0.9");
+  assert.match(await page.getByTestId("comparison-container").innerText(), /Whole container \(16 servings = 480 g\), worked out from your label[\s\S]*1,888 kcal[\s\S]*The record states no container of its own\./);
+  // Grams are never converted to millilitres: no record number, no difference, and the reason in words.
+  await input("serving-unit").selectOption("ML");
+  assert.match(await page.getByTestId("comparison-not-comparable").innerText(), /serving is in ml, but the record is measured in g\. Grams and millilitres aren't converted/);
+  assert.deepEqual([await page.getByTestId("compare-kcal").getAttribute("data-state"), await page.getByTestId("compare-record-kcal").innerText(), await page.getByTestId("compare-difference-kcal").innerText()], ["not_comparable", "—", "Can't be compared"]);
+  await input("serving-unit").selectOption("G");
+  assert.equal(await page.getByTestId("unsupported-nutrients").innerText(), "This app stores calories, protein, carbs, fat and fiber. Other lines on your label (sodium, saturated fat, sugars…) aren't stored yet.");
+  assert.equal(await page.getByTestId("cant-verify").innerText(), "The app can't verify a label. A photo shows what was printed on one package; it doesn't prove the values are right.");
+  assert.doesNotMatch(await page.locator("main").innerText(), /\bverified\b/i, "nothing says \"verified\" (the reader's own notice says \"Unverified\")");
+  assert.deepEqual([await page.getByTestId("save-food-log").innerText(), await page.getByTestId("save-food").innerText()], ["Save and log it", "Save to My Foods only"]);
+  assert.deepEqual([await page.getByTestId("save-food-log").isDisabled(), await page.getByTestId("save-food").isDisabled()], [true, true], "neither save works before the tick");
+  await page.screenshot({ path: `${SHOTS}cr23-${name}-correction-review.png`, fullPage: true });
+  // And back to the manual form: everything typed, read and edited is there, each with its origin.
+  await page.getByTestId("correction-enter-manually").click();
+  await page.waitForURL(/\/nutrition\/add\?/);
+  await page.getByRole("dialog", { name: "Your corrected version" }).waitFor();
+  assert.deepEqual(await Promise.all(["kcal", "protein", "carbs", "fat", "fiber", "per-container"].map((k) => dialog.getByTestId(`custom-${k}`).inputValue())), ["118", "4.5", "20", "2.5", "", "16"]);
+  assert.deepEqual([await mark("kcal"), await mark("protein"), await mark("carbs"), await mark("fiber"), await mark("servingAmount")], ["Entered manually", "Recognized, then edited", "Recognized from image", "Empty", "Recognized from image"]);
+  assert.equal(await dialog.getByLabel("Size (g)", { exact: true }).inputValue(), "30");
+  assert.equal(new URL(page.url()).searchParams.get("correct"), null, "the one-time address is dropped, so a reload doesn't reopen the form");
+  await page.screenshot({ path: `${SHOTS}cr23-${name}-correction-manual.png`, fullPage: true });
+  assert.equal((await corrections()).length, 0, "nothing has been saved by switching");
+  step("typed 118 kcal by hand, switched to the photo (118 kept as \"Entered manually\", \"the photo reads 120\" offered), saw recognized / edited / not available / from the record, compared on the label's 30 g, never g to ml, then back to the form with nothing lost");
+
+  // 3. Save and log it: the food is saved, then the amount step opens in the same meal with the 2 servings. Add is the person's.
+  await dialog.getByTestId("custom-photo-instead").click();
+  await page.waitForURL(/\/nutrition\/scan\?/);
+  await readLabel(photos.same);
+  assert.match((await identity()).join(" "), /^same .*same barcode as the product you scanned \(8800000000138\)/);
+  assert.deepEqual(await state("kcal"), ["118", "Entered manually"]);
+  assert.deepEqual(await state("protein"), ["4.5", "Recognized, then edited"], "an edit survives another photo");
+  assert.match(await page.getByTestId("preview-barcode").innerText(), /Saved with barcode 8800000000138, as your corrected version of Open Food Facts 8800000000138/);
+  assert.match(await page.getByTestId("preview-container").innerText(), /1 container \(16 servings = 480 g\)/);
+  const diaryBefore = (await diary()).length;
+  await page.getByTestId("confirm-values").check();
+  if (await page.getByTestId("confirm-warnings").count()) await page.getByTestId("confirm-warnings").check();
+  assert.equal(await page.getByTestId("confirm-identity").count(), 0, "the same barcode needs no extra tick");
+  await page.getByTestId("save-food-log").click();
+  await page.waitForURL(/\/nutrition\/add\?/);
+  const sheet = page.getByRole("dialog", { name: "Stub light ice cream vanilla" });
+  await sheet.waitFor();
+  assert.equal(await sheet.getByTestId("portion-quantity").inputValue(), "2", "the servings chosen before the correction are carried");
+  assert.match(await sheet.getByTestId("food-provenance").innerText(), /Your version of the Open Food Facts record 8800000000138[\s\S]*No one has independently checked them[\s\S]*How each value was entered isn't recorded\./);
+  assert.equal((await diary()).length, diaryBefore, "saving alone never creates a diary entry");
+  assert.deepEqual(entryWrites, [], "and never tries to");
+  let mine = await corrections();
+  assert.equal(mine.length, 1);
+  assert.deepEqual([mine[0].source, mine[0].dataType, mine[0].barcode, mine[0].origin], ["CUSTOM", `Correction:OPEN_FOOD_FACTS:${CODE}`, CODE, null], "dataType is exactly today's form: no provenance is stored anywhere");
+  assert.deepEqual(mine[0].servings.map((s) => s.label), ["1 serving (30 g)", "1 container (480 g)", "100 g"]);
+  assert.deepEqual(mine[0].per100, { kcal: 393.333, protein: 15, carbs: 66.667, fat: 8.333, fiber: null }, "missing fiber stays null");
+  assert.deepEqual(Object.keys(mine[0]).filter((k) => /proven|evidence|valueOrigin|photo|recogni/i.test(k)), []);
+  await sheet.getByRole("button", { name: /^Add to Lunch/ }).click();
+  await page.getByText(/^Added 1 item/).waitFor();
+  const logged = (await diary()).filter((e) => e.foodId === mine[0].id);
+  assert.deepEqual(logged.map((e) => [e.mealType, e.date, e.quantity, e.nutrients.kcal]), [["LUNCH", date, 2, 236]], "2 × 118 kcal, in the meal and day it was headed for");
+  assert.equal((await diary()).length, diaryBefore + 1);
+  step("\"Save and log it\": one corrected food (the record's barcode, the container serving, fiber null), then the amount step with 2 servings; no diary entry until Add; 236 kcal logged to Lunch");
+
+  // 4. Save to My Foods only: the saved confirmation, with how each value was entered, and the way back to the meal.
+  await page.goto(`${BASE}/nutrition/scan?${new URLSearchParams({ correct: KEY, date, meal: "DINNER" })}`);
+  await page.getByTestId("correction-product").waitFor();
+  await readLabel(photos.other);
+  assert.match((await identity()).join(" "), /^different .*a different barcode: 3017624010961\./);
+  assert.deepEqual(await state("kcal"), ["120", "Recognized from image"], "the earlier draft was cleared by the save");
+  assert.equal(await page.getByTestId("offered-kcal").count(), 0);
+  await input("name").fill("Stub light ice cream (my tub)");
+  assert.equal(await originText("name"), "Entered manually");
+  await page.getByTestId("confirm-values").check();
+  assert.equal(await page.getByTestId("save-food").isDisabled(), true, "another product's barcode in the photo needs the person's own say-so");
+  await page.getByTestId("confirm-identity").check();
+  await page.getByTestId("save-food").click();
+  await page.getByTestId("saved-food").waitFor();
+  const savedText = await page.getByTestId("saved-food").innerText();
+  assert.match(savedText, /hasn't been added to your diary/);
+  assert.doesNotMatch(savedText, /\bverified\b/i);
+  const savedOrigin = (k) => page.getByTestId(`saved-origin-${k}`).innerText();
+  assert.deepEqual([await savedOrigin("name"), await savedOrigin("brand"), await savedOrigin("serving"), await savedOrigin("kcal"), await savedOrigin("fiber")], ["Entered manually", "From the record", "Recognized from image", "Recognized from image", "Not available"]);
+  assert.match(await page.getByTestId("saved-origins-note").innerText(), /Shown now only\. How each value was entered isn't recorded\./);
+  const back = new URL(await page.getByTestId("saved-back-to-meal").getAttribute("href"), BASE);
+  assert.deepEqual([back.pathname, back.searchParams.get("meal"), back.searchParams.get("date")], ["/nutrition/add", "DINNER", date]);
+  assert.equal(await page.getByTestId("saved-back-to-meal").innerText(), "Back to Dinner");
+  mine = await corrections();
+  assert.deepEqual(mine.map((f) => f.name).sort(), ["Stub light ice cream (my tub)", "Stub light ice cream vanilla"]);
+  assert.equal((await diary()).length, diaryBefore + 1, "nothing more was logged");
+  assert.equal(entryWrites.length, 1, "the only entry write was the person's own Add");
+  await page.screenshot({ path: `${SHOTS}cr23-${name}-correction-saved.png`, fullPage: true });
+  await page.getByTestId("saved-back-to-meal").click();
+  await page.waitForURL(/\/nutrition\/add\?/);
+  step("\"Save to My Foods only\": a different barcode in the photo needs its own tick; the saved confirmation shows each value's origin and a link back to Dinner; no diary entry");
+
+  // 5. A photo that can't be read: the message, "Try another photo", and "Enter manually" for the same record.
+  await stub.scenario("invalid");
+  await page.goto(`${BASE}/nutrition/scan?${new URLSearchParams({ correct: KEY, date, meal: "LUNCH" })}`);
+  await page.getByTestId("correction-product").waitFor();
+  await readLabel(files.smallUpright, { fails: true });
+  await page.getByText(/couldn't be read reliably/).waitFor();
+  await page.getByTestId("correction-unreadable").waitFor();
+  assert.deepEqual([await page.getByTestId("correction-try-another").innerText(), await page.getByTestId("correction-unreadable-manual").innerText()], ["Try another photo", "Enter manually"]);
+  assert.match(await page.getByTestId("correction-unreadable").innerText(), /^This photo couldn't be read\.[\s\S]*Nothing has been saved\./);
+  assert.equal(await page.getByRole("button", { name: "Use this" }).isEnabled(), true, "the same photo can be tried again too");
+  await page.getByTestId("correction-try-another").click();
+  await page.locator("#label-photo").waitFor();
+  assert.equal(await page.getByTestId("correction-unreadable").count(), 0);
+  await readLabel(files.smallUpright, { fails: true });
+  await page.getByTestId("correction-unreadable-manual").click();
+  await page.waitForURL(/\/nutrition\/add\?/);
+  await page.getByRole("dialog", { name: "Your corrected version" }).waitFor();
+  assert.match(await dialog.getByTestId("food-create-prefill").innerText(), new RegExp(`Open Food Facts · ${CODE}`));
+  assert.equal(await mark("kcal"), "From the record, unchanged", "nothing was read, so the form shows the record's values, marked as the record's");
+  await page.keyboard.press("Escape"); // cancelling clears the correction's draft
+  await dialog.waitFor({ state: "hidden" });
+  await stub.scenario("good");
+  step("an unreadable photo: its message, \"Try another photo\" and \"Enter manually\", which opens the manual form for the same record");
+
+  // 5b. Cancel on the review: back to the meal, nothing saved, and nothing of the correction kept for next time.
+  await page.goto(`${BASE}/nutrition/scan?${new URLSearchParams({ correct: KEY, date, meal: "LUNCH" })}`);
+  await page.getByTestId("correction-product").waitFor();
+  await readLabel(files.smallUpright);
+  await input("kcal").fill("121");
+  assert.equal(await originText("kcal"), "Recognized, then edited");
+  await page.getByTestId("correction-cancel").click();
+  await page.waitForURL(/\/nutrition\/add\?/);
+  assert.equal(new URL(page.url()).searchParams.get("meal"), "LUNCH");
+  await page.goto(`${BASE}/nutrition/scan?${new URLSearchParams({ correct: KEY, date, meal: "LUNCH" })}`);
+  await page.getByTestId("correction-product").waitFor();
+  await readLabel(files.smallUpright);
+  assert.deepEqual(await state("kcal"), ["120", "Recognized from image"], "the cancelled 121 wasn't kept");
+  assert.equal((await corrections()).length, 2, "cancelling saved nothing");
+  await page.getByTestId("correction-cancel").click();
+  await page.waitForURL(/\/nutrition\/add\?/);
+  step("Cancel on the review goes back to the meal, saves nothing, and clears what was typed");
+
+  // 6. Addresses that name nothing, and the plain scan page.
+  for (const correct of ["OPEN_FOOD_FACTS:0000000000000", "USDA:900102", "CUSTOM:1", "<script>alert(1)</script>"]) {
+    await page.goto(`${BASE}/nutrition/scan?${new URLSearchParams({ correct })}`);
+    await page.getByTestId("correction-not-found").waitFor();
+    assert.equal(await page.locator("#label-photo").count(), 0, `${correct}: no photo is asked for`);
+    assert.equal(new URL(await page.getByTestId("correction-back-to-add").getAttribute("href"), BASE).pathname, "/nutrition/add");
+  }
+  await page.goto(`${BASE}/nutrition/add?open=not-a-food`);
+  await page.getByText("That food couldn't be opened.").waitFor();
+  assert.equal(await dialog.count(), 0);
+  await page.goto(`${BASE}/nutrition/add?correct=OPEN_FOOD_FACTS:0000000000000`);
+  await page.getByText("That product's record couldn't be found to correct.").waitFor();
+  assert.equal(await dialog.count(), 0);
+  await page.goto(`${BASE}/nutrition/scan`);
+  assert.equal(await page.getByTestId("page-title").innerText(), "Scan a label");
+  assert.equal(await page.locator("#label-photo").getAttribute("accept"), "image/jpeg,image/png,image/webp,application/pdf");
+  assert.equal(await page.getByTestId("correction-product").count(), 0);
+  assert.equal((await corrections()).length, 2, "two corrections were saved in all, both by a Save the person pressed");
+  step("a record that isn't there (or isn't a packaged product) and a food that can't be opened are said plainly, with the way back; the plain scan page is unchanged");
 }
 
 (async () => {

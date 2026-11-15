@@ -1,8 +1,8 @@
 // Phase 3: reading plan files by their contents, including crafted and hostile ones. ZIPs are built here, byte by byte.
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
-import { FILE_LIMITS, PlanFileError, readCsv, readDocx, readXlsx, sniffPlanFile, type Inflate } from "./documents";
-import { parseWorkoutTable, parseWorkoutText } from "./parse";
+import { describe, expect, it, vi } from "vitest";
+import { FILE_LIMITS, PlanFileError, readCsv, readDocx, readXlsx, readXlsxSheets, sniffPlanFile, type Inflate } from "./documents";
+import { combineSheets, parseWorkoutTable, parseWorkoutText } from "./parse";
 
 const inflate: Inflate = async (data, maxBytes) => new Uint8Array(inflateRawSync(data, { maxOutputLength: maxBytes }));
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -58,8 +58,10 @@ describe("what a file is, from its contents", () => {
 describe("Word documents", () => {
   it("paragraphs and table rows, in order, with entities decoded", async () => {
     const { text, rows } = await readDocx(zip({ "word/document.xml": docxXml }), inflate);
-    expect(text.split("\n")).toEqual(["Exercise\tSets\tReps", "Leg Curl\t3\t12", "Strength & Size", "Day 1 – Monday", "Back Squat 5x5 @ 100kg"]);
-    expect(rows).toEqual([["Exercise", "Sets", "Reps"], ["Leg Curl", "3", "12"]]);
+    // Audit D2 (2026-11-10): the document's own order. This test used to expect the table first, before the
+    // paragraphs that come before it in the document, which is how days were merged. Paragraphs are rows of one cell.
+    expect(text.split("\n")).toEqual(["Strength & Size", "Day 1 – Monday", "Back Squat 5x5 @ 100kg", "Exercise\tSets\tReps", "Leg Curl\t3\t12"]);
+    expect(rows).toEqual([["Strength & Size"], ["Day 1 – Monday"], ["Back Squat 5x5 @ 100kg"], ["Exercise", "Sets", "Reps"], ["Leg Curl", "3", "12"]]);
     const draft = parseWorkoutText(text);
     expect(draft.days.flatMap((d) => d.exercises.map((e) => e.name))).toContain("Back Squat");
   });
@@ -86,6 +88,75 @@ describe("Excel workbooks", () => {
     const draft = parseWorkoutTable(rows);
     expect(draft.days[0].exercises[0]).toMatchObject({ name: "Bench Press", sets: 4, repsMin: 6, repsMax: 8, weight: { value: 82.5, unit: "kg" } });
     expect(draft.days[0].exercises[1]).toMatchObject({ name: "Pull-Up", sets: null, repsMin: 10 });
+  });
+});
+
+describe("D17 (2026-11-10): a workbook's sheets", () => {
+  const cell = (ref: string, v: string) => (/^\d+$/.test(v) ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`);
+  const sheet = (rows: string[][]) => `<worksheet><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((v, j) => cell(`${"ABCDE"[j]}${i + 1}`, v)).join("")}</row>`).join("")}</sheetData></worksheet>`;
+  const book = (sheets: { name: string; rows: string[][]; hidden?: boolean }[]) => zip({
+    "xl/workbook.xml": `<workbook xmlns:r="r"><sheets>${sheets.map((x, i) => `<sheet name="${x.name}" sheetId="${i + 1}"${x.hidden ? ' state="hidden"' : ""} r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<Relationships>${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`,
+    ...Object.fromEntries(sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(x.rows)])),
+  });
+  const head = ["Exercise", "Sets", "Reps"];
+
+  it("reads every visible sheet, in the workbook's order, with its name; hidden sheets are left out", async () => {
+    const bytes = book([{ name: "Push", rows: [head, ["Bench Press", "3", "8"]] }, { name: "Old", rows: [head, ["Dip", "3", "8"]], hidden: true }, { name: "Pull", rows: [head, ["Barbell Row", "3", "8"]] }]);
+    const sheets = await readXlsxSheets(bytes, inflate);
+    expect(sheets.map((x) => [x.name, x.rows[1][0]])).toEqual([["Push", "Bench Press"], ["Pull", "Barbell Row"]]);
+    expect(await readXlsx(bytes, inflate)).toEqual([head, ["Bench Press", "3", "8"]]);
+  });
+
+  it("without the workbook's list, sheets are read by their numbers (sheet2 before sheet10)", async () => {
+    const bytes = zip({ "xl/workbook.xml": "<workbook/>", "xl/worksheets/sheet10.xml": sheet([["B"]]), "xl/worksheets/sheet2.xml": sheet([["A"]]) });
+    expect((await readXlsxSheets(bytes, inflate)).map((x) => [x.name, x.rows[0][0]])).toEqual([["Sheet2", "A"], ["Sheet10", "B"]]);
+  });
+
+  it("one-day sheets are named after their sheet (and its weekday); sheets of several days keep their days, after the sheet's name", async () => {
+    const parsed = async (sheets: { name: string; rows: string[][] }[]) => combineSheets((await readXlsxSheets(book(sheets), inflate)).map((x) => ({ name: x.name, draft: parseWorkoutTable(x.rows) })));
+    const days = await parsed([{ name: "Monday", rows: [head, ["Bench Press", "3", "8"]] }, { name: "Notes", rows: [["Warm up first"]] }, { name: "Legs", rows: [head, ["Squat", "5", "5"]] }]);
+    expect(days.days.map((d) => [d.name, d.weekday, d.exercises.map((e) => e.name)])).toEqual([["Monday", 0, ["Bench Press"]], ["Legs", null, ["Squat"]]]);
+    expect(days.warnings.join(" ")).toMatch(/2 sheets with exercises/);
+    expect(days.warnings.join(" ")).toMatch(/No exercises were found on the sheet “Notes”/);
+    expect(days.sheets.map((x) => x.name)).toEqual(["Monday", "Legs"]);
+    const weeks = await parsed([{ name: "Week 1", rows: [["Day", ...head], ["Day 1", "Squat", "5", "5"], ["Day 2", "Bench Press", "5", "5"]] }, { name: "Week 2", rows: [["Day", ...head], ["Day 1", "Squat", "5", "3"]] }]);
+    expect(weeks.days.map((d) => d.name)).toEqual(["Week 1 – Day 1", "Week 1 – Day 2", "Week 2"]);
+    // A sheet with a name that says nothing keeps its days' own names, and one sheet alone isn't renamed.
+    const generic = await parsed([{ name: "Sheet1", rows: [["Day", ...head], ["Push", "Bench Press", "3", "8"], ["Pull", "Barbell Row", "3", "8"]] }]);
+    expect(generic.days.map((d) => d.name)).toEqual(["Push", "Pull"]);
+    expect(generic.warnings).toEqual([]);
+  });
+
+  it("links that are missing, broken, external or outside the file are never followed, and nothing is fetched", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const bytes = zip({
+      "xl/workbook.xml": `<workbook xmlns:r="r"><sheets><sheet name="Web" sheetId="1" r:id="rId1"/><sheet name="Up" sheetId="2" r:id="rId2"/><sheet name="Lost" sheetId="3" r:id="rId9"/><sheet name="Good" sheetId="4" r:id="rId4"/></sheets></workbook>`,
+      "xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="rId1" Target="https://example.com/sheet.xml" TargetMode="External"/><Relationship Id="rId2" Target="../secret.xml"/><Relationship Id="rId4" Target="worksheets/sheet4.xml"/></Relationships>`,
+      "xl/worksheets/sheet4.xml": sheet([head, ["Squat", "5", "5"]]),
+      "secret.xml": sheet([["Not a sheet of this workbook"]]),
+    });
+    expect((await readXlsxSheets(bytes, inflate)).map((x) => x.name)).toEqual(["Good"]);
+    // A workbook list and links too broken to read: its sheet files are read by number. No sheet at all: a clear error.
+    const broken = zip({ "xl/workbook.xml": "<workbook><sheets><sheet name=", "xl/_rels/workbook.xml.rels": "<Relationships><Relation", "xl/worksheets/sheet1.xml": sheet([["A"]]) });
+    expect((await readXlsxSheets(broken, inflate)).map((x) => [x.name, x.rows[0][0]])).toEqual([["Sheet1", "A"]]);
+    await expect(readXlsxSheets(zip({ "xl/workbook.xml": "<workbook/>" }), inflate)).rejects.toThrow(/no sheet to read/);
+    expect(fetched).not.toHaveBeenCalled();
+    fetched.mockRestore();
+  });
+
+  it("each sheet keeps the archive's own limits: encrypted, oversized and lying parts are refused", async () => {
+    const bomb = sheet([["a".repeat(FILE_LIMITS.maxEntryBytes + 1024)]]);
+    await expect(readXlsxSheets(zip({ "xl/workbook.xml": "<workbook/>", "xl/worksheets/sheet1.xml": bomb }, { lie: true }), inflate)).rejects.toThrow(/too large or damaged/);
+    await expect(readXlsxSheets(zip({ "xl/workbook.xml": "<workbook/>", "xl/worksheets/sheet1.xml": bomb }), inflate)).rejects.toThrow(/too large/);
+    await expect(readXlsxSheets(zip({ "xl/workbook.xml": "<workbook/>", "xl/worksheets/sheet1.xml": sheet([["A"]]) }, { encrypt: true }), inflate)).rejects.toThrow(/encrypted/);
+  });
+
+  it("the sheets together are limited, so many large sheets can't exhaust the tab", async () => {
+    // Within the row limit and each part's own limit, but over the limit for all of them together.
+    const big = sheet(Array.from({ length: 300 }, () => ["x".repeat(20_000)]));
+    const bytes = zip({ "xl/workbook.xml": "<workbook/>", ...Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`xl/worksheets/sheet${i + 1}.xml`, big])) });
+    await expect(readXlsxSheets(bytes, inflate)).rejects.toThrow(PlanFileError);
   });
 });
 

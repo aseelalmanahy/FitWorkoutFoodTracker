@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "./db";
 import { localParts, localWeekRange } from "@/lib/time";
 import { summarizeSets } from "@/lib/overload";
+import { weekDayLinks } from "@/lib/week-days";
 
 export async function getSchedule(userId: string) {
   const slots = await prisma.scheduleSlot.findMany({
@@ -41,5 +42,7 @@ export async function getWeekStats(userId: string, timeZone: string, now = new D
     prisma.scheduleSlot.count({ where: { userId } }),
   ]);
   const completedDays = new Set(sessions.map((s) => localParts(s.startedAt, timeZone).weekday));
-  return { start, end, planned: plannedCount, completedDays, ...summarizeSessions(sessions) };
+  // Week strip taps: the same completed sessions, so the links always agree with the progress shown.
+  const days = weekDayLinks(sessions, start, timeZone);
+  return { start, end, planned: plannedCount, completedDays, days, ...summarizeSessions(sessions) };
 }

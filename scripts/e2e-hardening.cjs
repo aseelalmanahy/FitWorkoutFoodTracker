@@ -61,7 +61,17 @@ async function runBrowser(name, buffer) {
 
   const json = (path) => page.evaluate((p) => fetch(p).then((r) => r.json()), path);
   const foods = async () => (await json("/api/foods")).foods;
-  const diary = async () => (await json("/api/nutrition/day")).meals.flatMap((m) => m.entries);
+  // CR-0020: the suite's own day, fixed once from the server. A run that crossed midnight logged on one day and read the
+  // next one's empty diary (0 !== 7). Pages that take a date open on this one; the diary is read for it and the next day,
+  // so an entry the meal page (which has no date) logs after midnight is still found. The app's dates are unchanged.
+  // E2E_START_DAY_OFFSET=-1 starts on yesterday: the state after a midnight crossing, on demand, to show the suite doesn't
+  // depend on the clock. Test-only; the default is today.
+  const offset = Number(process.env.E2E_START_DAY_OFFSET ?? 0);
+  if (!Number.isInteger(offset) || offset < -7 || offset > 0) throw new Error("E2E_START_DAY_OFFSET must be a whole number from -7 to 0");
+  const shift = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const startDay = shift((await json("/api/nutrition/day")).today, offset);
+  const nextDay = shift(startDay, 1);
+  const diary = async () => (await Promise.all([startDay, nextDay].map((d) => json(`/api/nutrition/day?date=${d}`)))).flatMap((day) => day.meals.flatMap((m) => m.entries));
   const postFood = (body) => page.evaluate((b) => fetch("/api/foods", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), body);
   const results = () => page.getByTestId("food-result");
   const dialog = () => page.getByRole("dialog");
@@ -75,11 +85,11 @@ async function runBrowser(name, buffer) {
     await answered;
     await page.getByText("Searching…").waitFor({ state: "hidden" });
   };
-  const openAdd = (meal = "LUNCH") => page.goto(`${BASE}/nutrition/add?meal=${meal}`);
+  const openAdd = (meal = "LUNCH") => page.goto(`${BASE}/nutrition/add?meal=${meal}&date=${startDay}`);
   const pickResult = async (text) => { await results().filter({ hasText: text }).first().click(); await dialog().waitFor(); };
   const quantity = () => dialog().getByRole("textbox").first();
   const addButton = () => dialog().getByRole("button", { name: /^Add to / });
-  const closeButton = () => dialog().getByRole("button", { name: "Close" });
+  const closeButton = () => dialog().getByRole("button", { name: "Close", exact: true });
   /** Two clicks in one task, before any re-render can disable the button. */
   const clickTwiceAtOnce = (locator) => locator.evaluate((el) => { el.click(); el.click(); });
   // The server refuses a second upload from one user, so only the browser's own requests show the client guard working.
@@ -130,7 +140,7 @@ async function runBrowser(name, buffer) {
 
   // 1. Similar names stay separate records, with their sources visible, and nothing is chosen.
   const twin = { basisUnit: "G", servingLabel: "1 pot", servingAmount: 100, perServing: { kcal: 100, protein: 9, carbs: 5, fat: 4 } };
-  await page.goto(`${BASE}/nutrition`);
+  await page.goto(`${BASE}/nutrition?date=${startDay}`);
   await postFood({ ...twin, name: "Yogurt, Greek, homemade", brand: "Kitchen" });
   await postFood({ ...twin, name: "Yogurt, Greek, homemade", brand: "Kitchen", perServing: { ...twin.perServing, kcal: 180 } });
   await openAdd();
@@ -174,7 +184,7 @@ async function runBrowser(name, buffer) {
   assert.equal(incomplete.foodSource, "USDA");
   assert.equal(incomplete.nutrients.kcal, null, "missing stays null");
   assert.equal(incomplete.nutrients.fat, null);
-  await page.goto(`${BASE}/nutrition`);
+  await page.goto(`${BASE}/nutrition?date=${startDay}`);
   assert.match(await page.getByTestId("entry-missing").first().innerText(), /Missing: calories, carbs, fat/);
   await page.getByRole("button", { name: /no energy reported/ }).click();
   assert.equal(await page.getByTestId("entry-provenance").getAttribute("data-source"), "USDA");
@@ -269,7 +279,7 @@ async function runBrowser(name, buffer) {
   step("a request that never arrived can be retried, and saves once");
 
   // A request that outlasts the client's deadline: the sheet unlocks, and the retry keeps its key.
-  await page.goto(`${BASE}/nutrition/add?meal=LUNCH`);
+  await page.goto(`${BASE}/nutrition/add?meal=LUNCH&date=${startDay}`);
   await search("banana");
   await pickResult("Bananas, raw");
   await quantity().fill("7");
@@ -303,7 +313,7 @@ async function runBrowser(name, buffer) {
   step("a request past the deadline unlocks the sheet, and its retry keeps the key and saves nothing more");
 
   // 9. A diary edit is locked while it saves.
-  await page.goto(`${BASE}/nutrition`);
+  await page.goto(`${BASE}/nutrition?date=${startDay}`);
   await page.getByRole("button", { name: /Bananas, raw/ }).first().click();
   await dialog().waitFor();
   await page.getByTestId("entry-provenance").waitFor();
@@ -334,7 +344,7 @@ async function runBrowser(name, buffer) {
     await dialog().getByLabel("Carb g").fill("20");
     await dialog().getByLabel("Fat g").fill("12");
   };
-  const saveCustom = () => dialog().getByRole("button", { name: "Save and continue" });
+  const saveCustom = () => dialog().getByRole("button", { name: "Save and log it" });
   const opened = () => dialog().getByRole("heading", { name: "Trail mix" }).waitFor();
   let foodCount = (await foods()).length;
 
@@ -493,7 +503,7 @@ async function runBrowser(name, buffer) {
   assert.equal(mealPosts.length, 1, "two clicks at once send one upload");
   assert.equal((await stub.requests()).length, 1, "one photo, one provider request");
   const rice = page.getByTestId("meal-item").nth(1);
-  await rice.getByTestId("meal-accept").click();
+  await rice.getByTestId("meal-choice").first().click(); // GR-0011: the AI's name is a choice the person picks
   await rice.getByTestId("meal-find").click();
   await page.getByTestId("meal-type").selectOption("DINNER");
   assert.match(await page.getByTestId("meal-search-note").innerText(), /Nothing is chosen for you/);
@@ -512,7 +522,7 @@ async function runBrowser(name, buffer) {
   const told = await record.innerText();
   assert.match(told, /Added to Dinner/);
   assert.match(told, /You chose Premium White Rice \(Goldgrain\)\. Open Food Facts\./);
-  assert.match(told, /You accepted the AI's suggestion, white rice\./);
+  assert.match(told, /You chose white rice from the AI's suggestions\./); // GR-0011: the person picks the AI's name
   assert.match(told, /Finding a record doesn't confirm that the AI was right/);
   assert.doesNotMatch(told, /\bverified\b/i);
   const after = await diary();
@@ -546,7 +556,7 @@ async function runBrowser(name, buffer) {
 
   // 18. While a meal entry saves, nothing behind the sheet can change the review.
   const chicken = page.getByTestId("meal-item").nth(0);
-  await chicken.getByTestId("meal-accept").click();
+  await chicken.getByTestId("meal-choice").first().click();
   await chicken.getByTestId("meal-find").click();
   await results().filter({ hasText: "Chicken" }).waitFor();
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -573,7 +583,7 @@ async function runBrowser(name, buffer) {
   step("while an entry saves, the keyboard can't reach the review behind it, and a save always shows as logged");
 
   // 19. A sheet takes focus, keeps it, gives it back, and never traps anyone.
-  await page.goto(`${BASE}/nutrition`);
+  await page.goto(`${BASE}/nutrition?date=${startDay}`);
   await page.getByRole("link", { name: "Add food to Lunch" }).click();
   await page.waitForURL("**/nutrition/add**");
   await search("banana");

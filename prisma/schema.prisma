@@ -32,6 +32,7 @@ model User {
   exercises        Exercise[]
   templates        WorkoutTemplate[]
   programs         WorkoutProgram[]
+  programRuns      ProgramRun[]
   scheduleSlots    ScheduleSlot[]
   workoutSessions  WorkoutSession[]
   foods            Food[]
@@ -224,8 +225,37 @@ model WorkoutProgram {
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   templates WorkoutTemplate[]
   activeFor Profile?
+  runs      ProgramRun[]
 
   @@index([userId])
+}
+
+/// CR-0027: one timed period of following a program (an ongoing program has none, and works as before). Kept after it
+/// ends, for its report, even if the program is later deleted: the name and the plan as activated are copied here.
+model ProgramRun {
+  id              String    @id @default(cuid())
+  userId          String
+  /// Null once the program is deleted; the run and its report stay.
+  programId       String?
+  programName     String
+  /// Local calendar dates, inclusive.
+  startDate       DateTime  @db.Date
+  endDate         DateTime  @db.Date
+  /// The end chosen at activation, before any extension.
+  originalEndDate DateTime  @db.Date
+  /// ACTIVE, COMPLETED (finished on or after the end date), EARLY (finished before it), ONGOING (switched to no end
+  /// date), or SWITCHED (another program was made active).
+  status          String    @default("ACTIVE")
+  finishedAt      DateTime?
+  /// The weekly plan as activated: [{ templateId, name, weekdays }], weekday 0 = Monday. The report's "original plan".
+  plan            Json
+  createdAt       DateTime  @default(now())
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program WorkoutProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([programId])
 }
 
 model WorkoutTemplate {

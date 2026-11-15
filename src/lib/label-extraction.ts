@@ -292,3 +292,100 @@ function compareColumns(e: LabelExtraction, metric: ReturnType<typeof metricServ
     }
   }
 }
+
+// ─── What may be filled in ──────────────────────────────────────────────────
+
+/** Why a value that was read isn't filled in. Short, and never quoting what was read, which may be OCR's noise. */
+export const HELD_BACK = {
+  notPrinted: "The number read isn't in the label's printed text, so it wasn't filled in. Enter it from the label.",
+  negative: "A negative amount can't be right, so it wasn't filled in.",
+  zeroServings: "Servings per container can't be 0, so it wasn't filled in.",
+  impossible: "This is more than is possible for this amount of food, so it wasn't filled in. Enter it from the label.",
+  columnsDisagree: "The label's columns disagree about this value, so neither was filled in. Enter it from the label.",
+  zeroEnergy: "Calories were read as 0, and the other amounts read don't support that, so they weren't filled in. Enter them from the label.",
+} as const;
+
+/**
+ * CR-0023 (F-c8): an energy of 0 that the rest of its column doesn't support. Text recognition splits a tall calorie
+ * figure over two lines of text: on the owner's photo "170" was read as "Amount Per Serving 1 7" and, on the next line,
+ * "Calories 0", which is a perfectly formed 0 kcal, and several preparations of the image agreed on it. A real 0 is
+ * printed beside macros that are 0 too (water, a diet drink), so a 0 is kept only when at least one of protein,
+ * carbohydrate and fat was read as 0 and no gram amount read in the column (fibre included) is above 0. With no macro
+ * read at all, nothing supports the 0, and it is left for the person as well: the recorded reading that gave only
+ * "Calories 0" had no macro beside it. Nothing is changed into another value; the 0 is only ever removed.
+ */
+export function unsupportedZeroEnergy(col: LabelColumn): boolean {
+  if (col.kcal.status !== "read" || col.kcal.value !== 0) return false;
+  const read = (k: NutrientKey) => col[k].status === "read" && col[k].value !== null;
+  const macros = (["protein", "carbs", "fat"] as const).filter(read);
+  return macros.length === 0 || (["protein", "carbs", "fat", "fiber"] as const).some((k) => read(k) && col[k].value !== 0);
+}
+
+/**
+ * Image import (2026-11-10, round 2): the reading with every value that the label itself doesn't support turned into one to
+ * enter, whoever read it (the AI provider, text recognition, a PDF's text). A value is held back when its number isn't
+ * in its printed text, when it's negative, when it's impossible for its amount (per 100 g or ml, from the printed
+ * serving size only), or when the label's columns contradict each other about it, as then it can't be told which is
+ * wrong: both are held back. Nothing is changed into another value, converted or calculated; arithmetic only ever
+ * removes a value. The printed text stays as the evidence. Applying it twice changes nothing more.
+ */
+export function holdBackUnsupported(e: LabelExtraction): LabelExtraction {
+  type Held = { status: "unreadable"; reason: string };
+  const hold = <F extends { status: string; printed: string | null }>(f: F, reason: string, nulls: Partial<Record<keyof F, null>>): F =>
+    ({ ...f, ...nulls, status: "unreadable", reason } as F & Held);
+
+  const number = <F extends { status: string; printed: string | null }>(f: F, value: number | null, nulls: Partial<Record<keyof F, null>>): F => {
+    if (f.status !== "read" || value === null) return f;
+    if (value < 0) return hold(f, HELD_BACK.negative, nulls);
+    if (f.printed !== null && !printedHasValue(f.printed, value)) return hold(f, HELD_BACK.notPrinted, nulls);
+    return f;
+  };
+  const servingSize = number(e.servingSize, e.servingSize.amount, { amount: null, unit: null });
+  let servingsPerContainer = number(e.servingsPerContainer, e.servingsPerContainer.value, { value: null });
+  if (servingsPerContainer.status === "read" && servingsPerContainer.value === 0) servingsPerContainer = hold(servingsPerContainer, HELD_BACK.zeroServings, { value: null });
+  const columns = e.columns.map((col) => {
+    const out = { ...col };
+    for (const k of NUTRIENT_KEYS) out[k] = number(col[k], col[k].value, { value: null, unit: null });
+    // CR-0023 (F-c8): before the columns are compared, so a doubtful 0 is never what another column's value is held back for.
+    if (unsupportedZeroEnergy(out)) out.kcal = hold(out.kcal, HELD_BACK.zeroEnergy, { value: null, unit: null });
+    return out;
+  });
+
+  // Impossible values, and columns that disagree, from what's left.
+  const metric = metricServing(servingSize);
+  const held = new Map<string, string>();
+  const values = columns.map((c) => usableNutrients(c));
+  columns.forEach((col, i) => {
+    const per100 = per100Of(col, values[i], metric);
+    if (per100) for (const k of implausibleNutrients(per100.values, per100.basis)) held.set(`${i}.${k}`, HELD_BACK.impossible);
+  });
+  const disagree = (a: number, b: number, k: NutrientKey) => { held.set(`${a}.${k}`, held.get(`${a}.${k}`) ?? HELD_BACK.columnsDisagree); held.set(`${b}.${k}`, held.get(`${b}.${k}`) ?? HELD_BACK.columnsDisagree); };
+  columns.forEach((a, i) => columns.forEach((b, j) => {
+    if (j <= i || a.basis === "other" || b.basis === "other") return;
+    for (const k of NUTRIENT_KEYS) {
+      const [x, y] = [values[i][k], values[j][k]];
+      if (x === null || y === null) continue;
+      if (a.basis === b.basis) { if (differs(k, x, y)) disagree(i, j, k); continue; }
+      // One per serving, one per 100 of the serving's own dimension: compared at the printed serving size only.
+      const [serving, hundred, sv, hv] = a.basis === "per_serving" ? [i, j, x, y] : b.basis === "per_serving" ? [j, i, y, x] : [-1, -1, 0, 0];
+      if (serving < 0 || !metric || (columns[hundred].basis === "per_100g" ? "G" : "ML") !== metric.basis) continue;
+      if (differs(k, sv, (hv * metric.amount) / 100)) disagree(serving, hundred, k);
+    }
+  }));
+  return {
+    ...e,
+    servingSize,
+    servingsPerContainer,
+    columns: columns.map((col, i) => {
+      const out = { ...col };
+      for (const k of NUTRIENT_KEYS) {
+        const reason = held.get(`${i}.${k}`);
+        if (reason && out[k].status === "read") out[k] = hold(out[k], reason, { value: null, unit: null });
+      }
+      // CR-0023 (F-c8): again on what is left, as the macro that supported a 0 may itself have been held back above
+      // (and so that applying this twice changes nothing more).
+      if (unsupportedZeroEnergy(out)) out.kcal = hold(out.kcal, HELD_BACK.zeroEnergy, { value: null, unit: null });
+      return out;
+    }),
+  };
+}

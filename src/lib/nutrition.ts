@@ -98,10 +98,9 @@ export function dateRange(start: string, days: number): string[] {
   return Array.from({ length: days }, (_, i) => addDays(start, i));
 }
 
-/** Monday on or before the given date. */
-export function mondayOf(s: string): string {
-  const wd = (fromIsoDate(s).getUTCDay() + 6) % 7;
-  return addDays(s, -wd);
+/** The Sunday on or before the given date: the start of its week (US calendar). */
+export function weekStartOf(s: string): string {
+  return addDays(s, -fromIsoDate(s).getUTCDay());
 }
 
 // ─── Targets ────────────────────────────────────────────────────────────────
@@ -275,3 +274,54 @@ export const OZ_SERVING_ID = "unit:oz";
 export const GRAMS_PER_OZ = 28.35;
 export const ozServing = () => ({ label: "oz", amount: GRAMS_PER_OZ });
 export const isOzServing = (label: string, amount: number) => label === "oz" && amount === GRAMS_PER_OZ;
+
+/**
+ * CR-0018 P2: logging by US fluid ounces, only for foods measured by volume (basis ml); never converted to grams, as no
+ * density is known and none is invented. 1 US fl oz = 29.5735295625 ml, stored as 29.574 ml (the entry's 3-decimal
+ * serving size). Stored like ounces: a serving ("fl oz", 29.574 ml, quantity = fluid ounces); the food is untouched.
+ */
+export const FLOZ_SERVING_ID = "unit:floz";
+export const ML_PER_FLOZ = 29.574;
+// Labelled US (product review): the UK imperial fluid ounce is 28.41 ml, so "fl oz" alone could be read either way.
+export const flozServing = () => ({ label: "fl oz (US)", amount: ML_PER_FLOZ });
+export const isFlozServing = (label: string, amount: number) => label === "fl oz (US)" && amount === ML_PER_FLOZ;
+/** A unit serving (oz or fl oz) for this basis, or null when that unit doesn't measure it. */
+export function unitServingFor(id: string, basis: "G" | "ML"): { label: string; amount: number } | null {
+  if (id === OZ_SERVING_ID) return basis === "G" ? ozServing() : null;
+  if (id === FLOZ_SERVING_ID) return basis === "ML" ? flozServing() : null;
+  return null;
+}
+export const isUnitServingId = (id: string | null) => id === OZ_SERVING_ID || id === FLOZ_SERVING_ID;
+
+/**
+ * CR-0018 P2: a serving's name as shown. Open Food Facts' own serving text often already starts with "1 serving", so the
+ * stored name read "1 serving · 1 serving (85 g)". Shown once; the stored name is never changed (entries keep theirs).
+ */
+export function displayServingLabel(label: string): string {
+  const m = /^1 serving · (1 serving\b.*)$/i.exec(label);
+  return m ? m[1] : label;
+}
+
+/**
+ * CR-0018 P2: an entry's amount as the diary shows it, each part distinct: how many servings, of what size, the total,
+ * and the calories of one serving. "3 × 1 serving (85 g) = 255 g · 90 kcal each"; "120 g"; "2 oz = 56.7 g";
+ * "8 fl oz (US) = 236.6 ml". Calories per serving are from the entry's own per-100 values; missing is said, never 0.
+ */
+export function entryAmountText(e: { servingLabel: string; servingAmount: number; quantity: number; amount: number; basisUnit: "G" | "ML"; per100: Nutrients }): string {
+  const u = e.basisUnit === "ML" ? "ml" : "g";
+  const g = (v: number) => (Math.round(v * 10) / 10).toLocaleString("en-US");
+  if (e.servingAmount === 1 && (e.servingLabel === "g" || e.servingLabel === "ml")) return `${g(e.quantity)} ${e.servingLabel}`;
+  if (isOzServing(e.servingLabel, e.servingAmount) || isFlozServing(e.servingLabel, e.servingAmount)) return `${g(e.quantity)} ${e.servingLabel} = ${g(e.amount)} ${u}`;
+  const each = e.per100.kcal == null ? null : (e.per100.kcal * e.servingAmount) / 100;
+  return `${g(e.quantity)} × ${displayServingLabel(e.servingLabel)} = ${g(e.amount)} ${u} · ${each == null ? "kcal not reported" : `${Math.round(each).toLocaleString("en-US")} kcal each`}`;
+}
+
+/**
+ * A custom food's serving name as stored: the name, then its metric amount ("1 pot (125 g)"). L5 (audit, 2026-11-10):
+ * when the name already is that amount ("100 g", "100g"), it isn't repeated: "Use 100 g as the serving" saved
+ * "100 g (100 g)". Only the stored name changes; the amount and every value stay as entered.
+ */
+export function customServingLabel(label: string, amount: number, unit: "g" | "ml"): string {
+  const same = label.replace(/\s+/g, "").toLowerCase() === `${amount}${unit}`;
+  return same ? `${amount} ${unit}` : `${label} (${amount} ${unit})`;
+}

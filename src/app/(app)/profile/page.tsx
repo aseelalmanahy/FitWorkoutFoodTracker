@@ -16,10 +16,12 @@ export default async function ProfilePage() {
     <Page width="medium">
       <PageHeader title="Profile" subtitle={user.email} />
       <ProfileForm initial={profileToValues(profile)} submitLabel="Save changes" />
-      <div className="my-6 flex flex-wrap gap-2">
-        <ButtonLink href="/feedback?from=/profile" variant="secondary" data-testid="feedback-link">Send feedback</ButtonLink>
-        {isAdmin(user.id) && <ButtonLink href="/admin/feedback" variant="ghost" data-testid="admin-feedback-link">Feedback review</ButtonLink>}
-      </div>
+      {/* Feedback is in the bottom bar on every page, so Profile doesn't repeat it. Only the admin's review link stays. */}
+      {isAdmin(user.id) && (
+        <div className="my-6 flex flex-wrap gap-2">
+          <ButtonLink href="/admin/feedback" variant="ghost" data-testid="admin-feedback-link">Feedback review</ButtonLink>
+        </div>
+      )}
       <InstallHelp />
       <AccountActions />
       <LegalLinks />

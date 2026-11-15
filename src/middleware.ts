@@ -16,9 +16,13 @@ export function middleware(req: NextRequest) {
 
   let response: NextResponse;
   if (signedInOnly(req.nextUrl.pathname) && !req.cookies.has("fit_session")) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
+    // On the configured public address. req.nextUrl carries the server's own listening address (localhost:<port>);
+    // behind an HTTPS proxy (Tailscale Serve, a load balancer) that leaked out as https://localhost:<port>/login, which
+    // a phone can't open (found on the phone preview, 2026-11-10). APP_ORIGIN is configuration, never a request header.
+    // Next.js requires an absolute Location here. With no APP_ORIGIN (this machine only), the request's own address.
+    const appOrigin = process.env.APP_ORIGIN?.replace(/\/$/, "");
+    const url = appOrigin ? new URL("/login", appOrigin) : req.nextUrl.clone();
+    if (!appOrigin) { url.pathname = "/login"; url.search = ""; }
     response = NextResponse.redirect(url);
   } else {
     const headers = new Headers(req.headers);

@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { SwipeDeleteRow } from "@/components/workouts/swipe-delete-row";
 import { prisma } from "@/lib/server/db";
 import { requireProfile } from "@/lib/server/profile";
 import { getSchedule, getWeekStats } from "@/lib/server/stats";
 import { getPrograms } from "@/lib/server/programs";
 import { scheduleExceptions } from "@/lib/active-program";
 import { ScheduleExceptionsNotice } from "@/components/workouts/schedule-exceptions";
-import { localParts, formatLocalDate, WEEKDAYS_SHORT } from "@/lib/time";
+import { localParts, formatLocalDate, WEEK_ORDER, WEEKDAYS_SHORT, weekPos } from "@/lib/time";
 import { formatDuration, formatVolume } from "@/lib/units";
 import { summarizeSessions } from "@/lib/server/stats";
 import { ButtonLink, Card, EmptyState, PageHeader, SectionTitle, cx } from "@/components/ui";
@@ -13,11 +14,15 @@ import { ChevronRight, PlusIcon } from "@/components/icons";
 import { StartWorkoutButton } from "@/components/workouts/start-workout-button";
 import { DeletePlanButton, DeleteProgramButton } from "@/components/workouts/manage-actions";
 import { Page } from "@/components/page";
-import { GymPicker } from "@/components/workouts/gym-picker";
+import { gymsForStart } from "@/lib/server/gym-setup";
+import { getActiveRun, listReports, runProgress } from "@/lib/server/program-runs";
+import { ProgramRunPanel } from "@/components/workouts/program-run-panel";
+import { localToday } from "@/lib/server/nutrition/targets";
+import { STATUS_TEXT, type RunStatus } from "@/lib/program-run";
 
 export const metadata = { title: "Workouts" };
 
-const days = (weekdays: number[]) => (weekdays.length ? weekdays.map((d) => WEEKDAYS_SHORT[d]).join(", ") : "Not scheduled");
+const days = (weekdays: number[]) => (weekdays.length ? [...weekdays].sort((a, b) => weekPos(a) - weekPos(b)).map((d) => WEEKDAYS_SHORT[d]).join(", ") : "Not scheduled");
 
 type Program = Awaited<ReturnType<typeof getPrograms>>[number];
 type Plan = Program["templates"][number];
@@ -31,7 +36,7 @@ export default async function WorkoutsPage() {
   const { user, profile } = await requireProfile();
   const tz = profile.timezone;
   const today = localParts(new Date(), tz).weekday;
-  const [active, singles, programs, schedule, week, recent, gyms] = await Promise.all([
+  const [active, singles, programs, schedule, week, recent, gyms, run, reports] = await Promise.all([
     prisma.workoutSession.findFirst({ where: { userId: user.id, status: "IN_PROGRESS" } }),
     prisma.workoutTemplate.findMany({
       where: { userId: user.id, programId: null },
@@ -47,8 +52,13 @@ export default async function WorkoutsPage() {
       take: 5,
       include: { exercises: { include: { sets: true } } },
     }),
-    prisma.gymLocation.findMany({ where: { userId: user.id }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    gymsForStart(user.id),
+    getActiveRun(user.id, profile.activeProgramId),
+    listReports(user.id),
   ]);
+  // CR-0027: a timed active program shows where it is in its period; an ongoing one is shown exactly as before.
+  const runInfo = run ? await runProgress(user.id, run, tz) : null;
+  const todayIso = localToday(tz);
   const activeProgram = programs.find((p) => p.id === profile.activeProgramId) ?? null;
   const others = programs.filter((p) => p.id !== activeProgram?.id);
   const nothing = singles.length === 0 && programs.length === 0;
@@ -58,7 +68,7 @@ export default async function WorkoutsPage() {
 
   const planActions = (t: { id: string; name: string; slots: { weekday: number }[]; _count: { sessions: number } }, startable: boolean) => (
     <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-1 gap-y-1">
-      {!active && startable && <StartWorkoutButton source={{ templateId: t.id }} variant="secondary" size="sm">Start</StartWorkoutButton>}
+      {!active && startable && <StartWorkoutButton source={{ templateId: t.id }} gyms={gyms} variant="secondary" size="sm">Start</StartWorkoutButton>}
       <ButtonLink href={`/workouts/plans/${t.id}`} variant="ghost" size="sm" aria-label={`Edit ${t.name}`} data-testid="plan-edit">Edit</ButtonLink>
       <DeletePlanButton id={t.id} name={t.name} scheduledDays={t.slots.map((s) => WEEKDAYS_SHORT[s.weekday])} workouts={t._count.sessions} inProgress={active?.templateId === t.id} />
     </span>
@@ -93,7 +103,13 @@ export default async function WorkoutsPage() {
         </Link>
       )}
 
-      {!active && <GymPicker gyms={gyms} />}
+      {/* CR-0035: the gym is asked when a workout starts, so there's no "Training at" choice here any more. */}
+      {!active && (
+        <p className="mb-3 text-sm text-muted">
+          {gyms.length ? <>Starting a workout asks which gym. </> : <>Starting a workout asks for your gym. </>}
+          <Link href="/workouts/gyms" className="font-medium text-accent-ink" data-testid="gyms-link">Gyms</Link>
+        </p>
+      )}
 
       {/* The first row is only as tall as the week, so recent workouts sit right under it beside the taller plan column. */}
       <div className="grid gap-x-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start">
@@ -102,7 +118,8 @@ export default async function WorkoutsPage() {
           <SectionTitle action={<Link href="/workouts/schedule" className="text-sm font-medium text-accent-ink">Edit schedule</Link>}><span id="week-title">This week</span></SectionTitle>
           <p className="-mt-1 mb-2 text-xs text-muted" data-testid="week-program">{activeProgram ? <>From your active program, <strong className="text-fg">{activeProgram.name}</strong>{outside ? `, with ${outside} exception${outside === 1 ? "" : "s"} outside it` : ""}</> : "No active program chosen"}</p>
           <Card className="divide-y divide-line" data-testid="week">
-            {schedule.map((slots, d) => {
+            {WEEK_ORDER.map((d) => {
+              const slots = schedule[d];
               const done = week.completedDays.has(d);
               return (
                 <div key={d} className={cx("flex items-center gap-3 px-4 py-3", d === today && "bg-surface-2/60")}>
@@ -123,7 +140,7 @@ export default async function WorkoutsPage() {
                   </div>
                   {done && <span className="rounded-full bg-up/12 px-2 py-0.5 text-xs font-semibold text-up">Done</span>}
                   {d === today && slots[0] && !active && !done && (
-                    <StartWorkoutButton source={{ templateId: slots[0].template.id }} size="sm">Start</StartWorkoutButton>
+                    <StartWorkoutButton source={{ templateId: slots[0].template.id }} gyms={gyms} size="sm">Start</StartWorkoutButton>
                   )}
                 </div>
               );
@@ -135,14 +152,14 @@ export default async function WorkoutsPage() {
         <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           {/* UI-06: the active program */}
           <section aria-labelledby="active-title">
-            <SectionTitle action={<span className="flex items-center gap-3"><Link href="/workouts/import" className="text-sm font-medium text-accent-ink" data-testid="import-link">Import</Link><Link href="/workouts/plans/new" className="flex items-center gap-1 text-sm font-medium text-accent-ink"><PlusIcon width={16} height={16} />New plan</Link></span>}>
+            <SectionTitle action={<span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"><Link href="/workouts/programs/new" className="text-sm font-medium text-accent-ink" data-testid="new-program-link">New program</Link><Link href="/workouts/plans/new" className="flex items-center gap-1 text-sm font-medium text-accent-ink"><PlusIcon width={16} height={16} />New plan</Link></span>}>
               <span id="active-title">Active program</span>
             </SectionTitle>
             {activeProgram ? (
               <Card className="overflow-hidden border-accent/40" data-testid="active-program">
                 <div className="flex flex-wrap items-start gap-3 p-4">
                   <span className="min-w-0 flex-1 basis-48">
-                    <span className="mb-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">Active</span>
+                    <span className="mb-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink" data-testid="active-badge">{runInfo ? `Active · ${runInfo.weeks} weeks` : "Active"}</span>
                     <span className="line-clamp-2 block font-semibold break-words" data-testid="program-name">{activeProgram.name}</span>
                     <span className="mt-0.5 block text-xs text-muted">{activeProgram.templates.length} workout day{activeProgram.templates.length === 1 ? "" : "s"} · it sets your weekly schedule</span>
                   </span>
@@ -151,6 +168,7 @@ export default async function WorkoutsPage() {
                     <DeleteProgramButton id={activeProgram.id} name={activeProgram.name} plans={activeProgram.templates.length} active />
                   </span>
                 </div>
+                {runInfo && <ProgramRunPanel p={runInfo} today={todayIso} />}
                 {dayList(activeProgram)}
               </Card>
             ) : programs.length > 0 ? (
@@ -159,9 +177,27 @@ export default async function WorkoutsPage() {
                 <p className="mt-1 text-sm text-muted">One program sets your weekly schedule. Use <strong className="text-fg">Set as active</strong> on one of your programs below: you&apos;ll see the schedule it would make, and confirm it, before anything changes. Until then your schedule stays as it is.</p>
               </Card>
             ) : (
-              <p className="text-sm text-muted" data-testid="programs-empty">An imported plan with several days is kept as a program, which you can make active. {singles.length >= 2 && <Link href="/workouts/programs/new" className="font-medium text-accent-ink">Group plans into a program</Link>}</p>
+              <p className="text-sm text-muted" data-testid="programs-empty">An imported plan with several days is kept as a program, which you can make active. {singles.length >= 2 && <Link href="/workouts/programs/new/group" className="font-medium text-accent-ink">Group plans into a program</Link>}</p>
             )}
           </section>
+
+          {/* CR-0027: reports of finished program periods */}
+          {reports.length > 0 && (
+            <section aria-labelledby="reports-title">
+              <SectionTitle><span id="reports-title">Program reports</span></SectionTitle>
+              <Card className="divide-y divide-line" data-testid="program-reports">
+                {reports.map((r) => (
+                  <Link key={r.id} href={`/workouts/programs/reports/${r.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5" data-testid="program-report-link">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{r.programName}</span>
+                      <span className="block text-xs text-muted">{formatLocalDate(r.startDate, "UTC", { month: "short", day: "numeric" })} – {formatLocalDate(r.endDate, "UTC", { month: "short", day: "numeric", year: "numeric" })} · {STATUS_TEXT[r.status as RunStatus]}</span>
+                    </span>
+                    <ChevronRight width={18} height={18} className="shrink-0 text-muted" />
+                  </Link>
+                ))}
+              </Card>
+            </section>
+          )}
 
           {/* Other saved programs */}
           {activeProgram && others.length > 0 || (!activeProgram && programs.length > 0) ? (
@@ -199,7 +235,7 @@ export default async function WorkoutsPage() {
           ) : null}
 
           <section aria-labelledby="plans-title">
-            <SectionTitle action={singles.length >= 2 ? <Link href="/workouts/programs/new" className="text-sm font-medium text-accent-ink">Group into a program</Link> : undefined}>
+            <SectionTitle action={singles.length >= 2 ? <Link href="/workouts/programs/new/group" className="text-sm font-medium text-accent-ink">Group into a program</Link> : undefined}>
               <span id="plans-title">Individual plans</span>
             </SectionTitle>
             {nothing ? (
@@ -222,7 +258,7 @@ export default async function WorkoutsPage() {
             )}
             {!active && (
               <div className="mt-3">
-                <StartWorkoutButton source={{ name: "Workout" }} variant="ghost" className="w-full">Start an empty workout</StartWorkoutButton>
+                <StartWorkoutButton source={{ name: "Workout" }} gyms={gyms} variant="ghost" className="w-full">Start an empty workout</StartWorkoutButton>
               </div>
             )}
           </section>
@@ -234,17 +270,17 @@ export default async function WorkoutsPage() {
           {recent.length === 0 ? (
             <p className="text-sm text-muted">Completed workouts will appear here.</p>
           ) : (
-            <Card className="divide-y divide-line">
+            <Card className="divide-y divide-line overflow-hidden">
               {recent.map((s) => {
                 const sum = summarizeSessions([s]);
                 return (
-                  <Link key={s.id} href={`/workouts/history/${s.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <SwipeDeleteRow key={s.id} sessionId={s.id} name={s.name} href={`/workouts/history/${s.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{s.name}</span>
                       <span className="text-xs text-muted">{formatLocalDate(s.startedAt, tz)} · {sum.sets} sets · {formatVolume(sum.volumeKg, profile.unitSystem)} · {formatDuration(sum.seconds)}</span>
                     </span>
                     <ChevronRight width={18} height={18} className="shrink-0 text-muted" />
-                  </Link>
+                  </SwipeDeleteRow>
                 );
               })}
             </Card>

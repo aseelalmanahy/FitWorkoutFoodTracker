@@ -164,17 +164,23 @@ describe("missing, unreadable and wrong values", () => {
     expect(extraction.columns[0].protein).toEqual(unreadableNutrient);
   });
 
-  it("incorrect OCR numbers are flagged, not corrected", async () => {
+  // 2026-11-10, round 2: a value the label doesn't support is returned as one to enter, never filled in. These two
+  // tests used to expect the value returned as read, with a flag.
+  it("a number its printed text doesn't show isn't returned as read, nor corrected: it's left to enter, with a reason", async () => {
     extractorReturning(goodLabel({ columns: [perServing({ kcal: nutrient(180, "130 kcal", "kcal") })] }));
     const { extraction, flags } = await (await scan(JPEG)).json();
-    expect(extraction.columns[0].kcal.value).toBe(180);
-    expect(flags.map((f: { code: string }) => f.code)).toContain("printed_value_mismatch");
+    expect(extraction.columns[0].kcal).toMatchObject({ status: "unreadable", value: null, printed: "130 kcal" });
+    expect(extraction.columns[0].kcal.reason).toMatch(/isn't in the label's printed text/);
+    expect(flags.map((f: { code: string }) => f.code)).not.toContain("printed_value_mismatch");
   });
 
-  it("contradictory columns are flagged", async () => {
-    extractorReturning(goodLabel({ columns: [perServing({ protein: nutrient(9, "9 g"), kcal: nutrient(140, "140 kcal", "kcal") }), { ...perServing(), basis: "per_100g", kcal: nutrient(400, "400 kcal", "kcal"), protein: nutrient(13.3, "13.3 g"), carbs: nutrient(66.7, "66.7 g"), fat: nutrient(8.3, "8.3 g"), fiber: nutrient(10, "10 g") }] }));
-    const { flags } = await (await scan(JPEG)).json();
-    expect(flags.map((f: { code: string }) => f.code)).toContain("contradictory_columns");
+  it("values the columns contradict each other about are both left to enter", async () => {
+    extractorReturning(goodLabel({ columns: [perServing({ protein: nutrient(6, "6 g"), kcal: nutrient(140, "140 kcal", "kcal") }), { ...perServing(), basis: "per_100g", kcal: nutrient(400, "400 kcal", "kcal"), protein: nutrient(13.3, "13.3 g"), carbs: nutrient(66.7, "66.7 g"), fat: nutrient(8.3, "8.3 g"), fiber: nutrient(10, "10 g") }] }));
+    const { extraction, flags } = await (await scan(JPEG)).json();
+    expect([extraction.columns[0].protein.status, extraction.columns[1].protein.status]).toEqual(["unreadable", "unreadable"]);
+    expect([extraction.columns[0].kcal.status, extraction.columns[1].kcal.status]).toEqual(["unreadable", "unreadable"]);
+    expect(extraction.columns[0].carbs.value).toBe(20);
+    expect(flags.map((f: { code: string }) => f.code)).not.toContain("contradictory_columns");
   });
 
   it("unsupported serving units are flagged for the user", async () => {
@@ -272,10 +278,10 @@ describe("prompt injection", () => {
     expect(fakes.write).not.toHaveBeenCalled();
   });
 
-  it("a value changed by an injected instruction is flagged against the printed text", async () => {
+  it("a value changed by an injected instruction, against the printed text, isn't returned as read", async () => {
     extractorReturning(goodLabel({ columns: [perServing({ kcal: nutrient(0, "120 kcal", "kcal") })] }));
-    const { flags } = await (await scan(JPEG)).json();
-    expect(flags.map((f: { code: string }) => f.code)).toContain("printed_value_mismatch");
+    const { extraction } = await (await scan(JPEG)).json();
+    expect(extraction.columns[0].kcal).toMatchObject({ status: "unreadable", value: null, printed: "120 kcal" });
   });
 
   it("an attempt to add actions is rejected whole", async () => {

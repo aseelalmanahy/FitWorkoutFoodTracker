@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "./back-link";
 import type { ComponentProps, ReactNode } from "react";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -54,11 +55,8 @@ export function PageHeader({ title, subtitle, action, back, wrapTitle = false }:
   return (
     <header className="flex items-end justify-between gap-3 pt-6 pb-4 lg:pt-10 lg:pb-6">
       <div className="min-w-0">
-        {back && (
-          <Link href={back} className="-my-2.5 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-fg">
-            <span aria-hidden>‹</span> Back
-          </Link>
-        )}
+        {/* Back returns to the previous page; `back` is the parent, used when there's no earlier page. */}
+        {back && <BackLink fallback={back} />}
         <h1 className={cx("font-bold tracking-tight lg:text-[32px]", wrapTitle ? "text-2xl leading-tight [overflow-wrap:anywhere] sm:text-[28px]" : "truncate text-[28px]")} data-testid="page-title">{title}</h1>
         {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
       </div>

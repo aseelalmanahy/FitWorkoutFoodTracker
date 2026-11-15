@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { checkLabelExtraction, parseLabelExtraction } from "@/lib/label-extraction";
-import { createLocalLabelExtractor, LOCAL_OCR_ID } from "./local-ocr";
+import { createLocalLabelExtractor, LOCAL_OCR_ID, removeRules, skewAngle } from "./local-ocr";
 
 const LINES = ["Nutrition Facts", "8 servings per container", "Serving size 2/3 cup (55g)", "Amount per serving", "Calories 230",
   "Total Fat 8g", "Saturated Fat 1g", "Total Carbohydrate 37g", "Dietary Fiber 4g", "Total Sugars 12g", "Protein 3g"];
@@ -143,4 +143,29 @@ describe("realistic variations: never a wrong value", () => {
       expect(checkLabelExtraction(e).some((f) => f.code === "energy_macro_mismatch")).toBe(true);
     }
   }, 120_000);
+});
+
+describe("GR-0011: table rules and tilt", () => {
+  it("removeRules paints long rules white and leaves letter-sized marks", () => {
+    const W = 200, H = 40;
+    const grey = new Uint8Array(W * H).fill(255);
+    for (let x = 10; x < 190; x++) grey[20 * W + x] = 0; // a rule across most of the width
+    for (let y = 5; y < 12; y++) for (let x = 50; x < 56; x++) grey[y * W + x] = 0; // a letter
+    const { pixels, changed } = removeRules(grey, W, H);
+    expect(pixels[20 * W + 100]).toBe(255);
+    expect(pixels[8 * W + 52]).toBe(0);
+    expect(changed).toBeGreaterThanOrEqual(180);
+  });
+  it("removeRules changes nothing on an image without rules", () => {
+    const grey = new Uint8Array(100 * 30).fill(255);
+    for (let x = 10; x < 15; x++) grey[10 * 100 + x] = 0;
+    expect(removeRules(grey, 100, 30).changed).toBe(0);
+  });
+  it("skewAngle finds the tilt that straightens lines of text", async () => {
+    const lines = Array.from({ length: 12 }, (_, i) => `<rect x="40" y="${40 + i * 40}" width="520" height="14" fill="#000"/>`).join("");
+    const straight = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="560"><rect width="100%" height="100%" fill="#fff"/>${lines}</svg>`)).png().toBuffer();
+    const tilted = await sharp(straight).rotate(3, { background: "#ffffff" }).png().toBuffer();
+    expect(Math.abs((await skewAngle(tilted)) + 3)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(await skewAngle(straight))).toBeLessThanOrEqual(0.25);
+  });
 });

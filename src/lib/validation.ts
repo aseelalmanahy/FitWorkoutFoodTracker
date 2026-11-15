@@ -98,10 +98,23 @@ export const updateProgramSchema = z.strictObject({ name: programName.optional()
   .refine((p) => !p.unscheduleRemoved || p.templateIds !== undefined, "Say which workouts stay in the program");
 
 /** UI-06: confirm a program as the active one, with the weekdays chosen in its preview and that preview's version. */
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-11-15");
 export const activateProgramSchema = z.strictObject({
   weekdays: z.record(id, z.array(z.number().int().min(0).max(6)).max(7)),
   version: z.string().min(1).max(40),
+  /** CR-0027: left out, or ongoing, works exactly as before. */
+  duration: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("ongoing") }),
+    z.strictObject({ kind: z.literal("timed"), start: isoDay, end: isoDay }),
+  ]).optional(),
 });
+
+/** CR-0027: change a running program period. */
+export const programRunActionSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("extend"), end: isoDay }),
+  z.strictObject({ action: z.literal("finish") }),
+  z.strictObject({ action: z.literal("ongoing") }),
+]);
 
 export const scheduleSchema = z.object({
   days: z
@@ -164,7 +177,7 @@ export const resolveFoodSchema = z.object({
 const nutrientValue = z.number().min(0).max(10000);
 
 /** Custom foods are entered as printed on a label: per serving. */
-export const customFoodSchema = z
+const customFoodFields = z
   .object({
   name: z.string().trim().min(1).max(120),
   brand: z.string().trim().max(80).nullable().optional(),
@@ -179,9 +192,24 @@ export const customFoodSchema = z
     fat: nutrientValue,
     fiber: nutrientValue.nullable().optional(),
   }),
-})
-  // Same physical limits as provider data, applied to the derived per-100 values.
-  .superRefine((v, ctx) => {
+  /**
+   * CR-0018 P1: the label's "servings per container", when the person gives it. It adds a "1 container" serving of
+   * exactly that many servings, so the whole package can be logged; nothing is assumed when it's left out.
+   */
+  servingsPerContainer: z.number().min(0.1).max(1000).nullable().optional(),
+  /**
+   * CR-0018 (reconciliation): the provider record this food corrects, when it's the person's corrected version of one.
+   * Only remembered, as a label; the record itself is never changed.
+   */
+  correctionOf: z.object({ source: externalSourceSchema, sourceId: z.string().trim().regex(/^\d{1,20}$/) }).nullable().optional(),
+});
+
+type CustomFoodFields = z.infer<typeof customFoodFields>;
+// Same physical limits as provider data, applied to the derived per-100 values.
+const physicallyPossible = (v: CustomFoodFields, ctx: z.RefinementCtx) => {
+    if (v.servingsPerContainer != null && v.servingAmount * v.servingsPerContainer > MAX_SERVING_AMOUNT) {
+      ctx.addIssue({ code: "custom", path: ["servingsPerContainer"], message: `A whole container can be up to ${MAX_SERVING_AMOUNT} ${v.basisUnit === "ML" ? "ml" : "g"}. Check the serving size and servings per container.` });
+    }
     const k = 100 / v.servingAmount;
     const ps = v.perServing;
     const per100 = { kcal: ps.kcal * k, protein: ps.protein * k, carbs: ps.carbs * k, fat: ps.fat * k, fiber: ps.fiber == null ? null : ps.fiber * k };
@@ -194,9 +222,17 @@ export const customFoodSchema = z
         message: `Values are not physically possible for a ${v.servingAmount} ${u} serving (max ${PLAUSIBLE_KCAL_PER_100} kcal and ${plausibleMassPer100(v.basisUnit)} g of nutrients per 100 ${u}). Check the serving size and label values.`,
       });
     }
-  });
+};
 
+export const customFoodSchema = customFoodFields.superRefine(physicallyPossible);
 export type CustomFoodInput = z.infer<typeof customFoodSchema>;
+
+/**
+ * CR-0018 (reconciliation): editing the person's own food. The same fields, bound to the revision they were shown,
+ * so an older tab can't overwrite a newer edit. Which record a correction corrects can't be changed.
+ */
+export const customFoodUpdateSchema = customFoodFields.omit({ correctionOf: true }).extend({ expectedRevision: z.string().min(1).max(200) }).superRefine(physicallyPossible);
+export type CustomFoodUpdate = z.infer<typeof customFoodUpdateSchema>;
 
 export const createFoodEntrySchema = z.object({
   date: isoDateSchema,
@@ -205,6 +241,8 @@ export const createFoodEntrySchema = z.object({
   /** A FoodServing id, or null to log by raw grams/ml (quantity = amount). */
   servingId: z.string().min(1).max(40).nullable(),
   quantity: z.number().positive().max(5000),
+  /** V2.6.1: the food revision the person saw; if the food has changed since, the save is refused (409 food_changed). */
+  expectedRevision: z.string().regex(/^rev_[0-9a-f]{24}$/).optional(),
 });
 
 export const updateFoodEntrySchema = z
@@ -213,8 +251,15 @@ export const updateFoodEntrySchema = z
     date: isoDateSchema.optional(),
     servingId: z.string().min(1).max(40).nullable().optional(),
     quantity: z.number().positive().max(5000).optional(),
+    /** V2.6.1: the entry version the person edited; if it has changed since (another tab), the edit is refused (409 stale_edit). */
+    expectedVersion: z.string().datetime().optional(),
+    /**
+     * CR-0014: the revision of the food whose serving list the person chose from. With it, a chosen serving is used at
+     * the amount they saw, or the edit is refused (409 food_changed) if the food has changed since.
+     */
+    expectedRevision: z.string().regex(/^rev_[0-9a-f]{24}$/).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, "Nothing to update");
+  .refine((v) => Object.keys(v).some((k) => k !== "expectedVersion" && k !== "expectedRevision"), "Nothing to update");
 
 export const nutritionTargetSchema = z.object({
   kcal: z.number().int().min(800).max(8000),

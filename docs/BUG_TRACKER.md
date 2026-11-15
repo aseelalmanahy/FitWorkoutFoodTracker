@@ -13,6 +13,8 @@
 | **UI-07** | Owner, 2026-11-09 | Nutrition: no way to jump to a date other than one day at a time | Medium | **VERIFIED / CLOSED**: accepted by the owner, 2026-11-09 | See below |
 | **UI-08** | Owner, 2026-11-09 | Nutrition history: only whole weeks, one at a time; no custom date range | Medium | **VERIFIED / CLOSED**: accepted by the owner, 2026-11-09 | See below |
 | **UI-09** | Owner, 2026-11-09 (phone view) | Program management on a phone: workout names squeezed into a column a few letters wide (11 px at 320 px), words broken over several lines, Edit, Take out and the reorder arrows crowded together and too small (12 controls under 40 px) | Medium | **FIXED / PENDING OWNER REVIEW**, with the final phone polish of round 3 (title wraps, tighter spacing, 44 px Back link) | See "Owner acceptance testing" below |
+| **BUG-01** | Owner, 2026-11-09 (photo and screenshot) | A real Nutrition Facts panel, photographed on the back of its package, was rejected: "This doesn't look like a nutrition label" | High | **FIXED / PENDING OWNER REVIEW**. Accepted now; on that photo calories (170) and servings (5) are read, the other amounts are left for the person (see below) | See "BUG-01 and BUG-02" below |
+| **BUG-02** | Owner, 2026-11-10 | Food search showed the demo account's made-up "(demo)" foods first, above real USDA and Open Food Facts records | High | **FIXED / PENDING OWNER REVIEW**. The demo foods are kept, but no longer offered in search, Recent or barcode lookup | See below |
 | **UI-06B** | Owner, 2026-11-09 (screenshot) | After Remove from program, the schedule showed Lower Body B (Mon) and Upper Body A (Wed) as "outside" the active program with no explanation or way to resolve them, and the screens didn't say it the same way | High | **FIXED / PENDING OWNER REVIEW**. Your data was left as it is | See "Consolidated owner fixes, round 3" below |
 | **UI-05B** | Owner, 2026-11-09 | No way to add an existing individual plan to a program (to put a removed workout back) | High | **FIXED / PENDING OWNER REVIEW**. Upper Body A and Lower Body B not restored: your choice | See below |
 | **UI-05C** | Owner, 2026-11-09 | Remove from program didn't say what happens to the weekly schedule | Medium | **FIXED / PENDING OWNER REVIEW** | See below |
@@ -143,6 +145,266 @@ Checked on 2026-11-09 against http://localhost:3400 (`fd6f67b`), as the demo acc
 **Limits.**
 - A workout from a plan that was later moved to another program shows under the plan's current program, not the one it had then.
 - With years of workouts, the view lists them all, by month, with only the latest month open.
+
+## BUG-01 and BUG-02 (2026-11-10): label photos on a package, and no demo foods in search
+
+Bug fixes, so no product review was needed (CLAUDE.md). **No migration, no new dependency, no paid AI, no data changed.**
+
+**BUG-01, root cause** (reproduced with the owner's original photo, `src/lib/server/labels/fixtures/owner-label-on-package.jpg`, 1,500 × 1,500):
+- The panel is about a sixth of the photo's width, and its print is about 7 px high. Read at the photo's size (on-device OCR, `local-ocr.ts`), most of the panel's rows came out as noise ("hms 15%", "Viamodoreg 0%"), and the package's own text beside it was read into the same lines. Only "Calories 170" was read as a nutrient.
+- The parser needs at least two nutrient lines to call it a label (`text-parse.ts`, `isNutritionLabel: found >= 2`), so it was rejected (route: `label-scans/route.ts`).
+- A photo 1,200 px wide or more is never enlarged, and enlarging the whole photo (tried at 2×) didn't help: the rows were still mixed with the package's text.
+
+**BUG-01, the fix** (`local-ocr.ts`):
+- If no orientation reads as a label, but one of them read a panel's heading ("Nutrition Facts", or "Nutrition information", "Nährwertangaben", "Voedingswaarde"), the region under the heading is cut out, enlarged 3× and read twice (at 3× and 2.25×). As before, a value counts only if both readings agree on it. Without such a heading, nothing more is tried, so an image that isn't a label is still turned down.
+- A small photo (a cropped panel) is enlarged to 2,000 px but no more than 3×: at 8× the print read worse.
+- When the black-and-white second reading loses the label altogether, the second reading is made in grey at three-quarters the size instead, so the values aren't all thrown away; they still have to agree.
+- Unchanged: image validation and its clean copy, nothing stored, no network, the person checks every value, nothing invented.
+
+**BUG-01, what is read from the owner's photo:** calories **170** and **5** servings per container. Fat, carbohydrate, protein, fibre and the serving size are left empty for the person to type: at this size the OCR reads "6g", "5g", "23g" and "1g" as "60", "59", "239" and "19" (the "g" read as a digit), and the parser rightly refuses an amount without its unit. Nothing is read as a different number. Sodium isn't a field the app stores. Cropped to the panel, the photo is accepted too; there the two readings disagreed on calories ("170" and "70"), so it is shown with both for the person to check.
+
+**BUG-02, root cause:** the demo account's 17 seeded foods (`scripts/lib/demo-account-data.cjs`, ids `demo-food-<slug>`, names ending "(demo)", values made up for demonstration) are that account's own custom foods. Search returns a person's own custom foods first, as "My foods" (`customFoodWhere` in `foods/service.ts`), so "chicken breast" showed "Chicken breast, cooked (demo)" above the USDA records. They were never shown to another account. The rest of search was already genuine: USDA and Open Food Facts are asked live on every search; a cached copy is reused only if the provider configured now produced it (`isTrustedFood`), so the test database's stand-in records (origin `localhost:<port>`) are never served; a provider that fails is reported as such in the search, with nothing put in its place; stand-in providers can only be configured for tests (`production-config.ts` refuses them in production).
+
+**BUG-02, the fix:** seeded demo foods are no longer offered by search, the Recent list or the barcode lookup. They stay in the database with the entries that use them, so the demo account's history is unchanged. They are recognized by the seed's id, which a food a person makes can never have (a random or hashed id), not by the name.
+
+**Tests:** `owner-label.test.ts` (the original photo, uncropped and cropped, through image validation and the real OCR; the same package without its panel is still rejected; where a panel is), `custom-search.test.ts` and `search-requests.test.ts` (no seeded demo food by words, serving or barcode; Recent), `trust.test.ts` (stand-in records never served as real). Before the fix, the original photo gave `isNutritionLabel: false`.
+
+### Update 2026-11-10 (later): misleading "Not on label", and real browser testing
+
+**BUG-01, message corrected.**
+- **The problem:** values the on-device OCR didn't find were labelled "Not on label", and the blockers said "Fat isn't on the label" and "It isn't on the label, so it won't be guessed". On the owner's photo they are on the label; the OCR just couldn't read them.
+- **The cause:** the review screen used one wording for every reader (`ORIGIN_LABELS.missing`, `missingMessage` and the serving message in `src/lib/label-review.ts`, and the "Other columns" table in `label-review.tsx`).
+- **The fix:** `MISSING_LABEL` in `src/lib/processing.ts`, by reader, beside the existing `READ_LABEL`:
+  - this server's OCR: badge "Not found on photo", sentence "wasn't found on the photo. If the label shows it, enter it from the package…";
+  - a PDF's own text: "Not found in PDF", "wasn't found in the PDF's text";
+  - the AI provider: unchanged ("Not on label"), as it reports what it judges isn't printed.
+- **Unchanged:** saving is still blocked until the value is entered, and "Don't enter 0 unless the label says 0" stays.
+- **Tests:** `label-review.test.ts` (new case); `scripts/e2e-label-pdf.cjs` updated to the PDF wording.
+
+**Real browser testing:** 38 cases, all PASS, on desktop and phone. They include:
+- save, reload and logging;
+- invalid inputs and files;
+- typed barcodes;
+- providers unreachable;
+- a throwaway account deleted afterwards.
+
+Earlier attempts failed on faults in the test script, each traced. Results: `docs/QA_TEST_RESULTS.md`; cases: `docs/QA_TEST_CASES.md`; screenshots: `docs/screenshots/qa-2026-11-10/`.
+
+**Status:** BUG-01 and BUG-02 remain **FIXED / PENDING INDEPENDENT REVIEW**. No ChatGPT review has been relayed yet, and nothing is owner-accepted.
+
+**Images needing the owner's authorization before any commit:**
+- the fixture `src/lib/server/labels/fixtures/owner-label-on-package.jpg` (a retailer's package photo), which the BUG-01 regression test needs;
+- screenshots showing it, or the third-party workout-plan picture. These were kept out of `docs/screenshots/` and are only in the local scratchpad and the local communication folder.
+
+### Round 2 (2026-11-10): answering independent review 1 (BUG-01 CHANGES REQUESTED, BUG-02 REVIEW PENDING)
+
+**What was done:**
+- The retailer photo is now local only and git-ignored (`src/lib/server/labels/fixtures/local/`); its tests skip without it.
+- A committed synthetic matrix (`label-ocr-matrix.test.ts`) measures safe rejection separately from extraction accuracy. Results: `docs/QA_TEST_RESULTS.md`, round 2.
+- The food workflow was audited by two read-only agents, and every candidate was reproduced or checked by Claude Code before being listed here.
+
+No migration, no new dependency, no paid AI.
+
+**Confirmed defects, fixed (each with a regression test):**
+
+| ID | Severity | Area | Reproduction (before the fix) | Root cause | Fix | Regression test |
+|---|---|---|---|---|---|---|
+| D1 | High | Label OCR | Synthetic EU table, "Carbohydrate 4.5 g" per 100 g, read as **45 g** with both readings agreeing (also with the pre-BUG-01 code) | OCR on small print drops decimal points but keeps the unit ("0.9 g" as "09g", "20.5 g" as "205g", "6.0 g" as "60g"); the parser accepted any amount with a unit | `distrustLostDecimal` (`text-parse.ts`). When a reading shows a lost point (leading zero, over 100 g in 100 g, or macros' calories above the printed calories), every amount that could have lost one (two or more digits, no separator) is made unreadable, in every column. Never corrected or filled in | `text-parse.test.ts` "a lost decimal point"; matrix EU scene |
+| D2 (L1) | High | Label OCR | "Per bar (40g) Per 100g" with rows "Fat 8.0g 20g" gave one per-100 g column holding the bar's values (190 kcal, 8 g fat), saved as 190 kcal/100 g, with no warning | The heading "Per bar" isn't recognized, so there was one column, and the first amount of each row was taken | With more amounts on a line than columns recognized, none is taken (`nutrientFor`), as the PDF reader already does | `text-parse.test.ts` "audit L1"; browser R2-L1 |
+| D3 (L2) | Medium | PDF reading | "Energy (kJ) 1580" read with no unit, pre-filled as 1580 kcal | `fieldFromGroup` kept a unitless energy value | The unit comes from the row's label (kcal/calories, or kJ), else unreadable (`label-text.ts`) | `label-text.test.ts` "audit L2" |
+| D4 (L3) | Medium | Label OCR (new BUG-01 code) | A panel region over 1,066 px wide was read twice at 2,400 px, identically, so the two-readings check agreed with itself | Both readings capped separately at the same width | `panelReadWidths`: the second is always 3/4 of the first | `owner-label.test.ts` "audit L3" |
+| D5 (L4) | Low | Label review (BUG-01 wording) | Name, brand and the "Enter the values myself" column showed "Not found on photo", though nothing looks for them | One "missing" badge for every empty field | `missingBadge`: fields a reader never reads say "Enter from the label" | `label-review.test.ts` "audit L4"; browser R2-L4a/b |
+| D6 (A1) | Medium (latent) | Recent foods (BUG-02 code) | Once the demo seed adds about 5 days of entries, the newest 15 distinct foods are all seeded ones; filtered after the limit, Recent comes back empty. Today the window holds 13 demo foods and the 2 real ones, so it isn't visible yet | Filter applied after `take: 15` | Excluded in the query, before the limit | `custom-search.test.ts` "A1" |
+| D7 (A2) | Low | Custom food form | Fibre "abc" saved as "not reported", with no message | `NaN` sent as `null` by JSON | Refused with "Fiber must be a number..." | Browser R2-A2 |
+| D8 (A4) | Low | Custom search | A custom food with barcode 1234567, typed in search, wasn't found | Only 8 to 14 digits counted as a barcode | 6 or 7 digits match the barcode or words, for the person's own foods only | `custom-search.test.ts` "A4"; browser R2-A4 |
+
+**Changed expectations in existing tests (stricter, not looser):** `text-parse.test.ts` "on the EU label". "62g" carbohydrate and "90g" fibre (a printed "9,0 g") are now unreadable. They used to be read, with "90g" only flagged on the review screen. The review screen's own check for such a value is still tested, by putting it back by hand.
+
+**Confirmed defects, not fixed this round (reported, for the owner and reviewer):**
+
+| ID | Severity | Reproduction | Why not fixed now |
+|---|---|---|---|
+| A3 | Low | "USDA foods" filter with a barcode says "No product matches barcode ... in USDA foods", though USDA is never searched by barcode | Needs a client change and new wording; a server-only fix would leave the page waiting forever (`covers` in `food-search-view.ts`) |
+| A5 | Low | Logging quantity 0.3333: nutrients are for 99.99 g but the stored quantity is 0.333 (99.9 g); an edit of only the meal recomputes them | An error of 0.1 g or less. The fix (round before computing) is small but changes stored values, so it waits for approval |
+| A6 | Low | If Open Food Facts changes a product from g to ml, editing an old entry could apply ml to per-100 g values | Needs a provider-side change to occur; not reproduced |
+| L5 | Low | "Use 100 g as the serving" saves the serving name "100 g (100 g)" | Cosmetic; needs a browser check of its own |
+
+**Checked, not defects:**
+- `GET /api/foods` lists all of a person's custom foods, seeded demo foods included. No screen calls it, so it's left as the complete list.
+- `GET /api/foods/[id]` and logging by id still accept a demo food's id. Only an existing demo entry being edited uses that, which keeps diary history editable.
+- Meal-photo suggestions and package-word matching go through `searchFoods`, so demo foods are already excluded.
+
+**Feature requests (not defects):**
+- recognize more per-unit headings ("per bar / biscuit / slice / pot");
+- edit custom foods;
+- repeat a meal;
+- mark history averages that include incomplete days;
+- choose deterministically between two custom foods with the same barcode.
+
+**Remaining limitations of BUG-01 (not solved):**
+- Accuracy on real photos is unmeasured beyond one photo.
+- A lost decimal point with no other sign on the same reading ("45g" that fits the calories) can't be detected. This is documented as a test ("KNOWN LIMIT").
+- The fail-closed rules blank some genuine values, and package text merging into a panel's lines blanks more.
+- On the per-bar label, the column is still titled "Per 100 g", with every value empty.
+
+**Status:** BUG-01 FIXED / PENDING INDEPENDENT REVIEW (round 2). BUG-02 FIXED / PENDING INDEPENDENT REVIEW. Nothing committed or owner-accepted.
+
+## Directive GR-0011 (2026-11-10): real fixes, measured on held-out photos
+
+ChatGPT's directive GR-0011, relayed by the owner. Full report: `docs/qa-evidence/CR-0012/REVIEW_RESPONSE.md`. The acceptance criteria were recorded before either held-out set ran (`docs/qa-evidence/CR-0012/ACCEPTANCE_CRITERIA.md`; comms commit `c4203c5`, 13:46:49).
+
+| ID | Status | Evidence |
+|---|---|---|
+| BUG-01 extraction (label OCR) | **IMPROVED, STILL UNRESOLVED** | Held-out, 40 photos, 217 values by eye: right 18 → **38**, wrong 0 → **0**, labels recognized 19 → 28 of 38. Pre-registered criteria: LH1, LH4, LH5 and LH6 pass; **LH2 (at least 3× better) and LH3 (at least 25% of values) fail**. Owner's photo: 2 → **6 of 7**, none wrong |
+| BUG-01 serving-size defect (found on held-out) | **FIXED / PENDING REVIEW** (after the held-out run; not counted in it) | "Serving size … Incl. 4g Added Sugars" gave 4 g. The scan route refused that photo, so it was never shown. Unit test added; development re-check unchanged |
+| BUG-01: two regressions found by the full unit suite after the held-out run | **FIXED / PENDING REVIEW** | (1) A package back without a panel was taken for a label, because "TOTAL CARBS" was repaired to a nutrient name. Repaired names now count only beside a panel heading. (2) A Verdana label's "(55g)" was read "(559g)" by two readings. A gram amount is now left empty when another reading saw it without the last 9. Final code on the same held-out photos (a re-run, no longer independent): 38 right, 0 wrong, serving sizes 10 right and 0 wrong |
+| Test robustness (not app defects) | **FIXED** | `e2e-ux.cjs`: an exception-notice check raced the page refresh, and WebKit's interrupted-prefetch messages were counted as page errors. Same filter as TEST-WK1. Unchanged app code |
+| MEAL-AI-04 (wrong dish steering the search) | **FIXED / PENDING REVIEW** (the steering, not the recognition) | Names are now choices. None is pre-filled, and only a picked or typed name is searched (browser: MEAL-NO-STEER, MEAL-PICK-LOG, MEAL-TYPE) |
+| MEAL-AI-04 (dish recognition itself) | **UNRESOLVED** (same model) | V4: first guess right 30/36; right dish among the guesses 34/36; no guess for 31 of 87 meals; dishes outside the vocabulary get wrong guesses (8 of 22) |
+| MEAL-AI-03 (non-meals named) | **UNRESOLVED; criterion MV3 FAILED** | V4: 3 of 28 non-meals named (10.7%, limit 10%): an old advert, a menu, a dairy tub's label |
+| Mixed meals | **EXPERIMENTAL** | Another food seen in part of the photo is offered as its own item. V4: 2 of 4 on mixed plates were visible (MV5 at its limit); 5 of 25 single dishes got one (MV6 at its limit) |
+| NUT-H1 | Owner acceptance **not granted** | Unchanged |
+
+## Review GR-0010 (2026-11-10): V3 reconciled; meal naming investigated
+
+ChatGPT's review GR-0010, relayed by the owner: CHANGES REQUIRED, NO RELEASE APPROVAL. Overall release **NOT READY**. Full report: `docs/qa-evidence/CR-0011/REVIEW_RESPONSE.md`. No code changed this round.
+
+| ID | Status | Evidence |
+|---|---|---|
+| MEAL-AI-03 (non-meals named as dishes) | **UNRESOLVED**, release blocker | 10 / 148 non-meals named (6.8%); 25 / 148 classified as meals |
+| MEAL-AI-04 (a wrong dish named for a real meal; GR-0010 discusses it under MEAL-AI-03) | **UNRESOLVED**, release blocker | 24 / 73 named dishes wrong. End to end, 49 / 82 right (59.8%), in-vocabulary dishes only. AUROC 0.81; wrong names reach p = 0.74; a threshold doesn't solve it |
+| Product options | **Owner decision pending** | Product review: A REJECT; B MODIFY (meal photos off end to end); multiple choices POSTPONE. Claude Code leans to B with the product review's change. Nothing implemented |
+| Local meal model (commit `15fdaa4`, `@huggingface/transformers`) | **Owner confirmation needed** | Not on `main`; no record in `FEATURE_DECISIONS.md` |
+| BUG-01 detection | REPORTED FIXED | Unchanged since the CR-0010 browser check; the code is byte-identical |
+| BUG-01 extraction | **UNRESOLVED** | 2 / 7 values on the owner's photo |
+| NUT-H1 | Retained | The reviewer recommends approving the principle. **Not owner-accepted** |
+
+## Review GR-0009 (2026-11-10): meal classification implemented; independent results
+
+| ID | Status | Independent result (V3, 282 photos) |
+|---|---|---|
+| MEAL-AI-02 (meals in containers rejected) | **EXPERIMENTAL FIX IMPLEMENTED / PENDING REVIEW** | Genuine meals rejected 1 / 105 (one in a container: rice balls in seaweed) |
+| MEAL-AI-03 (non-meals named as dishes) | **UNRESOLVED** | 10 / 148 negatives named as a dish: packaging 5 / 21, labels 2 / 13, printed 1 / 19, objects 0 / 73, ambiguous 2 / 22. Abstention added: "Unable to identify a meal" |
+| MEAL-AI-04 (wrong dish named) | **OPEN, newly measured** | 24 / 73 named dishes wrong (pho → ramen, omelette → breakfast burrito…), some at high probability; identification is not reliable |
+| BUG-01 wording | Verified in the browser on the isolated server | "Couldn't read" everywhere OCR failed; manual completion saved exactly |
+| BUG-01 extraction accuracy | **UNRESOLVED** | — |
+
+## Review GR-0008 (2026-11-10): found while testing meal recognition
+
+| ID | Severity | Summary | Status |
+|---|---|---|---|
+| MEAL-AI-02 | High (genuine meals rejected) | The CR-0008 packaging pass rejects meals in containers: on held-out photos, 4 of 8 (two lunch boxes, an airline meal, a school lunch tray). "A food package" captures food in a container | **OPEN.** A measured remedy ("meal in a container" choices that count as food, with broader non-food choices) had 0 of 18 false negatives on held-out photos, but isn't implemented; it needs the go-ahead |
+| MEAL-AI-03 | Medium (a wrong dish named) | Non-meal photos are still named as dishes: objects ("club sandwich" for a bicycle), menus, shelves, cans. The model's top choice is a dish in these | **OPEN.** Partly reduced by the measured remedy; some can't be caught by a second pass |
+| BUG-01 wording | Medium (UX) | "Not found on photo" claimed a printed value was absent | **FIXED / PENDING REVIEW**: "Couldn't read" / "couldn't be read from the photo". Unit tests pass; the browser re-check is pending a new build |
+
+## Review GR-0007 (2026-11-10): what was fixed, and what wasn't
+
+ChatGPT's review GR-0007, relayed by the owner: CHANGES REQUESTED, NOT ACCEPTED; overall release **NOT READY**. Full report: `docs/qa-evidence/CR-0008/REVIEW_RESPONSE.md`.
+
+| ID | Severity | Root cause | Status |
+|---|---|---|---|
+| WI-D16b | Low | A retry compared a new exercise by name only; whether the save had created or reused it wasn't recorded | **FIXED / PENDING REVIEW**: created exercises get an id from the key; their muscle and equipment are compared; reused ones keep the existing behaviour |
+| MEAL-AI-01 | High (a wrong dish named) | Zero-shot meal model with no packaging choice: a package was forced onto its nearest dish ("pad thai"; 20 of 21 real package photos named as dishes) | **FIXED / PENDING REVIEW**: a packaging pass; 0 of 21; real meals unchanged |
+| TEST-WK1 | Test (intermittent false failure) | 3 of 9 browser scripts ignored WebKit's interrupted-prefetch message only as `?_rsc=`; the feedback link's prefetch is `&_rsc=` | **FIXED** in the 3 scripts; original failures preserved in `docs/qa-evidence/CR-0008/webkit-flake/` |
+| BUG-01 accuracy | High | On-device OCR on a small panel in a package photo: units and rows lost | **UNRESOLVED**: owner's photo 2 of 7 values, 0 wrong, the rest explained. Needs the owner's decision on a stronger reader |
+| NUT-H1 | — | — | Owner acceptance **not granted** |
+| BUG-02 | — | — | Verified again in a real browser on the latest build (FS-D1 to D3, FS-U1, FS-U2) |
+
+## Review 2 of CR-0006 (2026-11-10): statuses and what it found
+
+ChatGPT's review 2, relayed by the owner (`docs/CHATGPT_REVIEW_HISTORY.md`): **CHANGES REQUESTED, NOT ACCEPTED**.
+
+| Item | Status as given by the review | Evidence since (CR-0007) |
+|---|---|---|
+| Workout import (WI-D16, WI-D17, WI-OCR1 to 3) | REVIEW PENDING | All requested checks pass (`docs/qa-evidence/CR-0007/REVIEW_RESPONSE.md` sections 2 to 4), with one low gap below |
+| Nutrition label detection | PARTIALLY RESOLVED | — |
+| Nutrition extraction accuracy | **UNRESOLVED** | Real photos: still 1 of 174 values. Not claimed as fixed |
+| NUT-H1 | Needs the owner's acceptance (product-visible) | Its requested checks pass (section 5) |
+| BUG-02 food search demo-data exclusion | VERIFICATION PENDING | Real-browser evidence in section 6 |
+| Overall release | NOT ACCEPTED | — |
+
+**Found while verifying (reported, not fixed):**
+
+| ID | Severity | Summary |
+|---|---|---|
+| WI-D16b | Low | On a retry after a lost answer, a new exercise's muscle and equipment aren't compared. The first save reuses an existing exercise of the same name, so the stored ones can legitimately differ. Changing only those between the lost answer and the retry returns the first save without the change |
+
+**Hardening:** `documents.ts` skips workbook links that are External or point outside the file.
+
+## Import system fixes, round 2 (2026-11-10)
+
+The owner's request "Fix the import system: implementation mode". No migration, no new dependency, no paid request. The section below ("Image and document import accuracy") is kept as it was: WI-D16 and WI-D17 were open then, and are fixed here.
+
+| ID | Area | Severity | Summary | Status |
+|---|---|---|---|---|
+| WI-D16 | Workout import save | High (silent data loss) | A retry after a lost answer returned the first save and dropped later edits. Now the server compares the retry with what was stored: the same values are the same save; different values get a 409 naming the saved program, with nothing changed; the review keeps the edits and offers a separate save | FIXED / PENDING REVIEW |
+| WI-D17 | XLSX | Medium | Only the first sheet was read. Now every visible sheet, in order, with sheet names as day names and a choice of one sheet | FIXED / PENDING REVIEW |
+| WI-OCR1 | Workout image review | Medium (UX) | Garbled OCR names were shown as exercise names. Now shown as unclear text, never offered as a name | FIXED / PENDING REVIEW |
+| WI-OCR2 | Workout image OCR | High (wrong days) | Coloured day headings over the rows were lost (days merged) and garbled those rows. Now read separately by colour | FIXED / PENDING REVIEW |
+| WI-OCR3 | Workout image matching | Low | Known letter confusions ("TRIGEP") gave poor suggestions. Now repaired for suggestions only, never auto-matched, with what was read shown | FIXED / PENDING REVIEW |
+| WI-D9, WI-D15 | Workout review | Medium / low | Fixed in round 1; now browser-tested | VERIFIED IN BROWSER |
+| NUT-H1 | Label review (all readers) | High (fail-open) | A value whose number isn't in its printed text, an impossible value, or values the columns contradict about were filled in (with a warning). Now left empty with a reason; contradictions hold back both values | FIXED / PENDING REVIEW |
+
+**Changed tests (stricter):** these expected unsupported values to be filled in (or returned as read) and flagged; they now expect them left empty with their reason.
+- `e2e-label-scan.cjs` steps 10 and 20;
+- the `e2e-label-pdf.cjs` conflict step;
+- 3 tests in `src/app/api/nutrition/label-scans/route.test.ts`.
+
+**Measured:** workout corpus, same 23 inputs: found 162 → 165 of 172; extra rows shown as names 3 → 0; right day 150 → 165; 0 wrong values. The owner's real three-session image: 18 → 21 of 21, days 1 → 3 of 3. Full results: `docs/WORKOUT_IMPORT_ACCURACY_REPORT.md` section 6, and `docs/IMAGE_IMPORT_ACCURACY_REPORT.md` section 8.
+
+**Not fixed:**
+- real package photos still read poorly with the on-device OCR. A measured trial of the existing Claude reader needs the owner's approval (under $1; the command is ready).
+- blurred, tilted plan photos lose rows.
+
+**Status:** nothing is owner-accepted, and nothing is committed.
+
+## Image and document import accuracy (2026-11-10)
+
+The owner's request "Complete Image and Document Import Accuracy". The product review (`product-strategy-agent`) recommended:
+- reject reading the product name and brand by OCR;
+- flag what the schema can't store, never force it into a field;
+- treat 0 wrong values as the deciding measure.
+
+A recommendation is not approval. No migration, no new dependency, no paid AI. Full results:
+- `docs/IMAGE_IMPORT_ACCURACY_REPORT.md`
+- `docs/WORKOUT_IMPORT_ACCURACY_REPORT.md`
+
+**Confirmed defects fixed (each has a regression test that fails on the old code):**
+
+| ID | Area | Severity | Summary |
+|---|---|---|---|
+| IMG-N1 | Label OCR | High (fail-open) | "g5kcal" (95 kcal) gave 5 kcal: a number glued to letters is no longer an amount |
+| IMG-N2 | Label OCR | Medium | "kcal" read as "keal" lost calories; the unit spelling is accepted, the number never changed |
+| IMG-N3 | Label OCR | Low | "Energi" rows and "Per: 100ml" headings recognized |
+| IMG-N4 | Label OCR | Medium | kcal on the line after kJ (UK cans) joined to the energy row |
+| IMG-N5 | Label review | Medium (UX) | Raw OCR text no longer shown beside unreadable values or quoted in reasons |
+| A3 | Food search | Low | A barcode is never said to be searched in USDA |
+| A5 | Diary | Low | Quantity rounded to its stored precision before computing; a meal-only edit keeps stored nutrients |
+| L5 | Custom foods | Low | "100 g (100 g)" serving names |
+| D2 wording | Label review | Low | Shorter reason for a line with more values than columns |
+| WI-D1–D8, D10–D14 | Workout import | High to low | Day titles, DOCX order, set ranges, instruction lines, AMRAP, "Day 1: …", CSV headers, section rows, pyramids, weight ranges, %, rest |
+| WI-D9, D15, NOISE | Workout review | Medium/low (UX) | Silent truncation, false "Added", OCR fragments and an OCR program name |
+
+**Measured:**
+- **Workout corpus (172 exercises):** found 157 → 162; extra rows 9 → 3; correct day 136 → 150; 0 wrong sets, reps, weights or library matches, before and after.
+- **Labels:** synthetic package scenes give 0 wrong values, 37% recall (upper bound), and 6 of 6 non-labels rejected. **Real photos: 1 of 174 reference values read (0 wrong).** The free OCR can't reach acceptable accuracy on real photos.
+
+**Not fixed (reported):**
+- WI-D16, idempotent retry after a lost response;
+- WI-D17, XLSX first sheet only;
+- garbled OCR names shown as rows (never auto-matched);
+- A6 (needs a provider-side change).
+
+**Owner decisions:**
+- a measured trial of the existing Claude label reader on the 21 real photos (estimated under $1);
+- other OCR engines (new dependencies);
+- storing supersets, timed sets or sodium (migrations).
+
+**Test notes:**
+- `label-pdf` failed once in 3 runs on a WebKit prefetch race ("Fetch API cannot load …/feedback?…_rsc=… due to access control checks"), unrelated to these changes; it passed twice on re-run.
+- Specialist agents can't edit this worktree (a file-access hook), so the main session made the changes.
+
+**Status:** all FIXED / PENDING INDEPENDENT REVIEW. Nothing is owner-accepted, and nothing is committed.
 
 ## Consolidated owner fixes, round 3 (2026-11-09): UI-06B, UI-05B, UI-05C, UI-10, GYM-01, UI-11, UI-12, UI-09
 
@@ -295,3 +557,137 @@ The Improved/Down/Matched/Baseline badges and the Exercise progress cards are un
 - A workout's program in Progress is its plan's *current* program.
 - A day taken out of the active program stays on the schedule, flagged, until removed.
 - A program with more than 7 days gets no suggested weekday for its 8th day onwards; the person can add one.
+
+## Food Architecture V2.6.1 (2026-11-10): defects found and fixed while building it
+
+**Full report:** `docs/qa-evidence/CR-0013/REVIEW_RESPONSE.md`. Uncommitted, not owner-accepted.
+
+| ID | Severity | Defect (verified in code) | Status |
+|---|---|---|---|
+| FOOD-261-1 | Medium (a wrong logged amount) | A provider refresh updates a cached food's serving amount in place, under the same serving id. A save made after the person opened the food silently logged the new grams | **FIXED / PENDING REVIEW:** saves are bound to the revision shown. A change gives 409 `food_changed`, and the dialog reloads in place showing what changed |
+| FOOD-261-2 | Medium (lost edits) | An edit from an older tab silently overwrote a newer edit | **FIXED / PENDING REVIEW:** an optional `expectedVersion`, checked atomically; a retried own edit still succeeds |
+| FOOD-261-3 | Low | An edit that only changed the quantity re-read the serving's *current* grams | **FIXED / PENDING REVIEW:** the same serving keeps its logged grams |
+| FOOD-261-4 | Low | Barcodes weren't check-digit validated, so a mistyped code was sent to the provider | **FIXED behind `FOOD_RESOLVER_V2`** (off by default). It includes UPC-E. A person's own codes are unchanged |
+| FOOD-261-5 | Test data | The stub provider's barcodes (3017624010966, 8800000000103, 1234567890123, 8800000000127) and some fixtures have invalid check digits | **OPEN:** must be moved to valid GTINs, with no assertion loosened, before the flag is turned on |
+
+## CR-0014 (2026-11-10): barcode and manual search finished
+
+**Full report:** `docs/qa-evidence/CR-0014/REVIEW_RESPONSE.md`; results: `docs/qa-evidence/CR-0014/FOOD_ACCEPTANCE_MATRIX.md`. Uncommitted, not owner-accepted. FOOD-261-5 above is now fixed.
+
+| ID | Severity | Defect (how it was confirmed) | Status |
+|---|---|---|---|
+| FOOD-261-5 | Test data | The stub provider's barcodes had invalid check digits, so nothing could be tested with `FOOD_RESOLVER_V2` on | **FIXED / PENDING REVIEW:** every stub code is a valid GTIN (3017624010961, 1234567890128, 8800000000015/022/107/114/121, 0000000000505, 0000000000604); generated codes get a computed check digit; codes meant to be invalid stay invalid (3017624010962). No assertion loosened |
+| CR14-1 | High (behind the flag) | With `FOOD_RESOLVER_V2` on, an unknown barcode answered 503 "unavailable" instead of 404, and a person's rate limit lost its 429 and Retry-After. The resolver only understood `ExternalFoodError`, but the existing lookup throws `HttpError` (found by running the barcode suites with the flag on) | **FIXED / PENDING REVIEW:** the provider's own error is kept and answered exactly as the legacy route does (404, 429, 502, 503, 504) |
+| CR14-2 | Medium (blocked saving) | After "changed in another tab" (409 `stale_edit`), the edit dialog kept the old version, so **every** later save was refused until it was closed (code review, then browser) | **FIXED / PENDING REVIEW:** the dialog reloads the entry in place and the next save is bound to the current version |
+| CR14-3 | Medium (wrong saved amount) | After a provider refresh changed a serving's grams, the edit dialog listed two servings with the same label; picking the refreshed one saved the **old** grams while showing the new (code review, API test) | **FIXED / PENDING REVIEW:** a serving changed in an edit is bound to the food's revision (`expectedRevision`, 409 `food_changed` if it has changed) and saved at the amount shown; only a serving the person changed is sent; the logged one is labelled "as logged" |
+| CR14-4 | Low | `serving_removed` didn't reload the food in place (amount sheet and edit dialog) | **FIXED / PENDING REVIEW:** both reload the current servings and say what changed; nothing is saved |
+| CR14-5 | Low | When the chosen serving disappeared, the quantity stayed the same number but became grams (1 serving became 1 g) | **FIXED / PENDING REVIEW:** the amount is converted to grams (or ml), and shown |
+| CR14-6 | Medium (stale data unmarked) | A provider record past the cache age, kept through an outage, was shown without a warning | **FIXED / PENDING REVIEW:** `FoodDto.stale` and `fetchedAt`; a "may be out of date … last updated N days ago" warning on the scanner card, the choose list and the amount sheet; never chosen automatically |
+| CR14-7 | Medium (feature broken) | Camera scanning of **UPC-E** never worked with the app's own reader: it gives the expanded 13-digit code, which `productCode` refused (found by the real-browser camera test) | **FIXED / PENDING REVIEW:** an expanded code is accepted and check-digit validated; unit test with the reader's real output |
+| CR14-8 | Low (UX) | The barcode flow linked to the deferred label reader even where it isn't set up (a dead end) | **FIXED / PENDING REVIEW:** shown only where label scanning is set up |
+| CR14-9 | Hardening | The scanner had no guard against an earlier lookup's late answer replacing a later one. Not reachable through today's screen (the camera and inputs are hidden while looking up), so not a confirmed defect | Guard added (latest lookup wins) |
+| CR14-10 | Medium (UX) | On a phone, the barcode choose list clipped a long record name, hiding its source and kcal (found by reviewing the run's screenshots; my check had only tested the page width) | **FIXED / PENDING REVIEW:** each choice wraps (name and brand; source and per-100 values; "May be out of date"); the check now verifies what a person can see |
+| CR14-11 | Low (UX) | After an edit was refused, the notice read "Now: 120 × g (120 g)" | **FIXED / PENDING REVIEW:** written as the diary writes it ("Now: 120 g, Breakfast.") |
+| CR14-T1 | Test (my error, caught) | My fixture swap made the barcode suite's deliberately invalid code valid; the suite failed with the flag on | **FIXED:** restored to an invalid code before any result was claimed |
+
+**Reviewed, no defect found:** the timestamp edit protection. The update is atomic (`updateMany … where updatedAt`), so two concurrent edits from the same version can't both win (tested: exactly one 200 and one 409). Its only theoretical weakness, two writes in the same millisecond, can't happen through the API (each edit is a separate HTTP round trip after the previous one's answer), so it isn't changed. The explicit `editVersion` column stays in the postponed migration.
+
+## CR-0015 (2026-11-10): database-first food lookup
+
+**Full report:** `docs/qa-evidence/CR-0015/REVIEW_RESPONSE.md`; measurements: `docs/qa-evidence/CR-0015/CACHE_PERFORMANCE_REPORT.md`. Uncommitted, not owner-accepted. Every problem below was confirmed by measurement (exact provider-request counts on the isolated QA environment) or by a unit test, before it was fixed.
+
+| ID | Severity | Problem (how it was confirmed) | Status |
+|---|---|---|---|
+| CR15-1 | Medium (cost) | Concurrent lookups of one uncached barcode, or opens of one uncached USDA record, each called the provider (measured: 6 requests for 6 lookups) | **FIXED / PENDING REVIEW:** one request per record at a time, shared; the database is checked again inside it. Measured: 6 → 1 |
+| CR15-2 | Medium (cost) | A barcode typed in the search box always called Open Food Facts, never the saved record (measured: 2 requests for 2 searches) | **FIXED / PENDING REVIEW:** answered from PostgreSQL by any GTIN form; else asked once and stored. Measured: 2 → 0 |
+| CR15-3 | Medium (cost; flag off, the default) | A 12-digit UPC cached under its 13-digit form (as Open Food Facts keys it) was asked for again on every lookup; a UPC-E sent to the API got a wrong 404 (measured: 1 request each time) | **FIXED / PENDING REVIEW:** a cached record is found by any form of its GTIN, if exactly one matches (several: none is chosen). Measured: 1 → 0 |
+| CR15-4 | Low (cost) | A barcode Open Food Facts doesn't have was asked again on every lookup (measured: 3 + 1 requests) | **FIXED / PENDING REVIEW:** remembered for 15 minutes (only a real "not found"; never an error). Measured: 3 + 1 → 1 + 0 |
+| CR15-5 | Low (fairness) | Someone who joined another person's in-flight search got that person's own rate-limit refusal (code review; unit test) | **FIXED / PENDING REVIEW:** they make their own attempt; provider failures are still shared |
+| CR15-6 | Low (resilience) | A search during an outage offered nothing, although records were saved in PostgreSQL (measured) | **FIXED / PENDING REVIEW:** saved records matching every word are offered, labelled "Saved earlier in this app … these aren't every match", stale ones marked |
+| CR15-7 | Low (efficiency) | The search re-looked up the ids of results already read from PostgreSQL, and overwrote them (unit test) | **FIXED / PENDING REVIEW:** only results without an id are looked up |
+
+**Known limits, not defects:** the search cache and the negative cache are in memory, per server process: a restart empties them (measured: the first search after a restart asks the providers). Single-flight is per process. Both need shared storage (a migration or a new service) to go further, and neither was in scope.
+
+## Phone preview (2026-11-10)
+
+**Full report:** `docs/qa-evidence/PHONE-PREVIEW/README.md`. Uncommitted, not owner-accepted.
+
+| ID | Severity | Defect (how it was confirmed) | Status |
+|---|---|---|---|
+| PHONE-1 | High (on a phone, behind any HTTPS proxy) | Signed out, a protected page redirected to `https://localhost:<port>/login`: the middleware built it from the server's own listening address (HTTPS preflight through a local Tailscale Serve stand-in). The home-screen app starts at `/dashboard`, so it would have hit this signed out | **FIXED / PENDING REVIEW:** the redirect goes to `APP_ORIGIN` + `/login` (configuration, never a header); unchanged without `APP_ORIGIN`. 4 unit tests; preflight 9/9; 8 guarded suites pass |
+| DOC-ORIGIN | Low (docs) | The guide's phone note said "start the server with `--origin`" without naming the script; `demo-server.cjs` has no `--origin` (it's `review-server.cjs`'s) | **CORRECTED** (appended to the guide) |
+
+## PHONE-2 (2026-11-10): "Incorrect email or password" on the iPhone
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| PHONE-2 | Low (test setup, not an app defect) | The QA account exists in `fitdb_test_isolated`, onboarded, with no lock. Its stored argon2id hash matched the file's password, and that password signed in through the real Tailscale address (200). The iPhone's attempts were refused because the password typed didn't match: a 25-character random mixed-case string is error-prone on a phone keyboard. After 5 misses, the throttle spaces attempts (up to 30 s; "Too many attempts. Try again later.") | **RESOLVED:** this account's password was changed through the app's own change-password endpoint to lowercase words and digits (easy to type), and the git-ignored file updated. Verified: hash matches the new one, not the old; API sign-in 200; WebKit at iPhone size signs in through the form. `--create-account` now makes passwords of that kind |
+
+## CR-0018 (2026-11-10): real iPhone feedback
+
+**Full report:** `docs/qa-evidence/CR-0018/REVIEW_RESPONSE.md`. Uncommitted, not owner-accepted. "Browser re-check pending" means the fix passes unit tests but this round's build hasn't been run in a browser yet (see the report).
+
+| ID | Severity | Finding (how it was confirmed) | Status |
+|---|---|---|---|
+| CR18-P0 | High (wrong calories for that package) | Halo Top "Light Ice Cream Vanilla Flavored", Open Food Facts `0858089003050`: the record says 1 serving = 85 g = 90 kcal (105.882 kcal/100 g); the owner's package says 87 g = 100 kcal. The diary's 3 × 85 g = 270 kcal is the record's own arithmetic, done correctly. **Provider data differs from the package; not an arithmetic defect.** The photographed container wasn't available here, so that it carries this barcode is UNVERIFIED (the entry came from a scan). Logged twice (two separate Adds, 20 s apart) | **Root cause confirmed.** No entry changed. Correction path: P1 |
+| CR18-P1 | High (no way to fix it) | There was no way to correct a record against the package: the custom food started empty, with no container serving, preview, or choice to save without logging | **FIXED / PENDING REVIEW**: "Create your own version", prefilled from the record, with a container serving and a live preview; save, or save and log. Unit and API tests pass; browser re-check pending |
+| CR18-P2a | Low (UX) | Serving shown as "1 serving · 1 serving (85 g)" (Open Food Facts' text already starts "1 serving") | **FIXED / PENDING REVIEW** (display only; stored names unchanged) |
+| CR18-P2b | Medium (UX) | Diary row "3 × 1 serving · 1 serving (85 g)": no total amount or per-serving kcal | **FIXED / PENDING REVIEW**: "3 × 1 serving (87 g) = 261 g · 100 kcal each" |
+| CR18-P2c | Medium (missing unit) | No fluid ounces for foods measured in ml | **FIXED / PENDING REVIEW**: fl oz (29.574 ml) for ml foods only; never g↔ml |
+| CR18-P3 | Medium (missing behaviour) | No swipe to edit or delete diary rows | **FIXED / PENDING REVIEW**: swipe-left Edit/Delete, delete always confirmed, inert while closed |
+| CR18-P4 | **High (silent data loss)** | A three-column plan (PUSH \| PULL \| FULL BODY) was read across the page. Text PDF: 1 day, 5 lines each joining three exercises, matched to the first, so **10 of 15 exercises were silently lost**. PNG, JPEG and scanned PDF: 1 day, the bench press lost, 3 fragments offered as exercises. Reproduced in a browser on build `MKwwasWz63eLIr8HDkAMc` | **FIXED / PENDING REVIEW**: read column by column from PDF positions or OCR word boxes. Unit tests and the real recognizer pass; browser re-check pending |
+| CR18-P5 | Medium (UX) | Unreadable OCR fragments were listed with "Add as an exercise" beside each | **FIXED / PENDING REVIEW**: closed "Technical details", nothing addable. Library names without sets are offered separately; "Add an exercise" per day; poor-read message with manual entry |
+| CR18-P6 | Medium (UX) | The barcode camera was a 4:3 picture inside a sheet (358 × 268 px on a 390 px phone) | **FIXED / PENDING REVIEW**: full screen with safe areas, guide, state, close, typed entry. Reading logic unchanged. Physical iPhone: BLOCKED (owner) |
+| CR18-P7 | n/a (proposal) | Calorie calculator removed in 4.0.1 (Decision 9) | **PROPOSAL ONLY**: `docs/qa-evidence/CR-0018/CALORIE_CALCULATOR_PROPOSAL.md`. Not implemented |
+| CR18-ORIG | Info | The owner's original three-column plan isn't on this PC (Desktop, Downloads and Pictures checked by name and date only). A synthetic plan of the same layout is the fixture | Supply it locally for a real-file check |
+
+### CR-0018: defects found while verifying (2026-11-10)
+
+| ID | Severity | Finding (how it was confirmed) | Status |
+|---|---|---|---|
+| CR18-V1 | Medium (my regression, never shipped) | **Fast swipe left the row shut.** The release step read the drawn position, which is React state, so a flick that ended before a redraw snapped closed. Found in WebKit, whose test events arrive within ~10 ms: a WebKit probe tracing the row's transform opened 1–2 of 3 | **FIXED / PENDING REVIEW**: the release step uses the gesture's last position. Probe: 4 of 4 open |
+| CR18-V2 | Medium (my regression, never shipped) | **A photo chosen while the camera was failing could be lost.** The full-screen view had its own copy of the photo input, which was replaced when the camera failed. Found by `barcode` with the flag on: WebKit's photo was never looked up | **FIXED / PENDING REVIEW**: one photo input stays mounted across both, with a label in each place |
+| CR18-V3 | Low (my regression, never shipped) | **Hidden swipe actions used `inert`,** which clashed with the hardening check that no sheet leaves `inert` behind (9 ≠ 0) | **FIXED**: hidden with `visibility` instead |
+| CR18-V4 | Low (my regression, never shipped) | **The full-screen scanner's wrapper had no height,** so `barcode-scan` read as hidden | **FIXED**: a status line behind the camera ("The camera is open full screen …") |
+| CR18-V5 | Low (test) | **New ux-e2e checks typed or swiped before WebKit hydrated the page,** so React reset the typed input and dropped early pointer moves. A person can't act within milliseconds of load | **FIXED in the test**: it waits for hydration and an idle network |
+| CR18-V6 | Low (harness) | **The scratch script's WebKit sign-up fails over `http://localhost`.** The production session cookie is `Secure` and WebKit drops it over plain HTTP | **Not an app defect** (the iPhone uses HTTPS). WebKit is covered by the guarded suites, which inject a non-Secure cookie |
+| CR18-SEC | Medium (process) | **The sign-up link path could put live tokens into an agent's transcript.** The first `--open-signup` printed links to any output, and the owner's doc said "ask Claude Code" (security review) | **FIXED**: links print only to an interactive terminal (otherwise the file location and a masked address); the doc says never paste a link into Claude Code or ChatGPT. Two throwaway test addresses were used to prove the path, never completed, and expire within 24 h |
+
+### CR-0018 reconciliation (2026-11-10): incorrect provider nutrition
+
+| ID | Severity | Finding (how it was confirmed) | Status |
+|---|---|---|---|
+| CR18-LABNE | High (wrong values, no warning) | **The provider's record is wrong.** Labne Kefir Cheese, Open Food Facts 0603608000931, stores 6.667 kcal per 100 g with 20 g of fat (about 180 kcal of fat alone), and has no serving. Open Food Facts flags it itself (`energy-value-in-kcal-does-not-match-value-computed-from-other-nutrients`). Our normalization stored it unchanged (unit test), and the 30 g figures (2 kcal, 1 g, 2 g, 6 g) are faithful. So the cause is the provider, not our normalization or the UI. Confirmed by: the cached row in `fitdb_test_isolated`, the provider fetched directly, and a browser run | **Root cause found.** Now flagged, with "Nutrition incorrect?" → your own version, or report it. The record isn't changed |
+| CR18-NOWARN | High | Nothing warned when a record's calories contradicted its macros | **FIXED / PENDING REVIEW.** A consistency check (protein and fat only; never reading a missing value as 0) runs on details, search and barcode results |
+| CR18-NOEDIT | Medium | The person's own foods couldn't be edited; the only way to fix one was to delete and recreate it | **FIXED / PENDING REVIEW.** PATCH, bound to the revision; diary snapshots kept |
+| CR18-SILENT | Medium | With the flag off, the barcode route silently chose the person's own food, and hid the provider's | **FIXED / PENDING REVIEW.** One shared rule for both resolvers: offered and labelled, none chosen |
+| CR18-I1 | Medium (my regression, never shipped) | Independent test: a retried create with `servingsPerContainer: 1` was refused (409) | **FIXED.** The retry is compared against what was actually created (no container serving) |
+| CR18-I2 | Medium (my regression, never shipped) | Independent test: a food whose own serving is named "1 container" never counted as "already saved", on retry or on a repeated edit | **FIXED.** The container lookup excludes the default serving |
+| CR18-I3 | **High** (my regression, never shipped) | Independent test: the revision didn't cover the barcode or the version link. A stale tab could silently revert a barcode edit, and two barcode-only edits both won | **FIXED.** The person's own foods' revision includes them; provider revisions are unchanged |
+| CR18-I4 | Medium (my regression, never shipped) | Independent test: create and edit disagreed on keeping the version link, so an edit that changed nothing unlinked it | **FIXED.** The link (where the food came from) is never dropped automatically |
+| CR18-OBS | Low (existing behaviour) | Independent test: an older client that re-chooses an entry's serving **without** a revision, after the food's serving changed size, gets the new size at the entry's own per-100 values | **Unchanged** (the V2.6.1 compatibility path). This app always sends the revision and gets 409 `food_changed` |
+| BUG-01 (restated) | High | Nutrition-label photo reading: **2 of 7 values** on the owner's photo, 0 wrong | **UNRESOLVED, not fixed.** Not used for corrections |
+
+## CR-0020 (2026-11-10): consolidated review
+
+| ID | Severity | Problem | Status |
+|---|---|---|---|
+| CR20-D1 | Medium | With the flag off (the default outside isolated QA), the barcode route and the food search matched the person's own foods by the typed barcode only. A corrected version saved with Open Food Facts' 13-digit code wasn't offered when the package's 12-digit UPC-A was scanned, so the record was shown alone | **FIXED / PENDING REVIEW.** Every GTIN form of a valid code (`ownBarcodeForms`), on both routes and in search; any other code only as typed. Unit and API tests, both flags |
+| CR20-D2 | Medium | Editing your own food, changing its serving size kept the old size's per-serving values, so its per-100 g values changed silently | **FIXED / PENDING REVIEW.** Untyped values are cleared with a notice, and restored if the size is put back (the rule corrected versions already had). Browser test, three engines |
+| CR20-D3 | Low | No way in the app to delete your own food (the API existed) | **FIXED / PENDING REVIEW.** "Delete this food" in the edit sheet, confirmed; the diary keeps its entries. The API also refuses to delete a seeded demo food now, as it refused to edit one |
+| CR20-D4 | Low (QA tool) | The phone preview's banner said sign-up links "are printed here" when they weren't | **FIXED.** Wording only |
+| CR20-R1 | Reporting | The CR-0018 and CR-0019 reports, and the BUG-01 restatement above, gave label reading as "2 of 7" on the owner's photo. CR-0012 had already measured 6 of 7 | **CORRECTED.** Re-measured in CR-0020: 6 of 7, 0 wrong |
+| BUG-01 (CR-0020) | High | Label photo reading: 6 of 7 on the owner's photo (serving size left for the person); 37 of 304 values on 52 development photos, 0 wrong; the reader (tesseract.js) is the limiting stage | **PARTIAL, not fixed.** Needs the owner's decision on a stronger reader (CR-0012 §5) |
+| CR20-T1 | Low (test only) | The hardening suite depended on the system date: a run across midnight logged on one day and read the next one's empty diary (`0 !== 7`) | **FIXED.** The suite fixes its day once and reads that day and the next; proven by starting it on yesterday (`E2E_START_DAY_OFFSET=-1`); both flags pass. Seven other suites have the same pattern: `docs/OUTSTANDING_REQUIREMENTS_REGISTER.md` PD-4 |
+| CR20-X2 | Medium (latent) | The exercise picker and the import review load at most 200 exercises, then search on the device, so exercises past the 200th silently vanish from both | **OPEN.** `docs/OUTSTANDING_REQUIREMENTS_REGISTER.md` X-2 |
+| CR20-X2 (update) | Medium (latent) | The 200-exercise cap | **FIXED / PENDING REVIEW (2026-11-11).** The list without a search is complete; a server search stays bounded. API test: 205 own exercises all returned, never another person's |
+| CR20-U1 | Medium (found before release) | At phone width the new equipment filter squashed the picker's search box to a few pixels; the page-width check passed because the dialog clipped it. Found by screenshot | **FIXED.** The search keeps the row, the filter a fixed width beside it; re-checked by screenshot at 390 px |
+| CR20-U2 | Low (found before release) | An exercise added by hand said "The plan says “”; you chose …", and the summary listed empty plan text | **FIXED.** Rows added by hand say "You chose …" and aren't set out against plan text |
+| CR20-U3 | Low (ranking) | Picker search for "back cable" listed Cable Kickback first ("back" inside "Kickback") | **FIXED.** Words found only inside another word rank after name and label matches; unit test |
+
+| CR21-F1 | Medium | Manual builder: removing every day left no way to add one (only a reload) | **FIXED / PENDING OWNER REVIEW (CR-0022).** An "Add a day" card shows when no day is left; browser test in `e2e-workout-import.cjs` |
+| CR21-F3 | Low → fixed | A "new exercise" named like an existing one (any case) was saved as the existing one, with its muscle and equipment, not the person's | **FIXED (CR-0022).** Refused with 409 `exercise_exists`, naming the existing one; flagged in the review before Save; the same new name twice with different values is 400. API and browser tests |
+| CR22-R1 | Medium (found in independent review, pre-existing) | Prisma's case-insensitive `equals` is SQL ILIKE, so `_` and `%` were wildcards: "Lat%" matched Lat Pulldown (verified read-only). An import's new exercise "Lat_Pulldown" would have been saved as Lat Pulldown; creating "Lat%" was refused as a duplicate | **FIXED (CR-0022).** Database rows are only candidates, confirmed by the same name ignoring case (`sameNameIgnoringCase`), in the import save and in `POST /api/exercises`. API test |
+| CR22-R2 | Low (independent review, pre-existing) | `ABBREVIATIONS["constructor"]` read the object prototype, so a plan or search word "constructor" would throw | **FIXED.** Own keys only (`expansionOf`); unit test |
+| CR22-R3 | Low (found by the expanded library) | Picker search "RDL" also listed Forward Lunge ("fo-rdl-unge"), and listed Dumbbell RDL before Romanian Deadlift | **FIXED.** Abbreviations never match inside words; an alias's exercises keep its own order; unit tests |
+| CR22-T1 | Test only | e2e-gyms clicked the dialog's "Close" by partial name, which now also matched "Close-Grip Bench Press" | **FIXED.** Exact name, in e2e-gyms and e2e-hardening |

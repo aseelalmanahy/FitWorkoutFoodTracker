@@ -7,7 +7,7 @@ import { Button, ErrorText, Field, Select } from "@/components/ui";
 import { Sheet } from "@/components/nutrition/sheet";
 import { ExercisePicker, type ExerciseOption } from "./exercise-picker";
 
-type Alt = { id: string; name: string; equipment: keyof typeof EQUIPMENT_LABELS; reason: "same-pattern" | "used-before"; pattern: string | null; available: boolean };
+type Alt = { id: string; name: string; equipment: keyof typeof EQUIPMENT_LABELS; reason: "same-pattern" | "used-before"; pattern: string | null; available: boolean; needs: string | null };
 type Answer = { planned: { id: string; name: string }; gym: { id: string; name: string; equipmentKnown: boolean } | null; alternatives: Alt[]; machines: { id: string; name: string; kind: string; exerciseId: string | null }[] };
 export type Swapped = { sessionExercise: { id: string; exerciseId: string; gymEquipmentId: string | null; restSeconds: number | null; notes: string | null; exercise: { id: string; name: string; equipment: string } }; planUpdated: boolean };
 
@@ -58,7 +58,10 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
                   className={`w-full rounded-xl border px-3 py-2 text-left ${chosen?.id === a.id ? "border-accent bg-accent-soft" : "border-line"} ${a.available ? "" : "opacity-60"}`}>
                   <span className="font-medium">{a.name}</span>
                   <span className="block text-xs text-muted">
-                    {a.reason === "used-before" ? "You swapped to this before" : `Same movement: ${a.pattern}`} · {EQUIPMENT_LABELS[a.equipment]}{a.available ? "" : " · not listed at this gym"}
+                    {a.reason === "used-before" ? "You swapped to this before" : `Same movement: ${a.pattern}`} · {EQUIPMENT_LABELS[a.equipment]}{a.needs
+                      // CR-0022: equipment a gym's list can't confirm (a Smith machine is filed as Machine): never claimed as there.
+                      ? <span data-testid="swap-needs"> · needs {a.needs}{answer.gym?.equipmentKnown ? ", which this gym's list can't confirm" : ""}</span>
+                      : a.available ? "" : " · not listed at this gym"}
                   </span>
                 </button>
               </li>

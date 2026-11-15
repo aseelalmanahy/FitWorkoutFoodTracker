@@ -41,9 +41,9 @@ export function Sheet({ open, title, locked = false, onClose, children }: { open
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div ref={overlay} className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={locked ? undefined : onClose}>
+    <div ref={overlay} className="sheet-backdrop fixed inset-0 z-[90] flex items-end justify-center bg-black/50 sm:items-center" onClick={locked ? undefined : onClose}>
       <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none sm:rounded-3xl">
+        className="sheet-panel max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none sm:rounded-3xl">
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 className="text-lg font-bold leading-tight">{title}</h2>
           <Button variant="ghost" size="sm" disabled={locked} onClick={onClose}>Close</Button>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { noticeGateOpen, databaseIdentityProblems, isLocalReviewServer, isLocalTestServer, productionConfigProblems, registrationAllowed, registrationIsClosed, accountLinkOrigin, mailStubDir, reviewServerWarnings, REVIEW_MARKER } from "./production-config";
+import { noticeGateOpen, isTailnetPreviewSignup, databaseIdentityProblems, isLocalReviewServer, isLocalTestServer, productionConfigProblems, registrationAllowed, registrationIsClosed, accountLinkOrigin, mailStubDir, reviewServerWarnings, REVIEW_MARKER } from "./production-config";
 import { preflightProblems } from "./production-preflight";
 
 // The real notice is a draft, which closes registration everywhere real. These tests choose its state.
@@ -71,6 +71,7 @@ describe("each condition refuses alone", () => {
     ["test-setting", { SAFETY_DB_URL: "x" }, "safety"],
     ["test-server-flag", { FIT_LOCAL_TEST_SERVER: "1" }, "test flag on a real database"],
     ["test-registration-flag", { FIT_TEST_OPEN_REGISTRATION: "1" }, "open sign-up on a real database"],
+    ["test-registration-flag", { FIT_TAILNET_PREVIEW_SIGNUP: "1" }, "the phone preview's sign-up flag on a real database"],
     ["proxy-hops", { TRUST_PROXY_HOPS: undefined }, "missing"],
     ["proxy-hops", { TRUST_PROXY_HOPS: "0" }, "zero"],
     ["proxy-hops", { TRUST_PROXY_HOPS: "many" }, "not a number"],
@@ -207,6 +208,40 @@ describe("the legal documents", () => {
   ])("a draft can be tested on %s", (_label, env) => {
     expect(noticeGateOpen(env)).toBe(true);
   });
+  describe("CR-0018: the owner's private phone preview may open sign-up, and nothing else", () => {
+    const isolated = url("u:p@127.0.0.1:55434/fitdb_test_isolated");
+    const preview = { NODE_ENV: "production", FIT_LOCAL_TEST_SERVER: "1", FIT_TEST_OPEN_REGISTRATION: "1", FIT_TAILNET_PREVIEW_SIGNUP: "1", DATABASE_URL: isolated, APP_ORIGIN: "https://desktop-abc.tail0example.ts.net" };
+    it("opens with every condition met", () => {
+      expect(noticeGateOpen(preview)).toBe(true);
+      expect(registrationAllowed("owner@example.invalid", preview)).toBe(true);
+    });
+    it.each([
+      ["without the preview flag", { FIT_TAILNET_PREVIEW_SIGNUP: undefined }],
+      ["without the open-registration flag", { FIT_TEST_OPEN_REGISTRATION: undefined }],
+      ["without the test-server flag", { FIT_LOCAL_TEST_SERVER: undefined }],
+      ["on fitdb_test", { DATABASE_URL: url("u:p@127.0.0.1:55434/fitdb_test") }],
+      ["on fitdb_test_other", { DATABASE_URL: url("u:p@127.0.0.1:55434/fitdb_test_other") }],
+      ["on another machine's database", { DATABASE_URL: url("u:p@db.example.invalid:5432/fitdb_test_isolated") }],
+      ["with a host= redirect", { DATABASE_URL: url("u:p@127.0.0.1:55434/fitdb_test_isolated?host=db.example.invalid") }],
+      ["on a public origin", { APP_ORIGIN: "https://app.example.invalid" }],
+      ["on a lookalike origin", { APP_ORIGIN: "https://desktop-abc.tail0example.ts.net.example.invalid" }],
+      ["over plain http", { APP_ORIGIN: "http://desktop-abc.tail0example.ts.net" }],
+      ["with a port", { APP_ORIGIN: "https://desktop-abc.tail0example.ts.net:8443" }],
+      ["with a path", { APP_ORIGIN: "https://desktop-abc.tail0example.ts.net/app" }],
+    ])("stays shut %s", (_label, change: Record<string, string | undefined>) => {
+      const env: Record<string, string | undefined> = { ...preview, ...change };
+      expect(isTailnetPreviewSignup(env)).toBe(false);
+      expect(registrationAllowed("owner@example.invalid", env)).toBe(false);
+    });
+    it("needs https: a loopback http origin with the flags isn't the preview (it's the existing on-this-machine rule)", () => {
+      expect(isTailnetPreviewSignup({ ...preview, APP_ORIGIN: "http://localhost:3410" })).toBe(false);
+      expect(isTailnetPreviewSignup({ ...preview, APP_ORIGIN: "http://127.0.0.1:3410" })).toBe(false);
+    });
+    it("isn't the preview without an origin (that's the existing on-this-machine rule)", () => {
+      expect(isTailnetPreviewSignup({ ...preview, APP_ORIGIN: undefined })).toBe(false);
+    });
+  });
+
   it("a real deployment in development mode refuses startup, as that mode relaxes registration", () => {
     expect(ids({ ...VALID, NODE_ENV: "development" })).toEqual(["node-env"]);
     expect(ids({ ...VALID, NODE_ENV: undefined })).toEqual(["node-env"]);
@@ -332,6 +367,7 @@ describe("the local review server", () => {
     ["stub providers", { FDC_BASE_URL: "http://127.0.0.1:4010/fdc/v1" }, "stub-provider"],
     ["a test-server flag", { FIT_LOCAL_TEST_SERVER: "1" }, "test-server-flag"],
     ["open registration for tests", { FIT_TEST_OPEN_REGISTRATION: "1" }, "test-registration-flag"],
+    ["the phone preview's sign-up flag", { FIT_TAILNET_PREVIEW_SIGNUP: "1" }, "test-registration-flag"],
     ["paid AI", { ANTHROPIC_API_KEY: "k" }, "ai-enabled"],
     ["a published database identity", { EXPOSE_DB_IDENTITY: "1" }, "db-identity"],
     ["a test setting", { FOOD_RATE_LIMIT_MULTIPLIER: "100" }, "test-setting"],
