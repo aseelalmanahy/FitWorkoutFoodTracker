@@ -16,9 +16,10 @@ const BIN = arg("pg-bin", process.platform === "win32" ? "C:\\Program Files\\Pos
 const PORT = Number(arg("port", "55433"));
 const ROOT = path.join(__dirname, "..");
 const exe = (n) => path.join(BIN, process.platform === "win32" ? `${n}.exe` : n);
-const DBS = ["fitdb", "fitdb_review", "fitdb_test", "fitdb_test_other", "fitdb_test_isolated"];
-const FILES = [["FitWorkoutFoodTracker", ".env", "fitdb"], ["FitWorkoutFoodTracker", ".env.test", "fitdb_test"], ["FitWorkoutFoodTracker-review", ".env.review", "fitdb_review"],
-  ["FitWorkoutFoodTracker-review", ".env.isolated", "fitdb_test_isolated"], ["FitWorkoutFoodTracker-release", ".env.review", "fitdb_review"], ["FitWorkoutFoodTracker-release", ".env.isolated", "fitdb_test_isolated"]];
+// Owner decision 2026-11-16: two databases and two logins, nothing else.
+const DBS = ["fitdb", "fitdb_test"];
+// The main folder's two files and a worktree's .env.test: the tool finds every worktree's files itself.
+const FILES = [["FitWorkoutFoodTracker", ".env", "fitdb"], ["FitWorkoutFoodTracker", ".env.test", "fitdb_test"], ["FitWorkoutFoodTracker-ux2", ".env.test", "fitdb_test"]];
 
 const step = (m) => console.log(`  ✓ ${m}`);
 const run = (file, args, env = {}, ok = [0]) => {
@@ -60,7 +61,7 @@ const portFree = (port) => new Promise((resolve) => { const s = net.createServer
       await x(ADMIN, `CREATE DATABASE "${db}" OWNER fit`);
       run(process.execPath, [path.join(ROOT, "node_modules", "prisma", "build", "index.js"), "migrate", "deploy"], { DATABASE_URL: url("fit", fitPw, db) });
     }
-    await x(url("fit", fitPw, "fitdb_review"), `INSERT INTO "Exercise" (id, name, "createdAt", "updatedAt") SELECT 'rehearsal-1', 'Squat', now(), now() WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Exercise' AND column_name = 'updatedAt')`).catch(() => {});
+    await x(url("fit", fitPw, "fitdb"), `INSERT INTO "Exercise" (id, name, "createdAt", "updatedAt") SELECT 'rehearsal-1', 'Squat', now(), now() WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Exercise' AND column_name = 'updatedAt')`).catch(() => {});
     for (const [folder, file, db] of FILES) {
       fs.mkdirSync(path.join(desktop, folder), { recursive: true });
       fs.writeFileSync(path.join(desktop, folder, file), `# stand-in\nDATABASE_URL="${url("fit", fitPw, db)}"\nOTHER_SETTING=kept\n`);
@@ -72,7 +73,7 @@ const portFree = (port) => new Promise((resolve) => { const s = net.createServer
     const tool = path.join(ROOT, "scripts", "local-db-roles.cjs");
     const env = { FIT_ROLES_DESKTOP: desktop, ADMIN_DATABASE_URL: ADMIN, DATABASE_URL: "" };
     const before = run(process.execPath, [tool, "--verify"], { ...env, DATABASE_URL: url("fit", fitPw, "fitdb_test") }, [3]);
-    assert.match(before, /NOT ISOLATED: fit can connect to fitdb_review/);
+    assert.match(before, /NOT ISOLATED: fit can connect to fitdb_test/);
     step("--verify reports today's shape as not isolated (exit 3)");
 
     const applied = run(process.execPath, [tool, "--apply", "--confirm=A4"], env);
@@ -83,29 +84,29 @@ const portFree = (port) => new Promise((resolve) => { const s = net.createServer
 
     // Independent checks, with the logins now in the env files.
     const login = (f, n) => require("node:util").parseEnv(fs.readFileSync(path.join(desktop, f, n), "utf8")).DATABASE_URL;
-    const L = { fit: login("FitWorkoutFoodTracker", ".env"), test: login("FitWorkoutFoodTracker", ".env.test"), review: login("FitWorkoutFoodTracker-review", ".env.review") };
+    const L = { fit: login("FitWorkoutFoodTracker", ".env"), test: login("FitWorkoutFoodTracker", ".env.test"), worktree: login("FitWorkoutFoodTracker-ux2", ".env.test") };
     assert.equal(new URL(L.test).username, "fit_test");
-    assert.equal(new URL(L.review).username, "fit_review");
+    assert.equal(new URL(L.worktree).username, "fit_test", "a worktree's .env.test is found and changed too");
     assert.equal(decodeURIComponent(new URL(L.test).password).length, 32);
     assert.match(fs.readFileSync(path.join(desktop, "FitWorkoutFoodTracker", ".env.test"), "utf8"), /OTHER_SETTING=kept/);
     const swap = (u, db) => { const v = new URL(u); v.pathname = `/${db}`; return v.toString(); };
-    const expect = { fit: ["fitdb"], review: ["fitdb_review"], test: ["fitdb_test", "fitdb_test_other", "fitdb_test_isolated"] };
+    const expect = { fit: ["fitdb"], test: ["fitdb_test"], worktree: ["fitdb_test"] };
     for (const [who, u] of Object.entries(L)) for (const db of DBS) assert.equal(await reaches(swap(u, db)), expect[who].includes(db), `${who} -> ${db}`);
     assert.equal(await reaches(url("fit", fitPw, "fitdb")), false, "the old password is refused");
     step("each login reaches only its own databases; the old password is refused");
     const [owners] = await q(ADMIN, "SELECT json_object_agg(datname, pg_get_userbyid(datdba)) AS o FROM pg_database WHERE datname LIKE 'fitdb%'");
-    assert.deepEqual(owners.o, { fitdb: "fit", fitdb_review: "fit_review", fitdb_test: "fit_test", fitdb_test_other: "fit_test", fitdb_test_isolated: "fit_test" });
-    const [t] = await q(swap(L.test, "fitdb_test_isolated"), `SELECT count(*)::int AS n, count(*) FILTER (WHERE pg_get_userbyid(relowner) <> 'fit_test')::int AS other FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','S')`);
-    assert.ok(t.n > 10 && t.other === 0, `every table and sequence in fitdb_test_isolated is fit_test's (${t.n}, ${t.other} others)`);
-    const status = run(process.execPath, [path.join(ROOT, "node_modules", "prisma", "build", "index.js"), "migrate", "status"], { DATABASE_URL: swap(L.test, "fitdb_test_isolated") });
+    assert.deepEqual(owners.o, { fitdb: "fit", fitdb_test: "fit_test" });
+    const [t] = await q(swap(L.test, "fitdb_test"), `SELECT count(*)::int AS n, count(*) FILTER (WHERE pg_get_userbyid(relowner) <> 'fit_test')::int AS other FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','S')`);
+    assert.ok(t.n > 10 && t.other === 0, `every table and sequence in fitdb_test is fit_test's (${t.n}, ${t.other} others)`);
+    const status = run(process.execPath, [path.join(ROOT, "node_modules", "prisma", "build", "index.js"), "migrate", "status"], { DATABASE_URL: swap(L.test, "fitdb_test") });
     assert.match(status, /up to date/);
-    await x(swap(L.test, "fitdb_test_isolated"), `CREATE TABLE "a4_probe" (id int); DROP TABLE "a4_probe";`).catch(async () => {
-      await x(swap(L.test, "fitdb_test_isolated"), `CREATE TABLE "a4_probe" (id int)`); await x(swap(L.test, "fitdb_test_isolated"), `DROP TABLE "a4_probe"`);
+    await x(swap(L.test, "fitdb_test"), `CREATE TABLE "a4_probe" (id int); DROP TABLE "a4_probe";`).catch(async () => {
+      await x(swap(L.test, "fitdb_test"), `CREATE TABLE "a4_probe" (id int)`); await x(swap(L.test, "fitdb_test"), `DROP TABLE "a4_probe"`);
     });
     step("databases owned per plan; fit_test owns every table and sequence, can create tables (migrations), and Prisma sees the schema up to date");
-    const [cd] = await q(ADMIN, "SELECT json_object_agg(rolname, rolcreatedb) AS c FROM pg_roles WHERE rolname IN ('fit','fit_review','fit_test')");
-    assert.deepEqual(cd.c, { fit: false, fit_review: false, fit_test: true });
-    step("only fit_test may create databases");
+    const [cd] = await q(ADMIN, "SELECT json_object_agg(rolname, rolcreatedb) AS c FROM pg_roles WHERE rolname IN ('fit','fit_test')");
+    assert.deepEqual(cd.c, { fit: false, fit_test: false });
+    step("neither login may create databases");
 
     const verified = run(process.execPath, [tool, "--verify"], { ...env, DATABASE_URL: swap(L.test, "fitdb_test") });
     assert.match(verified, /^ISOLATED/m);
@@ -119,20 +120,20 @@ const portFree = (port) => new Promise((resolve) => { const s = net.createServer
     assert.match(rolled, /A4 ROLLED BACK/);
     for (const [k, v] of Object.entries(original)) assert.equal(fs.readFileSync(path.join(desktop, ...k.split("/")), "utf8"), v, `${k} restored byte for byte`);
     for (const db of DBS) assert.equal(await reaches(url("fit", fitPw, db)), true, `fit reaches ${db} again`);
-    const [back] = await q(ADMIN, "SELECT json_object_agg(datname, pg_get_userbyid(datdba)) AS o, (SELECT count(*)::int FROM pg_roles WHERE rolname IN ('fit_review','fit_test')) AS roles, (SELECT rolcreatedb FROM pg_roles WHERE rolname = 'fit') AS cd FROM pg_database WHERE datname LIKE 'fitdb%'");
+    const [back] = await q(ADMIN, "SELECT json_object_agg(datname, pg_get_userbyid(datdba)) AS o, (SELECT count(*)::int FROM pg_roles WHERE rolname IN ('fit_test')) AS roles, (SELECT rolcreatedb FROM pg_roles WHERE rolname = 'fit') AS cd FROM pg_database WHERE datname LIKE 'fitdb%'");
     assert.deepEqual(back.o, Object.fromEntries(DBS.map((d) => [d, "fit"])));
     assert.equal(back.roles, 0);
     assert.equal(back.cd, true);
-    const [t2] = await q(url("fit", fitPw, "fitdb_test_isolated"), `SELECT count(*) FILTER (WHERE pg_get_userbyid(relowner) <> 'fit')::int AS other FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','S')`);
+    const [t2] = await q(url("fit", fitPw, "fitdb_test"), `SELECT count(*) FILTER (WHERE pg_get_userbyid(relowner) <> 'fit')::int AS other FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','S')`);
     assert.equal(t2.other, 0);
     step("--rollback with the first state: env files byte for byte, fit's password and owners, objects back to fit, new roles dropped");
 
     // Why not REASSIGN OWNED, which the earlier plan used: run in one database, it moves shared objects too.
     await x(ADMIN, "CREATE ROLE a4_demo NOLOGIN");
     await x(url("postgres", adminPw, "fitdb_test"), "REASSIGN OWNED BY fit TO a4_demo");
-    const [hazard] = await q(ADMIN, "SELECT pg_get_userbyid(datdba) AS owner FROM pg_database WHERE datname = 'fitdb_review'");
+    const [hazard] = await q(ADMIN, "SELECT pg_get_userbyid(datdba) AS owner FROM pg_database WHERE datname = 'fitdb'");
     assert.equal(hazard.owner, "a4_demo");
-    step("control: REASSIGN OWNED BY fit, run in fitdb_test, also gave fitdb_review away (why the plan alters each object instead)");
+    step("control: REASSIGN OWNED BY fit, run in fitdb_test, also gave fitdb away (why the plan alters each object instead)");
     console.log("A4 REHEARSAL PASSED");
   } finally {
     if (started) spawnSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { stdio: "ignore", windowsHide: true, timeout: 60_000 });

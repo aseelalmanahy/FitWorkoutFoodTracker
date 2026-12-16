@@ -165,12 +165,69 @@ describe("CR-0015: manual search", () => {
     const where = db.prisma.food.findMany.mock.calls.find((c) => c[0].where.origin)![0].where;
     expect(where).toMatchObject({ userId: null, source: "OPEN_FOOD_FACTS", origin: "off.test" });
   });
-  it("when the provider answers, its results are shown as they are: saved records aren't mixed in", async () => {
+  it("when the provider answers and nothing saved matches, its results are shown as they are", async () => {
     const r = await searchFoods("u1", "milk", ["USDA"]);
     expect(r.localFallback).toEqual([]);
     expect(r.results.USDA.map((i) => i.name)).toEqual(["Milk, whole"]);
-    expect(db.prisma.food.findMany.mock.calls.some((c) => c[0].where.origin)).toBe(false);
   });
+});
+
+describe("owner 2026-11-16: a product scanned once is found by typing its name", () => {
+  /** Saved records for the saved-products lookup (it filters by origin), as PostgreSQL would answer it. */
+  const savedRows = (rows: ReturnType<typeof row>[]) => db.prisma.food.findMany.mockImplementation(async (args: { where: { source?: string; origin?: string } }) =>
+    (args.where.source === "OPEN_FOOD_FACTS" && args.where.origin === "off.test" ? rows : []));
+  it("Open Food Facts' text search doesn't return it, but the saved record is shown, with no extra provider request", async () => {
+    savedRows([row("0012345678905", { name: "Shaved steak", brand: null })]);
+    const r = await searchFoods("u1", "shaved steak", ["CUSTOM", "OPEN_FOOD_FACTS"]);
+    expect(r.errors).toEqual([]);
+    expect(r.localFallback).toEqual([]);
+    expect(r.results.OPEN_FOOD_FACTS).toMatchObject([{ sourceId: "0012345678905", name: "Shaved steak", foodId: "row-0012345678905" }]);
+    expect(fetches).toEqual(["off.test/search"]);
+  });
+  it("a brand typed first that the record doesn't list doesn't hide it: most of the words are enough", async () => {
+    savedRows([row("0012345678905", { name: "Shaved steak", brand: null }), row("0049705310182", { name: "Rotelle", brand: "Market Basket" })]);
+    const r = await searchFoods("u1", "market basket shaved steak", ["OPEN_FOOD_FACTS"]);
+    expect(r.results.OPEN_FOOD_FACTS.map((i) => i.name)).toEqual(["Shaved steak", "Rotelle"]);
+  });
+  it("one or two words must all match: \"greek yogurt\" doesn't bring back every yogurt", async () => {
+    savedRows([row("0001", { name: "Strawberry yogurt", brand: "Acme" }), row("0002", { name: "Greek Yogurt", brand: "Chobani" })]);
+    const r = await searchFoods("u1", "greek yogurt", ["OPEN_FOOD_FACTS"]);
+    expect(r.results.OPEN_FOOD_FACTS.map((i) => i.name)).toEqual(["Greek Yogurt"]);
+  });
+  it("a saved record past the cache age is offered without the stale mark: opening it refreshes it first", async () => {
+    savedRows([row("0012345678905", { name: "Shaved steak", brand: null, fetchedAt: new Date(Date.now() - 40 * DAY) })]);
+    const r = await searchFoods("u1", "shaved steak", ["OPEN_FOOD_FACTS"]);
+    expect(r.results.OPEN_FOOD_FACTS[0]).not.toHaveProperty("stale");
+  });
+  it("only records from the endpoint configured now are looked up", async () => {
+    await searchFoods("u1", "shaved steak", ["OPEN_FOOD_FACTS"]);
+    const where = db.prisma.food.findMany.mock.calls.find((c) => c[0].where.origin)![0].where;
+    expect(where).toMatchObject({ userId: null, source: "OPEN_FOOD_FACTS", origin: "off.test" });
+  });
+  it("a saved record the provider also returned is shown once, and comes before equal matches", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ hits: [
+      { code: "0000000000001", product_name: "Shaved steak", brands: ["Trader Joe's"], nutriments: { "energy-kcal_100g": 150 } },
+      { code: "0012345678905", product_name: "Shaved steak", brands: ["Store"], nutriments: { "energy-kcal_100g": 160 } },
+    ], count: 2, page: 1, page_size: 40, page_count: 1, took: 1, timed_out: false, is_count_exact: true, debug: { query: {} } })));
+    savedRows([row("0012345678905", { name: "Shaved steak", brand: "Store", kcalPer100: new Prisma.Decimal(160) })]);
+    const r = await searchFoods("u1", "shaved steak", ["OPEN_FOOD_FACTS"]);
+    expect(r.results.OPEN_FOOD_FACTS.map((i) => i.sourceId)).toEqual(["0012345678905", "0000000000001"]);
+  });
+  it("a saved packaged product with every typed word goes first, above records named exactly as typed", async () => {
+    const hit = (code: string) => ({ code, product_name: "Diet Coke", brands: ["Coca-Cola"], nutriments: { "energy-kcal_100g": 0.4, proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0 } });
+    vi.stubGlobal("fetch", vi.fn(async () => json({ hits: ["0000000000001", "0000000000002", "0000000000003"].map(hit), count: 3, page: 1, page_size: 40, page_count: 1, took: 1, timed_out: false, is_count_exact: true, debug: { query: {} } })));
+    savedRows([row("0049000028911", { name: "Diet Coke Soft Drink", brand: "Coca-Cola" })]);
+    const r = await searchFoods("u1", "diet coke", ["OPEN_FOOD_FACTS"]);
+    expect(r.results.OPEN_FOOD_FACTS[0].sourceId).toBe("0049000028911");
+  });
+  it("when the saved-products lookup fails, the provider's answer is still shown", async () => {
+    db.prisma.food.findMany.mockImplementation(async (args: { where: { origin?: string } }) => { if (args.where.origin) throw new Error("db down"); return []; });
+    const r = await searchFoods("u1", "milk", ["USDA"]);
+    expect(r.results.USDA.map((i) => i.name)).toEqual(["Milk, whole"]);
+  });
+});
+
+describe("CR-0015: manual search, continued", () => {
   it("a cached search expires after its time (USDA: 6 hours), and is then asked again", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await searchUsda("milk", "u1", 50);

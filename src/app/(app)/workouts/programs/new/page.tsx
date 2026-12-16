@@ -12,11 +12,14 @@ export const metadata = { title: "New program" };
  * finish. Build the days here, group workouts already saved (the earlier page, unchanged), or import a file.
  * CR-0029 (owner): each choice goes straight to its action. "Import from a file" opens the file chooser itself, and
  * "Group" is shown only when there are individual plans to group.
+ * CR-0030: "Build my program" (the guided builder from ready-made programs) comes first.
  */
 export default async function NewProgramPage() {
   const { user } = await requireProfile();
   const singles = await prisma.workoutTemplate.count({ where: { userId: user.id, programId: null } });
   const choices = [
+    // CR-0030: the guided builder, from the ready-made programs.
+    { href: "/workouts/programs/new/template", title: "Build my program", body: "Pick your days and a split. You get a ready list of exercises and can change anything before you save.", testId: "new-program-template" },
     { href: "/workouts/programs/new/build", title: "Build the days here", body: "Name the program, add its days (Push, Pull, Legs…) and choose each exercise from the library, with its sets, reps, weight and rest.", testId: "new-program-build" },
     ...(singles > 0 ? [{ href: "/workouts/programs/new/group", title: "Group workouts you already have", body: `Tick which of your ${singles} individual plan${singles === 1 ? "" : "s"} are days of one program, in order.`, testId: "new-program-group" }] : []),
   ];

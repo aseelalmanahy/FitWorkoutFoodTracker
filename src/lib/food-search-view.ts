@@ -12,6 +12,8 @@ export const MIN_QUERY_LENGTH = 2;
  * My foods, a query on this app's own data, starts at two.
  */
 export const MIN_EXTERNAL_QUERY_LENGTH = 3;
+/** The pause after the last keystroke before searching (owner, 2026-11-16: 500 ms spent the allowance mid-word). */
+export const SEARCH_PAUSE_MS = 900;
 
 export const FILTERS: { v: Filter; label: string; description: string }[] = [
   { v: "ALL", label: "All sources", description: "Search across the available sources." },

@@ -1,5 +1,14 @@
 # Phase 4.0.0a: Test-Target Guard
 
+> **One test database (owner decision, 2026-11-16):** local test runs and the phone preview use exactly one database, **`fitdb_test`** (`.env.test`). It's permanent and shared. `fitdb` is development data and is never a test target. `scripts/run-guarded-suites.cjs` refuses any other target, including `fitdb_test_isolated`, which is retired for routine runs.
+>
+> Isolation inside the shared database works like this:
+> - every test makes its own uniquely named users and records, and removes only those;
+> - a test never removes or changes a cached provider food that its stub didn't make;
+> - one guarded run happens at a time (the runner's lock).
+>
+> No test creates, resets, truncates or drops a database. Migrations reach `fitdb_test` only with the owner's approval. The two cross-database suites also read `fitdb_test_other`, and run only when it carries its own test marker.
+
 > **Synchronization note (2026-11-09):** Status update: this guard was **merged to `main` at `56606ee`** (TD-07). The status line below is from before the merge.
 
 Stops automated tests from writing to anything other than a designated local test database, through a marked local server. It's test-environment hardening, so product behaviour doesn't change. Application code and the Prisma schema are untouched.

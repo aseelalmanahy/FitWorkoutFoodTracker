@@ -1,5 +1,5 @@
 // A4 (SEC-04): one PostgreSQL role per local environment, each able to connect to and write only its own databases.
-//   node --env-file=.env.isolated scripts/local-db-roles.cjs --verify            read only: the access matrix as it is
+//   node --env-file=.env.test scripts/local-db-roles.cjs --verify                read only: the access matrix as it is
 //   node scripts/local-db-roles.cjs --plan                                     read only: what --apply would change
 //   node scripts/local-db-roles.cjs --apply    --confirm=A4                     with the owner's A4 approval
 //   node scripts/local-db-roles.cjs --rollback --confirm=A4 --state=<file>     undoes --apply, from its saved state
@@ -7,10 +7,11 @@
 // the owner (postgresql://postgres:<password>@127.0.0.1:5432/postgres) and never written or printed. --verify uses the
 // DATABASE_URL of the env file it's given.
 //
-// The plan:  fit         fitdb only (no longer allowed to create databases)
-//            fit_review  fitdb_review, fitdb_restore_check
-//            fit_test    fitdb_test, fitdb_test_other, fitdb_test_isolated, fitdb_test_isolated_other (creates databases,
-//                        as local-db.cjs --init does)
+// The plan (owner decision 2026-11-16: two databases, two logins, nothing else):
+//            fit         fitdb only: development
+//            fit_test    fitdb_test only: every test run and the phone preview
+//            Neither may create databases. The env files are found in every FitWorkoutFoodTracker* folder on the
+//            Desktop (all the worktrees): each .env naming fitdb, and each .env.test naming fitdb_test.
 // For each database that exists: PUBLIC loses CONNECT and TEMPORARY, its role gets them and becomes its owner, and
 // every object in it that `fit` owns is given to that role one by one. Not REASSIGN OWNED: it also moves shared
 // objects, so run in one database it would hand every other database `fit` owns to that role.
@@ -25,21 +26,19 @@ const { parseEnv } = require("node:util");
 const refuse = (m) => { console.error(`REFUSED (nothing was changed): ${m}`); process.exit(4); };
 const PLAN = Object.freeze({
   fit: Object.freeze({ databases: ["fitdb"], createdb: false }),
-  fit_review: Object.freeze({ databases: ["fitdb_review", "fitdb_restore_check"], createdb: false }),
-  fit_test: Object.freeze({ databases: ["fitdb_test", "fitdb_test_other", "fitdb_test_isolated", "fitdb_test_isolated_other"], createdb: true }),
+  fit_test: Object.freeze({ databases: ["fitdb_test"], createdb: false }),
 });
 const OLD_OWNER = "fit";
 const ROLE_OF = Object.freeze(Object.fromEntries(Object.entries(PLAN).flatMap(([role, p]) => p.databases.map((d) => [d, role]))));
 // The folders on the Desktop that hold env files, and what each file must name. FIT_ROLES_DESKTOP is for rehearsals only.
 const DESKTOP = process.env.FIT_ROLES_DESKTOP ? path.resolve(process.env.FIT_ROLES_DESKTOP) : path.resolve(__dirname, "..", "..");
-const ENV_FILES = Object.freeze([
-  ["FitWorkoutFoodTracker", ".env", "fitdb"],
-  ["FitWorkoutFoodTracker", ".env.test", "fitdb_test"],
-  ["FitWorkoutFoodTracker-review", ".env.review", "fitdb_review"],
-  ["FitWorkoutFoodTracker-review", ".env.isolated", "fitdb_test_isolated"],
-  ["FitWorkoutFoodTracker-release", ".env.review", "fitdb_review"],
-  ["FitWorkoutFoodTracker-release", ".env.isolated", "fitdb_test_isolated"],
-].map(([folder, file, db]) => Object.freeze({ path: path.join(DESKTOP, folder, file), db, role: ROLE_OF[db] })));
+// Every worktree's env files, found rather than listed, so none is missed (a missed one would keep the old login).
+const FILE_DB = Object.freeze({ ".env": "fitdb", ".env.test": "fitdb_test" });
+const ENV_FILES = Object.freeze(fs.readdirSync(DESKTOP, { withFileTypes: true })
+  .filter((e) => e.isDirectory() && /^FitWorkoutFoodTracker($|-)/.test(e.name) && e.name !== "FitWorkoutFoodTracker-backups")
+  .flatMap((e) => Object.entries(FILE_DB).map(([file, db]) => [e.name, file, db]))
+  .filter(([folder, file]) => fs.existsSync(path.join(DESKTOP, folder, file)))
+  .map(([folder, file, db]) => Object.freeze({ path: path.join(DESKTOP, folder, file), db, role: ROLE_OF[db] })));
 const BACKUPS = path.join(DESKTOP, "FitWorkoutFoodTracker-backups");
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const ident = (s) => { if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error("unexpected identifier"); return `"${s}"`; };
@@ -216,7 +215,7 @@ async function loginChecks(adminAddr, files, dbs) {
 
 async function verify() {
   const url = process.env.DATABASE_URL;
-  if (!url) refuse("run --verify with an env file, for example --env-file=.env.isolated.");
+  if (!url) refuse("run --verify with an env file, for example --env-file=.env.test.");
   const u = new URL(url);
   secrets.add(u.password);
   if (!LOOPBACK.has(u.hostname)) refuse("DATABASE_URL isn't this machine.");

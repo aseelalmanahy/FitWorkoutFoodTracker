@@ -1,6 +1,6 @@
 // Food Architecture V2.6.1: the schema-independent guarantees, against a running server on a disposable test
 // database (the guarded runner's isolated cluster) with the stub food providers and FOOD_RESOLVER_V2=1.
-//   node --env-file=.env.isolated scripts/run-guarded-suites.cjs food-v261
+//   node --env-file=.env.test scripts/run-guarded-suites.cjs food-v261
 // Covers the directive's scenarios that need a database: 1, 2 (a refresh changes a serving / logging from an older
 // revision), 4 (two users at once), 5, 6 (retries; a reused key with other values), 7 (an older tab's edit),
 // 8, 9 (barcode check digit; local and provider disagree), 12 (food deleted after logging), 15 (history unchanged).

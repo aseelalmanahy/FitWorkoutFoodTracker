@@ -530,3 +530,34 @@ On your phone preview (build `H5rCLVN2FaLorQB1jtwJP`, your private phone-preview
 | L.4 | Choose **New exercise**, name it **Lat Pulldown**, muscle **Shoulders**, equipment **Band** | "Needs: “Lat Pulldown” is already in the library as Back · Cable: choose it, or give the new one another name". Save stays unavailable until you change it |
 | L.5 | Start a workout with Barbell Bench Press at a gym whose equipment lists Machine but not Barbell, and open **Swap** | Smith Machine Bench Press says "needs a Smith machine, which this gym's list can't confirm" and is never shown as available |
 | L.6 | Open a workout or program you made before today | Unchanged: the same exercises, sets and history |
+
+### CR-0030: build my program (ready-made splits you customize)
+
+Use the phone preview (your private address). Any of your accounts works. It's best to use one that already has an active program, so you can check that nothing changes until you confirm.
+
+| Step | Do this | You should see |
+|---|---|---|
+| T.1 | **Workouts → New program** | **Build my program** is the first choice |
+| T.2 | Tap it | **Which days do you want to train?** No day is picked for you. If you have a schedule, **Use those** fills in its days. The count updates as you tap |
+| T.3 | Pick **Mon, Wed, Fri**, then **Continue** | Only **Full Body** and **Push / Pull / Legs** are offered, each drawn on your days. There are no levels and no Beginner. With **5** days only **Upper / Lower + Push / Pull / Legs** appears; with **6**, **Push / Pull / Legs** |
+| T.4 | Choose **Push / Pull / Legs**, **Continue**; tap **Mon**, then **Wed** | Push and Pull swap days. Putting two similar workouts on back-to-back days shows a note but doesn't block you |
+| T.5 | **Continue** → the ready list → **Make it yours** | Workout tabs. Every exercise has − / + for sets and for reps, and the reps buttons move the whole range (8–12 → 9–13). Sets go 1–20 and reps 1–100; the buttons stop at the limits |
+| T.6 | Raise one exercise to **9 sets** | "9 sets is more than 8 for one exercise. Keep it?" **Undo** puts it back. **Review** waits until you answer. The same question appears for reps above 30 |
+| T.7 | Tap the ⇄ button on an exercise | Same-movement alternatives, marked by what your gym has, plus **Choose another exercise**. The row then says **Replaced** and keeps its sets and reps |
+| T.8 | Tap an exercise's name | A sheet with sets, reps from and reps to, target weight in lb or kg, rest, **Move up** / **Move down**, **Replace** and **Remove**. Also rename a workout and use **Add exercise** |
+| T.9 | **Review** → name the program → **Save** | "Saved as your program. The template is unchanged." **Your weekly schedule and active program haven't changed yet** |
+| T.10 | **Yes, review and make it active** | The usual activation preview, with your chosen (and swapped) weekdays already selected, showing exactly what's removed and added. Nothing changes until **Activate program** |
+| T.11 | Instead, choose **Keep it saved, not active** | The program page. When you make it active later, you choose its weekdays again in the preview |
+| T.12 | Open your previous program and your history | Unchanged |
+
+### Typed search finds what a scan finds (2026-11-16, owner: "the search should and must work similar to the scan")
+
+On the phone, signed in as yourself. Why a typed name and a scan could disagree: a scan asks Open Food Facts for one exact product; a typed name goes through Open Food Facts' text search, which returns only its top 40 of often thousands of look-alikes, and its listing may not carry the brand (Market Basket's shaved steak appears to be listed as plain "Shaved steak").
+
+| # | Do | Expect |
+|---|---|---|
+| S.1 | Add food → **Scan barcode** → scan a packaged product (e.g. Market Basket shaved steak). Close without logging. | The product is shown, as before. |
+| S.2 | Type its name, e.g. `shaved steak`, then with the brand first, `market basket shaved steak`. | The scanned product is among **Packaged foods**, near the top, with no extra wait. Every product scanned once in this app is found by name from then on. |
+| S.3 | Type `market basket shaved steak` before scanning anything (or another brand + product). | Products matching the product words (shaved steaks) come before the brand's unrelated products (pasta, seltzer). |
+| S.4 | Type fast and retype several times within a minute. | Searching waits until you pause. If Packaged foods says "too many searches this minute", its results appear by themselves after the wait, with no retyping. USDA keeps answering. |
+| S.5 | Search something packaged that isn't found. | Under the results: "Not finding a packaged food? **Scan its barcode**." The link opens the scanner. |

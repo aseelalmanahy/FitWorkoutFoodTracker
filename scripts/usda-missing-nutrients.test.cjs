@@ -28,6 +28,7 @@ const SCRIPT = path.join(ROOT, "scripts", "live-provider-check.cjs");
 const APP_KEY = "app-key-must-not-reach-the-oracle";
 // Each app this test starts writes its mail here, and sign-up (here and in the script it runs) reads its links from here.
 const MAIL = fs.mkdtempSync(path.join(os.tmpdir(), "usda-nutrients-mail-"));
+const EMAIL = `missing-nutrients-${Date.now()}-${process.pid}@example.test`;
 let stub, app, oracle, cookie = "";
 const oracleLog = [];
 let oracleMode = "mirror";
@@ -64,7 +65,7 @@ before(async () => {
   await new Promise((r) => oracle.listen(port, "127.0.0.1", r));
   oracle.url = `http://127.0.0.1:${port}`;
   // Through the real flow: a mailed link, then a password, then a login. It throws unless each step answered 200.
-  cookie = (await signUpWithApi(app.url, `missing-nutrients-${Date.now()}@example.test`, "long password 123", { dir: MAIL })).cookie;
+  cookie = (await signUpWithApi(app.url, EMAIL, "long password 123", { dir: MAIL })).cookie;
   const prof = await fetch(`${app.url}/api/profile`, { method: "PUT", headers: { "Content-Type": "application/json", Origin: app.url, Cookie: cookie },
     body: JSON.stringify({ name: "Missing nutrients", birthDate: "1990-01-01", sex: "FEMALE", heightCm: 165, currentWeightKg: 60, goalWeightKg: null,
       goal: "MAINTENANCE", activityLevel: "LIGHT", experience: "BEGINNER", workoutDaysPerWeek: 3, unitSystem: "METRIC", timezone: "UTC", calorieTargetOverride: null }) });
@@ -77,8 +78,9 @@ after(async () => {
   if (DB && validateTargetUrl(DB, CONFIRM).ok) {
     const { PrismaClient } = require("@prisma/client");
     const db = new PrismaClient({ datasources: { db: { url: DB } } });
-    await db.accountToken.deleteMany({ where: { email: { startsWith: "missing-nutrients-" } } }).catch(() => {});
-    await db.user.deleteMany({ where: { email: { startsWith: "missing-nutrients-" } } }).catch(() => {});
+    // Only this run's own account: the shared test database holds other runs' and people's data.
+    await db.accountToken.deleteMany({ where: { email: EMAIL } }).catch(() => {});
+    await db.user.deleteMany({ where: { email: EMAIL } }).catch(() => {});
     await db.$disconnect();
   }
   await killAll();

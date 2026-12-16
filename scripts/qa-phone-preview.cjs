@@ -1,5 +1,5 @@
 // QA phone preview (after CR-0015): this worktree's production build on the ISOLATED test database
-// (fitdb_test_isolated), with FOOD_RESOLVER_V2=1, the real food providers and (CR-0023) the label reader already in
+// (fitdb_test, the shared test database), with FOOD_RESOLVER_V2=1, the real food providers and (CR-0023) the label reader already in
 // this repository (LABEL_OCR=local; the meal and AI readers stay off), for physical-phone acceptance through
 // `tailscale serve` (private to the owner's tailnet; never Funnel). The server listens on 127.0.0.1 only: Tailscale
 // Serve ends HTTPS on the machine's *.ts.net name and forwards to it. localhost:3400 is never touched.
@@ -44,11 +44,12 @@ if (args.some((a) => a !== originArg && a !== portArg && a !== "--create-account
 const port = portArg ? Number(portArg.slice("--port=".length)) : 3410;
 if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === 3400) refuse("--port must be a free port other than 3400.");
 
-const DB = read(".env.isolated", "DATABASE_URL");
+// 2026-11-16 (owner): the shared test database, fitdb_test, like every other test run.
+const DB = read(".env.test", "DATABASE_URL");
 let dbUrl;
-try { dbUrl = new URL(DB); } catch { refuse(".env.isolated has no readable DATABASE_URL."); }
-if (!["127.0.0.1", "localhost"].includes(dbUrl.hostname) || decodeURIComponent(dbUrl.pathname.slice(1)) !== "fitdb_test_isolated" || dbUrl.searchParams.has("host")) {
-  refuse("only the isolated test database (fitdb_test_isolated on this machine) may be served.");
+try { dbUrl = new URL(DB); } catch { refuse(".env.test has no readable DATABASE_URL."); }
+if (!["127.0.0.1", "localhost"].includes(dbUrl.hostname) || decodeURIComponent(dbUrl.pathname.slice(1)) !== "fitdb_test" || dbUrl.searchParams.has("host")) {
+  refuse("only the shared test database (fitdb_test on this machine) may be served.");
 }
 let origin = null;
 if (originArg) {
@@ -143,7 +144,7 @@ async function waitReady(base) {
       const profile = await fetch(`${base}/api/profile`, { method: "PUT", headers: { "Content-Type": "application/json", Origin: base, Cookie: cookie },
         body: JSON.stringify({ name: "QA Phone", birthDate: "1990-01-01", sex: "MALE", heightCm: 175, currentWeightKg: 75, goalWeightKg: null, goal: "MAINTENANCE", activityLevel: "MODERATE", experience: "BEGINNER", workoutDaysPerWeek: 3, unitSystem: "METRIC", timezone: "America/Toronto", calorieTargetOverride: null }) });
       if (profile.status !== 200) throw new Error(`profile: HTTP ${profile.status}`);
-      fs.writeFileSync(ACCOUNT_FILE, `# Disposable QA account for physical-phone testing (git-ignored; never commit)\n\n- Database: fitdb_test_isolated (isolated test database)\n- Email: ${email}\n- Password: ${password}\n- Made: ${new Date().toISOString()} through the app's sign-up, onboarding completed\n- Remove it when done: Account → Delete my account (on the preview)\n`);
+      fs.writeFileSync(ACCOUNT_FILE, `# Disposable QA account for physical-phone testing (git-ignored; never commit)\n\n- Database: fitdb_test (shared test database)\n- Email: ${email}\n- Password: ${password}\n- Made: ${new Date().toISOString()} through the app's sign-up, onboarding completed\n- Remove it when done: Account → Delete my account (on the preview)\n`);
       console.log(`Disposable QA account made: ${email}. Its password is in ${path.basename(ACCOUNT_FILE)} (git-ignored), not printed here.`);
     } finally { child.kill(); }
     return;
@@ -156,7 +157,7 @@ async function waitReady(base) {
     signup = { FIT_TEST_OPEN_REGISTRATION: "1", FIT_TAILNET_PREVIEW_SIGNUP: "1", MAIL_STUB_DIR: mail };
     printLinks(mail);
   }
-  console.log(`QA phone preview: build ${build}; database fitdb_test_isolated; FOOD_RESOLVER_V2=1; providers real; label reader on (LABEL_OCR=local: read on this PC, no provider); listening on 127.0.0.1:${port} only; APP_ORIGIN ${origin.origin}; sign-up ${openSignup ? `OPEN (this tailnet only; ${process.stdout.isTTY ? "links are printed here" : "each link stays in its mail file on this PC, never printed"})` : "closed"}`);
+  console.log(`QA phone preview: build ${build}; database fitdb_test; FOOD_RESOLVER_V2=1; providers real; label reader on (LABEL_OCR=local: read on this PC, no provider); listening on 127.0.0.1:${port} only; APP_ORIGIN ${origin.origin}; sign-up ${openSignup ? `OPEN (this tailnet only; ${process.stdout.isTTY ? "links are printed here" : "each link stays in its mail file on this PC, never printed"})` : "closed"}`);
   console.log(`Expose it privately with:  tailscale serve --bg --https=443 http://127.0.0.1:${port}   (Serve, never Funnel)`);
   const child = start(serverEnv({ APP_ORIGIN: origin.origin, ...signup }));
   if (openSignup) {

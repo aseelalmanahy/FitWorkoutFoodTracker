@@ -17,8 +17,9 @@ const MAX_SLOTS_PER_WEEKDAY = 3;
  * The weekly schedule is changed only when the person asked for it (`schedule`), and then only by adding: a weekday
  * that already has three plans keeps them, and that day is left unscheduled and said so.
  * With an idempotency key, a retried save returns what the first one made instead of making it again.
+ * CR-0030: `origin` is set only by the server (the guided builder, from its own catalog), never taken from a request.
  */
-export async function saveImport(userId: string, input: ImportSave, key: string | null) {
+export async function saveImport(userId: string, input: ImportSave, key: string | null, opts: { origin?: string } = {}) {
   await assertExercisesVisible(userId, input.days.flatMap((d) => d.exercises.flatMap((e) => (e.exerciseId ? [e.exerciseId] : []))));
   const programId = key ? idempotentId("program", userId, key) : undefined;
   const ids = input.days.map((_, i) => (key ? idempotentId("template", userId, `${key}:${i}`) : undefined));
@@ -55,7 +56,7 @@ export async function saveImport(userId: string, input: ImportSave, key: string 
         }
         resolved.set(k, existing?.id ?? (await tx.exercise.create({ data: { ...(id ? { id } : {}), userId, name, primaryMuscle, equipment }, select: { id: true } })).id);
       }
-      const program = await tx.workoutProgram.create({ data: { ...(programId ? { id: programId } : {}), userId, name: input.programName, origin: input.source === "hand" ? "manual" : "import" }, select: { id: true, name: true } });
+      const program = await tx.workoutProgram.create({ data: { ...(programId ? { id: programId } : {}), userId, name: input.programName, origin: opts.origin ?? (input.source === "hand" ? "manual" : "import") }, select: { id: true, name: true } });
       const templates: { id: string; name: string; weekday: number | null }[] = [];
       for (const [i, day] of input.days.entries()) {
         const t = await tx.workoutTemplate.create({

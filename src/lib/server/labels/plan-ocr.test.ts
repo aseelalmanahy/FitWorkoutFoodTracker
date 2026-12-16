@@ -197,7 +197,9 @@ describe("CR-0023: readPlanImage through the real recognizer", { timeout: 300_00
     const v = await validateImage(file);
     if (!v.ok) throw new Error(`the upload check refused it: ${v.code}`);
     const how: string[] = [];
-    const answer = await readPlanImage(v.sanitized, new AbortController().signal, { trace: (e) => { if ("tables" in e) how.push(`tables ${e.tables}`); else if ("reading" in e) how.push(e.reading.id); } });
+    // These check what is read, not how fast: a fixed, generous time budget, so a busy machine (the full parallel run)
+    // can't cut the extra readings short and change the result. The app's own budget (PLAN_READ_BUDGET_MS) is unchanged.
+    const answer = await readPlanImage(v.sanitized, new AbortController().signal, { budgetMs: 120_000, trace: (e) => { if ("tables" in e) how.push(`tables ${e.tables}`); else if ("reading" in e) how.push(e.reading.id); } });
     const draft = parseWorkoutText(answer.text, { ocr: true, fallbackName: "IMG 0001" });
     const placed = applyDoubts(draft, answer.doubts ?? []);
     return { answer, how, draft, ...placed, days: draft.days.map((d) => ({ name: d.name, doubt: d.doubt, rows: d.exercises.map((e) => ({ e, row: toRow(e, LIBRARY, true) })) })) };
