@@ -54,14 +54,43 @@ const DERIVED = wordSet([
 // Words that mark the plain, generic form of a food.
 const PLAIN = wordSet(["raw", "whole", "plain", "fresh", "regular", "natural", "unsweetened", "fluid"]);
 
-type Rankable = Pick<NormalizedFood, "name" | "per100"> & Partial<Pick<NormalizedFood, "brand" | "servings">>;
+type Rankable = Pick<NormalizedFood, "name" | "per100"> & Partial<Pick<NormalizedFood, "brand" | "servings">> & { source?: string };
 
 const sameWords = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join(" ") === [...b].sort().join(" ");
+
+// Brands (owner, 2026-11-16: "market basket shaved steak" listed Market Basket pasta and seltzer first, and no shaved
+// steak). The query is also read one more way, and the better reading counts: query words matching the record's brand
+// are the brand, and the record's name is judged on the rest, with the brand's own words taken out of it ("Chobani
+// Greek Yogurt" by Chobani is greek yogurt from that brand); query words matching neither name nor brand, often a brand
+// the record doesn't list (an unbranded "Shaved steak"), cost a fixed amount each (packaged products only, see below).
+// A record whose only matches are its brand's words (Market Basket pasta for "market basket shaved steak") gains nothing.
+const BRAND_MATCH = 60;
+const MISSING_WORD = 300;
+
+const withoutWords = (text: string, drop: Set<string>) =>
+  text.split(/(\s+|,)/).filter((t) => { const w = foodWords(t); return !(w.length === 1 && drop.has(w[0])); }).join("").replace(/\s+/g, " ").replace(/^[\s,]+|[\s,]+$/g, "");
 
 /** Higher is more relevant. Exposed for tests. */
 export function relevance(query: string, food: Rankable): number {
   const q = foodWords(query);
   if (!q.length) return 0;
+  const score = nameScore(q, food);
+  const brand = new Set(food.brand ? foodWords(food.brand) : []);
+  const inName = new Set(foodWords(food.name));
+  // A brand word that is also in the name says nothing more ("egg": Large Eggs by Sauder's Eggs).
+  const brandQ = q.filter((w) => brand.has(w) && !inName.has(w));
+  const product = q.filter((w) => inName.has(w) && !brand.has(w));
+  const absent = q.filter((w) => !brand.has(w) && !inName.has(w));
+  // Words found nowhere are read as a brand the record doesn't list only for packaged products, only when they lead
+  // the query (a brand typed first), and only with at least two product words after them. Otherwise an absent word
+  // means a different food, as the benchmark measures ("cooked rice" isn't plain rice; USDA's "large egg").
+  const unlisted = food.source === "OPEN_FOOD_FACTS" && absent.length > 0 && absent.every((w, i) => q[i] === w) && product.length >= 2;
+  if (!product.length || (absent.length && !unlisted) || (!brandQ.length && !unlisted)) return score;
+  const bare = brandQ.length ? { ...food, name: withoutWords(food.name, brand) || food.name } : food;
+  return Math.max(score, nameScore(product, bare) + (brandQ.length ? BRAND_MATCH : 0) - (unlisted ? MISSING_WORD * absent.length : 0));
+}
+
+function nameScore(q: string[], food: Rankable): number {
   const name = foodWords(food.name);
   const lead1 = foodWords(parts(food.name, 1));
   const lead2 = foodWords(parts(food.name, 2));
@@ -97,9 +126,12 @@ export function relevance(query: string, food: Rankable): number {
 /** Name, brand and values together: records that would look identical in the list. */
 const lookAlike = (f: Rankable) => `${f.name.toLowerCase().trim()}|${(f.brand ?? "").toLowerCase().trim()}|${JSON.stringify(f.per100)}`;
 
-/** The same records, most relevant first. Ties keep the provider's order; later look-alikes sink below distinct ones. */
-export function rankFoods<T extends Rankable>(query: string, foods: T[]): T[] {
-  const scored = foods.map((f, i) => ({ f, i, s: relevance(query, f) })).sort((a, b) => b.s - a.s || a.i - b.i);
+/**
+ * The same records, most relevant first. Ties keep the provider's order; later look-alikes sink below distinct ones.
+ * `boost` adds to a record's score (a product saved in this app, see searchFoods).
+ */
+export function rankFoods<T extends Rankable>(query: string, foods: T[], boost?: (food: T) => number): T[] {
+  const scored = foods.map((f, i) => ({ f, i, s: relevance(query, f) + (boost?.(f) ?? 0) })).sort((a, b) => b.s - a.s || a.i - b.i);
   const seen = new Set<string>();
   const first: typeof scored = [];
   const copies: typeof scored = [];

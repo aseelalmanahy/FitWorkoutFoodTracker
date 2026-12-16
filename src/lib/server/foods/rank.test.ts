@@ -113,3 +113,31 @@ describe("look-alike records", () => {
     expect(rankFoods("milk", [a, b, c])).toEqual([a, b, c]);
   });
 });
+
+describe("brands (owner, 2026-11-16)", () => {
+  const p = (name: string, brand: string | null, source = "OPEN_FOOD_FACTS") => ({ name, brand, per100: full, source });
+  const names = (q: string, foods: ReturnType<typeof p>[]) => rankFoods(q, foods).map((x) => `${x.name}${x.brand ? ` [${x.brand}]` : ""}`);
+  it("a brand typed first, as the live search answered it: the shaved steaks come before Market Basket's other products", () => {
+    const r = names("market basket shaved steak", [p("Rotelle Market Basket", "Market Basket"), p("market basket seltzer", "Market Basket"), p("Market basket yogurt", "Market Basket"), p("Shaved steak", null), p("Shaved Steak", "Trader Joe's"), p("Steak sauce", "Market Basket")]);
+    expect(r.slice(0, 2)).toEqual(["Shaved steak", "Shaved Steak [Trader Joe's]"]);
+  });
+  it("the brand's own shaved steak comes first of all", () => {
+    expect(names("market basket shaved steak", [p("Shaved Steak", "Trader Joe's"), p("Rotelle Market Basket", "Market Basket"), p("Shaved Steak", "Market Basket")])[0]).toBe("Shaved Steak [Market Basket]");
+  });
+  it("brand and product: Chobani's greek yogurt before other greek yogurts and other Chobani products", () => {
+    expect(names("chobani greek yogurt", [p("Greek Yogurt", "Fage"), p("Oat milk", "Chobani"), p("Greek Yogurt", "Chobani")])[0]).toBe("Greek Yogurt [Chobani]");
+  });
+  it("a food word in a brand isn't taken for the brand: \"large egg\" still prefers large eggs", () => {
+    expect(names("large egg", [p("Eggs", "Sauder's Eggs"), p("Large Eggs", "Nice")])[0]).toBe("Large Eggs [Nice]");
+  });
+  it("a word found nowhere still means a different food unless it leads and two product words follow", () => {
+    expect(names("cooked rice", [p("Rice", "Uncle Ben's"), p("Pre-Cooked Rice", "Publix")])[0]).toBe("Pre-Cooked Rice [Publix]");
+  });
+  it("USDA's generic records aren't read this way", () => {
+    expect(relevance("market basket shaved steak", p("Beef, shaved steak, raw", null, "USDA"))).toBe(relevance("market basket shaved steak", { name: "Beef, shaved steak, raw", per100: full }));
+  });
+  it("a boost moves a record ahead of equally good ones only", () => {
+    const a = p("Shaved steak", "A"), b = p("Shaved steak", "B"), c = p("Shaved steak extra", "C");
+    expect(rankFoods("shaved steak", [a, b, c], (x) => (x === b ? 50 : 0))).toEqual([b, a, c]);
+  });
+});

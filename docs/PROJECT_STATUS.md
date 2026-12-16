@@ -145,3 +145,11 @@ Two permanent environments only. Temporary databases are for automated tests, ne
 - **Library expansion:** a classification of 108 candidates (81 to add) awaits the owner's approval. Nothing has been added or seeded.
 - **Hardening suite** no longer fails across midnight (test fix).
 - **Build** `LlAoLl0NY3zF-FJy1_ny2` on the phone preview. Uncommitted. BLOCKED on owner acceptance.
+
+## Update 2026-12-16: everything on `main`, one folder
+
+- **`main` is the one maintained branch** (owner directive). It holds all application code, including CR-0030 (build my program) and the typed food search changes of 2026-11-16, which were uncommitted until now, and the last `fix/programs` commit.
+- **Not merged:** `feature/ten-user-qa-fixtures` (the owner removed those 10 accounts on 2026-11-16) and `phase-2.5-review` (a review diff, no application code).
+- **One working folder:** `FitWorkoutFoodTracker`. Earlier mentions of the `-programs`, `-review` and `-ux2` folders are history.
+- **QA evidence stays on the owner's PC,** not in git: the repository is public. Links to `docs/qa-evidence/` don't resolve on GitHub.
+- Merging isn't acceptance: nothing here is marked OWNER ACCEPTED, and nothing is deployed.

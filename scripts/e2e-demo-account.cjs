@@ -188,7 +188,8 @@ async function inBrowser(name, shots) {
   for (const model of ["workoutSession", "bodyMetric", "foodEntry", "workoutTemplate", "scheduleSlot", "nutritionTarget", "food", "exercise"]) {
     assert.equal(await prisma[model].count({ where: { id: { startsWith: "demo-" }, NOT: { userId: DEMO_USER_ID } } }), 0, `${model} rows marked demo belong to the demo account`);
   }
-  assert.equal(await prisma.user.count({ where: { email: { startsWith: "qa-fixture-" } } }), 10, "the 10 QA accounts are there");
+  // Owner decision 2026-11-16: the demo account is the one account in fitdb_test (the 10 QA accounts were removed).
+  assert.equal(await prisma.user.count({ where: { email: DEMO_EMAIL } }), 1, "the demo account is there");
   console.log("ALL DEMO ACCOUNT CHECKS PASSED");
   await prisma.$disconnect();
 })().catch(async (e) => { console.error(hidden(e instanceof Error ? e.stack : e)); await prisma.$disconnect().catch(() => {}); process.exit(1); });

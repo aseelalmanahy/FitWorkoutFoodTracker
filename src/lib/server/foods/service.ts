@@ -6,7 +6,7 @@ import { logServerError } from "../safe-log";
 import { MAX_SERVING_AMOUNT, NUTRIENT_KEYS, sanitizePer100, type Nutrients } from "@/lib/nutrition";
 import { getUsdaFood, searchUsda, usdaOrigin } from "./usda";
 import { getOffProduct, offOrigin, searchOff } from "./openfoodfacts";
-import { rankFoods } from "./rank";
+import { rankFoods, singular } from "./rank";
 import { checkGtin, gtinForms } from "@/lib/food/gtin";
 import { isOwnRateLimit, SingleFlight, TtlCache } from "./http";
 
@@ -332,6 +332,47 @@ async function localCatalog(source: ExternalSource, q: string): Promise<SearchIt
   return rows.filter(isTrustedFood).map((r) => fromDto(foodToDto(r)));
 }
 
+/**
+ * Owner, 2026-11-16: "the search should and must work similar to the scan". Every provider record saved in this app
+ * (each barcode scanned, each result opened) is also looked up by name, alongside the provider's own answer, so a
+ * product scanned once is found by typing from then on, whether or not the provider's text search returns it. No
+ * request to a provider. A record matches when most of the query's words are in its name or brand: all of one or two
+ * words, at least half of more, so a brand the record doesn't list ("market basket shaved steak" for a saved
+ * "Shaved steak") doesn't hide it. Only records from the endpoint configured now (CR-0018), as for every saved record.
+ * Opening one still goes through the resolver, which refreshes a record past the cache's age first, so the stale mark
+ * isn't shown here.
+ */
+export const SAVED_MATCH_LIMIT = 100;
+/** Added to a saved record's relevance, so among equally good matches, products already used in this app come first. */
+export const SAVED_BOOST = 50;
+/**
+ * A saved packaged product carrying every word typed goes first (owner: "work similar to the scan"): "diet coke"
+ * otherwise put the scanned Diet Coke at #24, under dozens of records named exactly "Diet Coke". Packaged products
+ * only: USDA's generic records are ranked as the benchmark measures, and a saved "Milk, chocolate" mustn't jump
+ * ahead of milk.
+ */
+export const SAVED_FULL_MATCH_BOOST = 1500;
+const savedWords = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter((w) => w.length >= 2);
+async function savedMatches(source: ExternalSource, q: string): Promise<{ item: SearchItem; full: boolean }[]> {
+  const words = [...new Set(savedWords(q))].slice(0, CUSTOM_SEARCH_MAX_WORDS);
+  if (!words.length) return [];
+  const forms = [...new Set(words.flatMap((w) => [w, singular(w)]))];
+  const rows = await prisma.food.findMany({
+    where: { userId: null, source, origin: origins[source](), OR: forms.flatMap((w) => [{ name: { contains: w, mode: "insensitive" as const } }, { brand: { contains: w, mode: "insensitive" as const } }]) },
+    include: { servings: true },
+    orderBy: { updatedAt: "desc" },
+    take: SAVED_MATCH_LIMIT,
+  });
+  const need = words.length <= 2 ? words.length : Math.ceil(words.length / 2);
+  return rows.filter(isTrustedFood).flatMap((r) => {
+    const have = savedWords(`${r.name} ${r.brand ?? ""}`).map(singular);
+    const found = words.filter((w) => have.some((h) => h === singular(w) || h.startsWith(w))).length;
+    if (found < need) return [];
+    const { stale: _stale, ...item } = fromDto(foodToDto(r));
+    return [{ item, full: found === words.length }];
+  });
+}
+
 /** CR-0015: a barcode typed in the search box, database first: the saved record for any form of the code, else the provider's. */
 async function barcodeRecords(code: string, userId: string): Promise<SearchItem[]> {
   const forms = gtinForms(code);
@@ -401,6 +442,8 @@ export async function searchFoods(userId: string, query: string, sources: Search
     sources: (["CUSTOM", "USDA", "OPEN_FOOD_FACTS"] as SearchSource[]).filter((s) => sources.includes(s) && !(barcode && s === "USDA")) };
 
   const tasks: Promise<void>[] = [];
+  /** Saved records matched by name (savedMatches): key → whether every typed word is in it. */
+  const savedKeys = new Map<string, boolean>();
   if (sources.includes("CUSTOM")) {
     tasks.push(
       prisma.food
@@ -417,8 +460,17 @@ export async function searchFoods(userId: string, query: string, sources: Search
   if (barcode) {
     if (sources.includes("OPEN_FOOD_FACTS")) external.push(["OPEN_FOOD_FACTS", () => barcodeRecords(q, userId)]);
   } else {
-    if (sources.includes("USDA")) external.push(["USDA", async () => (await searchUsda(q, userId, SEARCH_CANDIDATES.USDA)).map((n) => fromNormalized(n))]);
-    if (sources.includes("OPEN_FOOD_FACTS")) external.push(["OPEN_FOOD_FACTS", async () => (await searchOff(q, userId, SEARCH_CANDIDATES.OPEN_FOOD_FACTS)).map((n) => fromNormalized(n))]);
+    // The provider's answer, with the matching records saved in this app added (savedMatches), asked at the same time.
+    const withSaved = (source: ExternalSource, run: () => Promise<SearchItem[]>) => async () => {
+      const saved = savedMatches(source, q).catch((e) => { logServerError(e); return [] as Awaited<ReturnType<typeof savedMatches>>; });
+      const list = await run();
+      const savedList = await saved;
+      for (const { item, full } of savedList) savedKeys.set(item.key, full);
+      const have = new Set(list.map((i) => i.key));
+      return [...list, ...savedList.map((x) => x.item).filter((i) => !have.has(i.key))];
+    };
+    if (sources.includes("USDA")) external.push(["USDA", withSaved("USDA", async () => (await searchUsda(q, userId, SEARCH_CANDIDATES.USDA)).map((n) => fromNormalized(n)))]);
+    if (sources.includes("OPEN_FOOD_FACTS")) external.push(["OPEN_FOOD_FACTS", withSaved("OPEN_FOOD_FACTS", async () => (await searchOff(q, userId, SEARCH_CANDIDATES.OPEN_FOOD_FACTS)).map((n) => fromNormalized(n)))]);
   }
   for (const [source, run] of external) {
     tasks.push(
@@ -454,7 +506,7 @@ export async function searchFoods(userId: string, query: string, sources: Search
     for (const i of ext) i.foodId = ids.get(i.key) ?? null;
   }
   // Most relevant first, for a text search. A barcode answers with one product, in the provider's order.
-  if (!barcode) for (const s of ["USDA", "OPEN_FOOD_FACTS"] as const) res.results[s] = rankFoods(q, res.results[s]).slice(0, SEARCH_SHOWN);
+  if (!barcode) for (const s of ["USDA", "OPEN_FOOD_FACTS"] as const) res.results[s] = rankFoods(q, res.results[s], (i) => (!savedKeys.has(i.key) ? 0 : s === "OPEN_FOOD_FACTS" && savedKeys.get(i.key) ? SAVED_FULL_MATCH_BOOST : SAVED_BOOST)).slice(0, SEARCH_SHOWN);
   // Deduplicate within each source.
   for (const k of Object.keys(res.results) as SearchSource[]) {
     const seen = new Set<string>();

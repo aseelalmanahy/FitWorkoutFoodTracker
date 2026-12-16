@@ -1,8 +1,10 @@
 // Runs the integration and E2E suites against local test databases, with stub providers.
 // See docs/PHASE_4_0_0A_TEST_TARGET_GUARD.md. Needs a production build.
 //   node --env-file=.env.test scripts/run-guarded-suites.cjs [suite names...]
-// DATABASE_URL must name fitdb_test or fitdb_test_isolated, exactly. Each has one companion, derived from it by name only
-// (fitdb_test_other, fitdb_test_isolated_other), which the two cross-database suites compare it with. Prints no credentials.
+// DATABASE_URL must name fitdb_test, exactly: the one permanent, shared local test database (owner decision 2026-11-16).
+// Every suite makes its own uniquely named users and records there, and nothing here creates, resets or drops a
+// database. fitdb_test_isolated is retired for routine runs. The two cross-database suites also read fitdb_test's
+// companion (fitdb_test_other), and run only when it carries its own test marker. Prints no credentials.
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -13,10 +15,10 @@ const { ROOT, NEXT_BIN, LOOPBACK_HOST, startStub, freePort, spawnNode, waitForCh
 
 const DB = process.env.DATABASE_URL;
 const unsafe = [databaseUrlProblem(DB), ...environmentProblems(process.env)].filter(Boolean);
-// The databases this runner may write to, and nothing else.
-const RUNNABLE = ["fitdb_test", "fitdb_test_isolated"];
+// The database this runner may write to, and nothing else: fitdb_test only (owner decision 2026-11-16).
+const RUNNABLE = ["fitdb_test"];
 const TARGET = unsafe.length ? null : decodeURIComponent(new URL(DB).pathname.slice(1));
-if (!unsafe.length && !RUNNABLE.includes(TARGET)) unsafe.push({ message: `DATABASE_URL must name ${RUNNABLE.join(" or ")}.` });
+if (!unsafe.length && !RUNNABLE.includes(TARGET)) unsafe.push({ message: `DATABASE_URL must name ${RUNNABLE.join(" or ")}, the shared test database (use --env-file=.env.test); ${TARGET} isn't used for routine test runs.` });
 if (unsafe.length) {
   console.error(`REFUSING to run (no database was touched):\n  - ${unsafe.map((p) => p.message).join("\n  - ")}`);
   process.exit(4);
@@ -181,6 +183,9 @@ const SUITES = {
   pwa: () => withApp("pwa", {}, ({ url }) => runNode([script("e2e-pwa.cjs")], { BASE_URL: url }, 300_000)),
   barcode: () => withApp("barcode", {}, ({ url }) => runNode([script("e2e-barcode.cjs")], { BASE_URL: url }, 300_000)),
   "workout-import-api": () => withApp("workout-import-api", {}, ({ url }) => runNode(nodeTest("workout-import-api.test.cjs"), { BASE_URL: url }, 300_000)),
+  // CR-0030: the guided program builder's save, through the API.
+  "program-builder-e2e": () => withApp("program-builder-e2e", {}, ({ url }) => runNode([script("e2e-program-builder.cjs")], { BASE_URL: url }, 300_000)),
+  "program-builder-api": () => withApp("program-builder-api", {}, ({ url }) => runNode(nodeTest("program-builder-api.test.cjs"), { BASE_URL: url }, 300_000)),
   "workout-import": () => withApp("workout-import", {}, ({ url }) => runNode([script("e2e-workout-import.cjs")], { BASE_URL: url }, 590_000)),
   responsive: () => withApp("responsive", { appEnv: MANY }, ({ url }) => runNode([script("e2e-responsive.cjs")], { BASE_URL: url }, 590_000)),
   // Multi-gym: gyms, equipment, machines, swaps and machine-specific history, through the API.
@@ -224,6 +229,39 @@ function report(name, r, ms) {
   return r.code === 0;
 }
 
+// Owner decision 2026-11-16: fitdb_test holds two permanent accounts, the owner's and his wife's (me@fit.test and
+// wife@fit.test), loaded with data for their own testing. After each suite, the accounts it made are removed, with
+// everything they own, so the database goes back to those two. Only accounts made during the suite, with a test address,
+// are removed; the two permanent accounts, the phone preview's qa-phone-… accounts and any other address are never
+// touched. Shared fixtures (built-in exercises, provider foods) have no owner and stay.
+const KEEP_EMAILS = new Set(["me@fit.test", "wife@fit.test", "fitworkoutfoodtracker-demo@test.dev"]);
+const TEST_ADDRESS = /@(test\.dev|example\.test|example\.invalid|other\.dev|mail\.invalid)$/i;
+const NEVER_REMOVED = /^qa-phone-/i;
+async function accountIds() {
+  const { PrismaClient } = require("@prisma/client");
+  const db = new PrismaClient({ datasources: { db: { url: DB } } });
+  try { return new Set((await db.user.findMany({ select: { id: true } })).map((u) => u.id)); } finally { await db.$disconnect(); }
+}
+async function removeSuiteAccounts(before, since) {
+  const { PrismaClient } = require("@prisma/client");
+  const db = new PrismaClient({ datasources: { db: { url: DB } } });
+  try {
+    const fresh = (await db.user.findMany({ where: { createdAt: { gte: new Date(since - 60_000) } }, select: { id: true, email: true } })).filter((u) => !before.has(u.id));
+    const ids = fresh.filter((u) => TEST_ADDRESS.test(u.email) && !KEEP_EMAILS.has(u.email.toLowerCase()) && !NEVER_REMOVED.test(u.email)).map((u) => u.id);
+    if (ids.length) {
+      await db.$transaction(async (tx) => {
+        // Workouts and plans first: their rows point at people's own exercises with RESTRICT.
+        await tx.workoutSession.deleteMany({ where: { userId: { in: ids } } });
+        await tx.workoutTemplate.deleteMany({ where: { userId: { in: ids } } });
+        await tx.user.deleteMany({ where: { id: { in: ids } } });
+      }, { maxWait: 30_000, timeout: 300_000 });
+    }
+    // Sign-up links the suite sent to test addresses that never became accounts.
+    const links = await db.$executeRawUnsafe(`DELETE FROM "AccountToken" WHERE "userId" IS NULL AND "createdAt" >= $1 AND email ~* $2 AND email !~* $3`, new Date(since - 60_000), TEST_ADDRESS.source, NEVER_REMOVED.source);
+    return { removed: ids.length, links, kept: fresh.length - ids.length };
+  } finally { await db.$disconnect(); }
+}
+
 (async () => {
   const asked = process.argv.slice(2);
   const unknown = asked.filter((n) => !SUITES[n]);
@@ -241,9 +279,17 @@ function report(name, r, ms) {
     const t0 = Date.now();
     // RC-08: each suite's guard proxy traces its connections to this run's log folder (no headers or bodies).
     process.env.FIT_GUARD_PROXY_TRACE = path.join(LOGS, `${name}.proxy.jsonl`);
+    const before = await accountIds();
     try { ok = report(name, await SUITES[name](), Date.now() - t0) && ok; } catch (e) {
       ok = false;
       console.log(`FAIL  ${name.padEnd(24)} ${scrub(e.message).slice(0, 240)}`);
+    } finally {
+      try {
+        const c = await removeSuiteAccounts(before, t0);
+        if (c.kept) console.log(`      ${name}: ${c.kept} new account(s) without a test address were kept`);
+        fs.appendFileSync(path.join(LOGS, "cleanup.log"), `${name}: removed ${c.removed} test account(s) and ${c.links} sign-up link(s); kept ${c.kept}
+`);
+      } catch (e) { ok = false; console.log(`FAIL  ${name.padEnd(24)} cleanup: ${scrub(e.message).slice(0, 200)}`); }
     }
   }
   console.log(`FOOD_RESOLVER_V2: ${RESOLVER_V2.FOOD_RESOLVER_V2 === "1" ? "on for every app" : "off except where a suite sets it"}`);

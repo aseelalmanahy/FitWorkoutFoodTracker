@@ -51,6 +51,10 @@ before(async () => {
 });
 after(() => prisma.$disconnect());
 
+// The shared test database (fitdb_test) also holds the phone preview's foods from the real providers. A test only
+// removes or ages a cached food its own stub provider made (origin on loopback), never a real provider's row.
+const FROM_STUB = { OR: [{ origin: { startsWith: "127.0.0.1" } }, { origin: { startsWith: "localhost" } }] };
+
 test("authentication is required on every nutrition endpoint", async () => {
   const paths = [
     ["GET", "/api/foods/search?q=banana"], ["POST", "/api/foods/resolve"], ["GET", "/api/foods/recent"], ["POST", "/api/foods"],
@@ -332,7 +336,7 @@ test("cached rows from another endpoint (e.g. a stub) are never served as provid
 });
 
 test("concurrent resolves of the same uncached food create one row (no race errors)", async () => {
-  await prisma.food.deleteMany({ where: { source: "OPEN_FOOD_FACTS", sourceId: "5000112637922" } });
+  await prisma.food.deleteMany({ where: { source: "OPEN_FOOD_FACTS", sourceId: "5000112637922", ...FROM_STUB } });
   const rs = await Promise.all(Array.from({ length: 8 }, (_, i) => (i % 2 ? A : B).post("/api/foods/resolve", { source: "OPEN_FOOD_FACTS", sourceId: "5000112637922" })));
   assert.deepEqual(rs.map((r) => r.status), Array(8).fill(200));
   assert.equal(new Set(rs.map((r) => r.body.food.id)).size, 1);
@@ -433,11 +437,11 @@ test("D5: serving ids stay stable across a refresh; an add in progress still suc
 
 test("D6: heavy concurrent create and refresh of one food is safe (native upsert, row lock)", async () => {
   for (const [source, sourceId] of [["USDA", "171477"], ["OPEN_FOOD_FACTS", "3017624010961"]]) {
-    await prisma.food.deleteMany({ where: { source, sourceId } }); // create path
+    await prisma.food.deleteMany({ where: { source, sourceId, ...FROM_STUB } }); // create path
     let rs = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? A : B).post("/api/foods/resolve", { source, sourceId })));
     assert.deepEqual(rs.map((r) => r.status), Array(20).fill(200), `${source} create`);
     assert.equal(new Set(rs.map((r) => r.body.food.id)).size, 1);
-    await prisma.food.updateMany({ where: { source, sourceId }, data: { fetchedAt: new Date(0) } }); // refresh path
+    await prisma.food.updateMany({ where: { source, sourceId, ...FROM_STUB }, data: { fetchedAt: new Date(0) } }); // refresh path
     rs = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? A : B).post("/api/foods/resolve", { source, sourceId })));
     assert.deepEqual(rs.map((r) => r.status), Array(20).fill(200), `${source} refresh`);
     const row = await prisma.food.findUnique({ where: { source_sourceId: { source, sourceId } }, include: { servings: true } });

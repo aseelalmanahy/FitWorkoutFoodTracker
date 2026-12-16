@@ -19,7 +19,7 @@ import { PortionEditor } from "./portion-editor";
 import { BarcodeScan } from "./barcode-scan";
 import { BarcodeIcon, LabelIcon, SearchIcon } from "@/components/icons";
 import type { FoodDto, SearchItem, SearchResponse } from "@/lib/server/foods/service";
-import { MIN_EXTERNAL_QUERY_LENGTH, MIN_QUERY_LENGTH, SOURCE_LABEL, SOURCE_NOTE, covers, localTestNotice, requestKey, searchPath, searchView, type Filter } from "@/lib/food-search-view";
+import { MIN_EXTERNAL_QUERY_LENGTH, MIN_QUERY_LENGTH, SEARCH_PAUSE_MS, SOURCE_LABEL, SOURCE_NOTE, covers, isCurrent, localTestNotice, requestKey, searchPath, searchView, type Filter } from "@/lib/food-search-view";
 
 function Per100({ item }: { item: Pick<SearchItem, "per100" | "basisUnit"> }) {
   const n = item.per100;
@@ -125,10 +125,21 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
       return;
     }
     if (covers(data, q, filter)) return;
-    // Half a second after the last keystroke, so a word being typed doesn't spend provider searches on its first letters.
-    const t = setTimeout(() => search(q, filter), 500);
+    // A moment after the last keystroke, so a word being typed doesn't spend provider searches on its first letters
+    // (Open Food Facts allows each person 4 a minute; owner, 2026-11-16: half a second used them up mid-word).
+    const t = setTimeout(() => search(q, filter), SEARCH_PAUSE_MS);
     return () => clearTimeout(t);
   }, [q, filter, data, search]);
+
+  // A source that answered "searching faster than allowed" is asked again once its wait is over, so its results
+  // arrive by themselves instead of the person having to retype. Only for the query still in the box.
+  useEffect(() => {
+    if (!isCurrent(data, q)) return;
+    const wait = Math.max(0, ...data.errors.filter((e) => e.kind === "user_rate_limited").map((e) => e.retryAfterSec ?? 0));
+    if (!wait) return;
+    const t = setTimeout(() => search(q, filter), Math.min(wait, 60) * 1000 + 250);
+    return () => clearTimeout(t);
+  }, [data, q, filter, search]);
 
   // A new query makes an earlier choice's error irrelevant.
   useEffect(() => { setError(null); }, [q]);
@@ -256,7 +267,11 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
             </Card>
           )}
           {(view.state === "results" || view.state === "empty") && view.unavailable.map((e) => (
-            <p key={e.source} className="mb-2 rounded-xl bg-down/10 px-3 py-2 text-xs text-down" data-testid="food-source-error">{SOURCE_LABEL[e.source]} ({SOURCE_NOTE[e.source]}) couldn't be searched: {e.message}</p>
+            <p key={e.source} className="mb-2 rounded-xl bg-down/10 px-3 py-2 text-xs text-down" data-testid="food-source-error" data-kind={e.kind}>
+              {e.kind === "user_rate_limited"
+                ? `${SOURCE_LABEL[e.source]} (${SOURCE_NOTE[e.source]}): too many searches this minute. It will search again by itself${e.retryAfterSec ? ` in about ${Math.min(e.retryAfterSec, 60)} seconds` : " shortly"}.`
+                : `${SOURCE_LABEL[e.source]} (${SOURCE_NOTE[e.source]}) couldn't be searched: ${e.message}`}
+            </p>
           ))}
           {view.state === "empty" && (
             <Card className="p-6 text-center" data-testid="food-empty" data-kind={view.kind}>
@@ -318,6 +333,14 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
               </Card>
             </section>
           ))}
+          {/* Owner, 2026-11-16: a barcode always finds the exact product; a typed name depends on how it was listed. */}
+          {data && !data.barcode && data.sources.includes("OPEN_FOOD_FACTS") && (view.state === "results" || (view.state === "empty" && view.kind === "no_match")) && (
+            <p className="mb-4 mt-1 text-center text-xs text-muted" data-testid="food-scan-hint">
+              Not finding a packaged food?{" "}
+              <button type="button" className="font-medium text-accent-ink underline underline-offset-2" onClick={() => setScanning(true)} data-testid="food-scan-hint-button">Scan its barcode</button>.
+              {" "}After one scan, typing its name finds it too.
+            </p>
+          )}
         </>
       )}
 
