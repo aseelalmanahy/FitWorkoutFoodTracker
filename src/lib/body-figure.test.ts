@@ -15,9 +15,12 @@ describe("the body map", () => {
     expect(drawn("female")).toEqual(drawn("male"));
   });
   it("draws all 29 muscles and no others, where VIEWS_OF says", () => {
-    expect([...new Set(drawn("male").flat())].sort()).toEqual([...MUSCLE_IDS].sort());
+    // Drawn once: each figure finds every region's inner point by a grid search, and calling it per muscle made this
+    // test draw the figure about 117 times, over the 5 s limit when the whole suite loads the machine.
+    const male = drawn("male");
+    expect([...new Set(male.flat())].sort()).toEqual([...MUSCLE_IDS].sort());
     expect(MUSCLE_IDS).toHaveLength(29);
-    for (const m of MUSCLE_IDS) expect(VIEWS_OF[m]).toEqual((["front", "back"] as const).filter((_, i) => drawn("male")[i].includes(m)));
+    for (const m of MUSCLE_IDS) expect(VIEWS_OF[m]).toEqual((["front", "back"] as const).filter((_, i) => male[i].includes(m)));
   });
   it.each(["male", "female"] as const)("gives every region of the %s figure a point inside the drawing", (sex) => {
     for (const v of ["front", "back"] as const) for (const s of figure(sex, v).shapes) expect(s.spot.r, s.muscle).toBeGreaterThan(1.5);

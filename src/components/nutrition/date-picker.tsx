@@ -28,7 +28,8 @@ function CalendarDialog({ label, title, testId, children }: { label: ReactNode; 
         <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-muted"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg>
         <span className="truncate">{label}</span>
       </button>
-      <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); setOpen(false); }} onClose={() => setOpen(false)}
+      {/* A11Y-DP1: the title is made only while open, so the dialog names it only then. */}
+      <dialog ref={ref} aria-labelledby={open ? titleId : undefined} onCancel={(e) => { e.preventDefault(); setOpen(false); }} onClose={() => setOpen(false)}
         className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40">
         {open && <div className="space-y-3 p-5"><h2 id={titleId} className="text-lg font-bold">{title.replace(/, currently .*/, "")}</h2>{children(() => setOpen(false))}</div>}
       </dialog>

@@ -1031,3 +1031,31 @@ Both permanent accounts' data was identical before and after. **Not run:** the f
 **Phone size, Chromium and WebKit, 11 affected views each:** each restored line shows once; nothing is wider than the phone. **The run is FAILED**, on the same five flags as before, recorded separately: A11Y-DP1 (once in each browser) and WK-RSC-1 (three WebKit RSC fallbacks).
 
 Both permanent accounts' data was identical before and after. **Not run:** full regression, the full unit run (the earlier `body-figure.test.ts` timeout stands), a real phone. Not OWNER ACCEPTED.
+
+## Integrated baseline `3703f8f`: full regression (2026-12-20)
+
+Local `main` fast-forwarded from `8a37f4f` to `3703f8f` with the owner's authorization; not pushed (remote `main` `c2ac637`). Run once, on a clean checkout of `3703f8f`.
+
+| Check | PASS | FAIL | SKIP | NOT RUN |
+|---|---|---|---|---|
+| TypeScript | clean | 0 | – | – |
+| Unit suite (3,517) | 3,489 | 1 (`body-figure.test.ts`, 5,075 ms over its 5,000 ms limit) | 27 | – |
+| Build | ok | – | – | – |
+| Guarded suites (73) | 67 (703 node tests, 0 failed) | 0 | 0 | 6: `safety-no-marker`, `db-guard-scoped` (need `fitdb_test_other`, not created); 4 migration-snapshot suites (only around a migration) |
+| Migration and safety guards | `guard` 60/60, `mig-04-refusals` 103/103, `guard-browser` 30/30, `server-lifecycle`, `live-identity`, `release-workflow`, `account-facts` | 0 | – | – |
+| Phone check, Chromium and WebKit, 11 views | – | FAILED: A11Y-DP1 (once per browser), WK-RSC-1 (three WebKit messages) | – | – |
+
+**Not a clean full regression.** Both permanent accounts and the shared food catalogue were identical before and after. A read-only scan of the 9 unpushed commits found no secret or sensitive file. Open: BH-O1, A11Y-DP1, WK-RSC-1, the unit timeout. Not OWNER ACCEPTED.
+
+## Release-candidate stabilization on `stabilize/rc-3703f8f` (2026-12-20, targeted)
+
+The full regression above stays as recorded: not clean. These are targeted checks of the corrections, not a full regression.
+
+| Item | Change | Targeted result |
+|---|---|---|
+| `body-figure.test.ts` timeout | Test only: the figure is drawn once and reused, instead of about 117 times (each drawing grid-searches every region's inner point). All assertions kept; no timeout changed | Alone 2,083 ms → 35 ms. Three full unit runs: **3,490 passed, 0 failed, 27 skipped** each; this test 9–102 ms |
+| A11Y-DP1 | `date-picker.tsx`: the dialog names its title only while open, as the title exists only then. Date selection unchanged | New `ux-e2e` check: no broken label closed, open or closed again; named "Choose date"; focus inside; Escape returns focus to the button; keyboard choice works. `ux-e2e` PASS, `guard` 60/60, `tsc` clean, build ok. Phone check: no longer reported |
+| WK-RSC-1 | None in the app. Investigated: 18 runs (WebKit and Chromium; a forced page load, a forced load after the network settles, and the app's own links; three times each) | Account loaded and worked every time; no data changed; every failed request was a Next.js link **prefetch** cancelled by a forced load, none a navigation. Only forced loads mid-prefetch produced messages (WebKit 2 of 3; Chromium cancels silently). **Classified as a test-harness issue, not an application defect** |
+| Phone check, now a maintained suite: `phone-views-e2e` (`scripts/e2e-phone-views.cjs`), the 11 views TEXT-1 changed at 390 x 844 in Chromium and WebKit, with temporary accounts | Before each forced load it waits, at most 5 s, for link prefetches in flight. No error is filtered: every console and page error still fails it. `PROBE=1` logs one on purpose | **3 runs PASS, 0 problems**, in both browsers. WebKit never reached the 5 s limit; Chromium did once a run (5 to 7 prefetches it never reports as ended), with no error. The probe run was caught in both browsers. `guard` 60/60 (it now lists the new script), `release-workflow` 8/8 |
+
+Both permanent accounts were identical before and after each run. **Still to run:** the full eligible regression on the final committed source, where `phone-views-e2e` makes 68 default suites. Not run here: `safety-no-marker` and `db-guard-scoped` (need `fitdb_test_other`, which isn't created), and the four migration-snapshot suites (only around a migration). Owner acceptance pending; not OWNER ACCEPTED.

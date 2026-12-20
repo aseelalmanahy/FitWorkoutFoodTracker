@@ -538,6 +538,26 @@ async function nutrition(t) {
   const { page } = t;
   const yesterday = iso(daysAgo(1));
   await page.goto(`${BASE}/nutrition`);
+  // A11Y-DP1: while closed, the calendar's dialog names no title that isn't there; open, it's named by its title, focus
+  // is inside it, Escape closes it and returns focus to the button, and the keyboard alone chooses a day.
+  const picker = page.getByTestId("nutrition-date-picker");
+  const dangling = () => page.evaluate(() => [...document.querySelectorAll("[aria-labelledby]")].filter((el) => !el.getAttribute("aria-labelledby").split(/\s+/).every((id) => document.getElementById(id))).length);
+  if (await dangling()) throw new Error("A11Y-DP1: a label names a missing element while the calendar is closed");
+  await picker.click();
+  await page.getByRole("dialog", { name: "Choose date" }).waitFor();
+  if (await dangling()) throw new Error("A11Y-DP1: a label names a missing element while the calendar is open");
+  if (!(await page.evaluate(() => !!document.activeElement?.closest("dialog[open]")))) throw new Error("A11Y-DP1: focus isn't in the open calendar");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  if (!(await picker.evaluate((el) => el === document.activeElement))) throw new Error("A11Y-DP1: Escape didn't return focus to the date button");
+  if (await dangling()) throw new Error("A11Y-DP1: a label names a missing element after the calendar closed");
+  await picker.press("Enter");
+  await page.getByTestId("nutrition-date-input").fill(yesterday);
+  await page.getByTestId("nutrition-date-input").press("Enter");
+  await page.waitForURL(new RegExp(`date=${yesterday}`));
+  step("A11Y-DP1 the calendar is named only by a title that exists, keeps focus right, and works by keyboard");
+  await page.getByTestId("nutrition-today").click();
+  await page.waitForURL(/\/nutrition$/);
   await page.getByTestId("nutrition-date-picker").click();
   await page.getByTestId("nutrition-date-input").fill(yesterday);
   await page.getByTestId("nutrition-date-go").click();
