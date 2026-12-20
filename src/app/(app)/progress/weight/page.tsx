@@ -60,7 +60,7 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
                 />
               </div>
             )}
-            <p className="mt-3 text-xs text-muted">The trend is a smoothed average, so it lags behind recent changes.</p>
+            <p className="mt-3 text-xs text-muted">The trend is a smoothed average, so it lags behind recent changes. Days you skip aren&apos;t counted as zero. It doesn&apos;t show body composition or predict anything.</p>
           </Card>
           </section>
 

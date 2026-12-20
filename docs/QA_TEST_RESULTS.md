@@ -999,3 +999,15 @@ Build `1Pfq6H3m4gssXd8_VH8TD` replaced `nB4npceafChitSfmhYr6Q`. Build and source
 Unit tests: 3,489 passed, 27 skipped, 1 timed out under load (`body-figure.test.ts`, 35/35 when run alone). `tsc` is clean.
 
 **Not run:** `demo-account-e2e` (the 35th: it needs the private demo file, which isn't in this worktree), `safety-no-marker` and `db-guard-scoped` (they need `fitdb_test_other`), and a real phone. Not OWNER ACCEPTED.
+
+## TEXT-1 corrections (2026-12-20, build `2026-12-20-431ac28843`)
+
+**Fixed:** "Finish or discard this one first" was said twice on an unfinished workout, and the exercise note named help text that no longer existed. Both now have a check, in `e2e-workout-lifecycle.cjs` and `e2e-smoke.cjs`.
+
+**Restored, in short form:** documents read in the browser and not uploaded; no location used; the download holds personal information; what deleting an own food or the active program means; days becoming rest days when a plan leaves the schedule; where a food report goes; the limits of the weight trend; the other name an imported exercise was matched by.
+
+**Targeted, not full regression.** Guarded suites for the changed screens, 10 of 10 passed: `guard` (60/60), `e2e-smoke`, `ux-e2e`, `workout-lifecycle-e2e`, `gyms-e2e`, `workout-import`, `program-builder-e2e`, `weight-e2e`, `account-data-e2e`, `bug-hunt-e2e`. Unit tests in `src/lib/workout-import` and `src/components`: 353 passed, 2 skipped. `tsc` is clean.
+
+**Phone size (390 x 844, Chromium and WebKit), 47 views each:** both defects are gone, and nothing is wider than the phone. The check still ends as failed on five flags seen before this fix: a closed date dialog's label on the nutrition page (both browsers), and three WebKit page-preload errors, similar to WK-RSC-1.
+
+Both permanent accounts' data was identical before and after. **Not run:** the full unit and guarded runs, `demo-account-e2e` (its account is retired, so the suite is obsolete), and a real phone. Not OWNER ACCEPTED.

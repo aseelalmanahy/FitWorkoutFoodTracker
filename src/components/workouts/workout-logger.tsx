@@ -841,7 +841,7 @@ function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onD
         {editingNote ? (
           <div>
             <label htmlFor={noteId} className="block text-sm font-semibold">Exercise note</label>
-            <Textarea id={noteId} className="mt-2" maxLength={NOTE_MAX} autoFocus aria-describedby={`${noteId}-help ${noteId}-status`}
+            <Textarea id={noteId} className="mt-2" maxLength={NOTE_MAX} autoFocus aria-describedby={`${noteId}-status`}
               placeholder="How did it feel?"
               readOnly={locked}
               value={notes} onChange={(e) => { setNotes(e.target.value); saver.set(e.target.value); }} onBlur={() => void saver.flush()} />

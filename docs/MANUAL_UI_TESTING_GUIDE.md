@@ -704,3 +704,6 @@ Sign in with either of your accounts. **Each has one old workout still open, lef
 | T1.2 | Workouts → New program, then activate one | One short line under each choice; the changes to your week are still listed before you confirm |
 | T1.3 | Log a food with a missing value | `*` or “—” with one short line saying why |
 | T1.4 | Delete a plan, then cancel | It still says what's lost and what stays |
+| T1.5 | Open a workout you left unfinished | “Finish or discard this one first” is said once |
+| T1.6 | Open Import a plan, then Gyms | Documents aren't uploaded; no location is used |
+| T1.7 | Delete your active program, then cancel | It says you'll have no active program until you choose one |

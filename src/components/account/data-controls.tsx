@@ -154,7 +154,7 @@ export function AccountDataControls({ email }: { email: string }) {
       {(open === "export" || open === "report") && (
         <Sheet open title={open === "report" ? "Your data as a PDF report" : "Download your data"} locked={busy} onClose={close}>
           <form method="post" onSubmit={runExport} className="space-y-3" noValidate>
-            <p className="text-sm text-muted">Keep the file somewhere safe.</p>
+            <p className="text-sm text-muted">The file holds personal information. Keep it somewhere safe.</p>
             <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <ErrorText>{error}</ErrorText>
             <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Preparing…" : open === "report" ? "Open the report" : "Download"}</Button>

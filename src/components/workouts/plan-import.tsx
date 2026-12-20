@@ -366,7 +366,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
   /** CR-0023 (W4): how the plan's name stands against the library, in words, under the name: one of four classes until the person acts. */
   const classWords = (r: Row) => {
     const st = statusOf(r);
-    if (st === "matched") return `Matched: ${r.matched}`;
+    if (st === "matched") return `Matched: ${r.matched}${r.matchedVia ? ` (“${r.matchedVia}” is another name for it)` : ""}`;
     if (st === "skipped") return "Left out";
     // U-c6: a chosen row keeps the plan's own words beside the choice.
     if (st === "chosen") return r.source === "" ? `You chose ${nameOf(r)}.` : `The plan says ${planSaid(r)}; you chose ${nameOf(r)}.`;
@@ -546,7 +546,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
               <label htmlFor="import-file-input" className="shrink-0 cursor-pointer font-medium text-accent-ink underline" data-testid="import-change-file">Change file</label>
             </p>
           ) : (
-            <p className="text-sm text-muted">PDF, photo, CSV, TXT, Word or Excel, up to 10 MB. Photos and scans are read on our server and not kept.</p>
+            <p className="text-sm text-muted">PDF, photo, CSV, TXT, Word or Excel, up to 10 MB. Documents are read in your browser and not uploaded. Photos and scans are read on our server and not kept.</p>
           )}
           <input type="file" accept={PLAN_FILE_ACCEPT}disabled={!library || Boolean(busy)} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} data-testid="import-file" id="import-file-input" aria-label="Choose a plan file" className={draft ? "sr-only" : "max-w-full text-sm"} />
           {busy && <p role="status" data-testid="import-busy">{busy}</p>}

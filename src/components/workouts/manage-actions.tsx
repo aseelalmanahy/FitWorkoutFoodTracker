@@ -63,7 +63,7 @@ export function DeleteProgramButton({ id, name, plans, active, after = null, siz
       <ConfirmDialog open={a.open} title={`Delete the program “${name}”?`} confirmLabel="Delete program" busy={a.busy} error={a.error} testId="program-delete-dialog"
         onCancel={() => a.setOpen(false)} onConfirm={() => a.run("DELETE", `/api/programs/${id}`)}>
         <p>Only the program is deleted. Its {plans} workout plan{plans === 1 ? "" : "s"} stay, with their logged workouts.</p>
-        {active && <p className="text-fg">It&apos;s your active program. Your schedule stays. A running period ends today; its report stays.</p>}
+        {active && <p className="text-fg">It&apos;s your active program. You&apos;ll have none until you choose one. Your schedule stays. A running period ends today; its report stays.</p>}
       </ConfirmDialog>
     </>
   );

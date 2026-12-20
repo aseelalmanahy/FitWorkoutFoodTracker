@@ -520,5 +520,6 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 | ID | Decision |
 |---|---|
 | TX-D1 | **Owner:** "There is a lot of writing in the app, simplify it, just a title, not much of text", through the whole app |
-| TX-D2 | **Applied as:** words only, with no layout change, so Phase 4's later stages stay unapproved. Its "never gets hidden" list, and the privacy, processing and legal wording, are kept |
+| TX-D2 | **Applied as:** words only, with no layout change, so Phase 4's later stages stay unapproved. Its "never gets hidden" list, and the privacy, processing and legal wording, are meant to be kept. The first version (`6cbd5ed`) had dropped some of it; see TX-D4 |
 | TX-D3 | **Owner:** merge all the uncommitted work, then do this on a new branch from `main` |
+| TX-D4 | **Architect, 2026-12-20:** conditionally approved, if no important wording is lost. The check found two defects and some lost privacy, consequence and method wording. **Owner:** fix them on `feature/simple-text`, with no merge or push. Restored in short form; final architectural review is still open |

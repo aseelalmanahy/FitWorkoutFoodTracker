@@ -864,7 +864,7 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
           {confirmDelete ? (
             <div className="mt-3 rounded-lg border border-down/60 p-2.5 text-sm" role="alertdialog" aria-label="Delete this food?" data-testid="custom-delete-panel">
               <p className="font-medium">Delete “{base?.name ?? v.name}” from your foods?</p>
-              <p className="mt-1 text-xs text-muted">Your diary isn&apos;t changed. This can&apos;t be undone.</p>
+              <p className="mt-1 text-xs text-muted">It won&apos;t show in search, Recent or barcode scans. Your diary isn&apos;t changed. This can&apos;t be undone.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={busy} data-testid="custom-delete-cancel">Keep it</Button>
                 <Button variant="danger" onClick={remove} disabled={busy} data-testid="custom-delete-confirm">{busy ? "Deleting…" : "Delete"}</Button>
@@ -940,7 +940,7 @@ function ReportSheet({ food, onClose }: { food: FoodDto; onClose: () => void }) 
       {sent ? (
         <div role="status" className="space-y-2 text-sm" data-testid="food-report-sent">
           <p className="font-semibold text-up">Sent. Thank you.</p>
-          <p className="text-muted">Your diary and foods aren&apos;t changed.</p>
+          <p className="text-muted">It goes to the app&apos;s review list, with nothing from your diary. Your diary and foods aren&apos;t changed.</p>
         </div>
       ) : (
         <>

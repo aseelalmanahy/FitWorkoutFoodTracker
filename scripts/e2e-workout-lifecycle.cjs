@@ -50,6 +50,7 @@ async function flow(browser, engine) {
   await page.goto(`${BASE}/workouts/session/${first.id}`);
   await page.getByTestId("left-open").waitFor();
   assert.match(await page.getByTestId("left-open").innerText(), /Started Sunday, November 1, still open/);
+  assert.equal((await page.getByTestId("left-open").innerText()).match(/this one first/g).length, 1, "the notice says it once");
   assert.match(await page.getByTestId("elapsed").innerText(), /Started Sun, Nov 1, not finished/);
   await noOverflow(page, "the open workout");
   await shot("left-open");

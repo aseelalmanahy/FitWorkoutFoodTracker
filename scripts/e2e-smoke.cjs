@@ -109,6 +109,7 @@ let describeFailure = async () => {};
   const incline = require('./lib/logger-view.cjs').exerciseCard(page, 'Dumbbell Incline Press');
   await incline.getByRole('button', { name: 'Add a note' }).click();
   await incline.getByLabel('Exercise note').fill('Last set was hard, elbows tucked');
+  assert.deepEqual(await incline.getByLabel('Exercise note').evaluate((el) => el.getAttribute('aria-describedby').split(/\s+/).filter((id) => !document.getElementById(id))), [], 'the note box names only help that exists');
   await incline.getByRole('button', { name: 'Done' }).click();
   await incline.getByRole('button', { name: 'Edit exercise note for Dumbbell Incline Press' }).waitFor();
   await page.getByLabel('Workout notes').fill('Felt strong, gym was busy');

@@ -23,12 +23,12 @@ export function LeftOpenNotice({ startedAt, timeZone, hasSets, busy, onFinish, o
         {today ? (
           <>
             <li><strong className="text-fg">Still training?</strong> Keep logging below.</li>
-            <li><strong className="text-fg"><strong className="text-fg">Starting another?</strong> {hasSets ? "Finish or discard" : "Discard"} this one first</strong> {hasSets ? "Finish or discard" : "Discard"} this one first.</li>
+            <li><strong className="text-fg">Starting another?</strong> {hasSets ? "Finish or discard" : "Discard"} this one first.</li>
           </>
         ) : (
           <>
             <li><strong className="text-fg">Keep logging</strong> and sets count on {day}</li>
-            <li><strong className="text-fg"><strong className="text-fg">Training today?</strong> {hasSets ? "Finish or discard" : "Discard"} this one first</strong> {hasSets ? "Finish or discard" : "Discard"} this one first, then start a new workout, so today’s sets count today.</li>
+            <li><strong className="text-fg">Training today?</strong> {hasSets ? "Finish or discard" : "Discard"} this one first, then start a new workout, so today’s sets count today.</li>
           </>
         )}
       </ul>

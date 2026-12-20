@@ -169,7 +169,7 @@ export function ProgramManager({ id, name: initialName, days: initialDays, activ
             <fieldset className="space-y-2 pt-1" data-testid="remove-schedule-choice">
               <legend className="mb-1 font-medium text-fg">On your schedule ({removing.weekdays})</legend>
               {([
-                ["remove", "Remove from program and weekly schedule", ""],
+                ["remove", "Remove from program and weekly schedule", "Its days become rest days, unless another workout is scheduled"],
                 ["keep", "Remove from program, keep it scheduled", "Shown as an exception"],
               ] as const).map(([v, label, help]) => (
                 <label key={v} className={cx("flex cursor-pointer items-start gap-3 rounded-xl border p-3", unschedule === v ? "border-accent bg-accent-soft" : "border-line")}>
