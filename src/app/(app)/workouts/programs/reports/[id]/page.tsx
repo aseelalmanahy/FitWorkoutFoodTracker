@@ -66,8 +66,8 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
         </section>
 
         <h2 className="mt-6 text-lg font-bold">Strength</h2>
-        <p className="mb-2 text-sm text-muted">Best working set in the first and last session of each exercise in this program. A specific machine is compared only with itself.</p>
-        {r.strength.length === 0 ? <p className="text-sm text-muted" data-testid="strength-empty">No sets were logged in this program&apos;s workouts.</p> : (
+        <p className="mb-2 text-sm text-muted">Best set, first and last session</p>
+        {r.strength.length === 0 ? <p className="text-sm text-muted" data-testid="strength-empty">No sets logged</p> : (
           <Card className="overflow-hidden" data-testid="strength">
             <div className="grid grid-cols-[minmax(0,1fr)_4.25rem_4.25rem_4rem] gap-1.5 border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
               <span>Exercise</span><span className="text-right">Start</span><span className="text-right">Final</span><span className="text-right">Change</span>
@@ -101,11 +101,11 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
             {r.weeks.map((w) => <span key={w.week} className="num flex-1" data-testid="weekly-label">W{w.week}<br />{w.done}/{w.scheduled}</span>)}
           </div>
           </div>
-          <p className="mt-2 text-xs text-muted">Filled: workouts done. Dashed: scheduled by the plan.</p>
+          <p className="mt-2 text-xs text-muted">Filled: done. Dashed: scheduled.</p>
         </Card>
 
         <h2 className="mt-6 text-lg font-bold">Personal records</h2>
-        {r.prGroups.length === 0 ? <p className="mt-1 text-sm text-muted" data-testid="prs-empty">No new records in this period. A record is flagged when you beat a previous best.</p> : (
+        {r.prGroups.length === 0 ? <p className="mt-1 text-sm text-muted" data-testid="prs-empty">No new records</p> : (
           <Card className="mt-2 divide-y divide-line" data-testid="report-prs">
             {r.prGroups.map((g) => (
               <div key={g.exerciseId} className="px-4 py-2.5">
@@ -131,7 +131,7 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Average calories</span><span className="text-right" data-testid="kcal-line">{r.food?.avg?.kcal != null ? `${fmtKcal(r.food.avg.kcal)}${partialKcal ? "*" : ""} kcal on logged days${r.food.avgTargetKcal ? ` · target ${fmtKcal(r.food.avgTargetKcal)}` : ""}` : r.food?.daysLogged ? "Not reported by the foods logged" : "Not logged"}</span></div>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Protein on target</span><span className="text-right">{r.food && r.food.proteinDaysWithTarget > 0 ? `${r.food.proteinOnTargetDays} of ${r.food.proteinDaysWithTarget} days with a target` : "No protein target or data"}</span></div>
         </Card>
-        <p className="mt-1 text-xs text-muted">Days with nothing logged aren&apos;t counted as zero.{partialKcal && " * Includes days where some foods don't report calories, so the real average may be higher."}</p>
+        <p className="mt-1 text-xs text-muted">Averages of logged days.{partialKcal && " * Some foods don't report calories, so it may be higher."}</p>
 
         <h2 className="mt-6 text-lg font-bold">Plan vs what happened</h2>
         <Card className="mt-2 overflow-hidden" data-testid="plan-vs-actual">
@@ -150,7 +150,6 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
               run.originalEnd !== run.plannedEnd ? `end date extended from ${short(run.originalEnd)} to ${short(run.plannedEnd)}` : null,
               run.status === "EARLY" ? `finished ${run.earlyDays} day${run.earlyDays === 1 ? "" : "s"} early` : null,
             ].filter(Boolean).join("; ") || "none"}</p>
-            <p className="text-xs text-muted">Only this program&apos;s workouts between its dates are counted. A missed workout stays missed.</p>
           </div>
         </Card>
 
@@ -160,7 +159,7 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
             <ButtonLink href="/workouts/history" variant="secondary">Workout history</ButtonLink>
             <ButtonLink href="/workouts" variant="secondary">Back to programs</ButtonLink>
           </div>
-          <p className="text-center text-xs text-muted">On iPhone, Save as PDF opens Print: tap Share, then Save to Files.</p>
+          <p className="text-center text-xs text-muted">iPhone: Share, then Save to Files</p>
         </div>
         {r.sessions.length > 0 && (
           <details className="no-print mt-4 text-sm">

@@ -366,17 +366,17 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
   /** CR-0023 (W4): how the plan's name stands against the library, in words, under the name: one of four classes until the person acts. */
   const classWords = (r: Row) => {
     const st = statusOf(r);
-    if (st === "matched") return `Matched: ${r.matched}${r.matchedVia ? `, which “${r.matchedVia}” is another name for` : ""}`;
-    if (st === "skipped") return "Left out: it won't be saved.";
+    if (st === "matched") return `Matched: ${r.matched}`;
+    if (st === "skipped") return "Left out";
     // U-c6: a chosen row keeps the plan's own words beside the choice.
     if (st === "chosen") return r.source === "" ? `You chose ${nameOf(r)}.` : `The plan says ${planSaid(r)}; you chose ${nameOf(r)}.`;
-    if (st === "unclear") return "This line wasn't read clearly enough to name an exercise. Compare it with your image, then choose the exercise, or skip it.";
-    if (r.source === "") return "Choose the exercise, or a new one.";
-    if (r.readAs) return `Read from the image as “${r.readAs}”, which looks like “${r.name}”: choose the exercise, or skip it.`;
-    if (offersChoice(r.name) && r.chips.length > 0) return "The plan gives a choice: pick the one you'll do, or skip it.";
+    if (st === "unclear") return "Not read clearly. Check your image, then choose or skip.";
+    if (r.source === "") return "Choose the exercise";
+    if (r.readAs) return `Read as “${r.readAs}”, looks like “${r.name}”. Choose or skip.`;
+    if (offersChoice(r.name) && r.chips.length > 0) return "Pick one, or skip";
     return r.matchClass === "ambiguous"
-      ? "Not matched for certain: it could be more than one exercise. Choose one, or skip it."
-      : "Not matched for certain: nothing in the library has this name. Choose an exercise, make a new one, or skip it.";
+      ? "Could be more than one exercise. Choose or skip."
+      : "Not in the library. Choose, add new or skip.";
   };
 
   /**
@@ -392,7 +392,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
       <p key={f} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-down" data-testid="import-row-doubt" data-field={f} data-state={x.state}>
         {x.state === "confirm" ? (
           <>
-            <span>{DOUBT_LABEL[f]} {value}: {x.reason}. Check it against your image.</span>
+            <span>{DOUBT_LABEL[f]} {value}: {x.reason}. Check your image.</span>
             <Button variant="secondary" size="sm" onClick={() => setRow(d.key, r.key, { doubt: withoutDoubt(r.doubt, [f]) })} data-testid="import-confirm" data-field={f}>Confirm {value}</Button>
           </>
         ) : <span>{DOUBT_LABEL[f]} left empty: {x.reason}. Check your image and type it.</span>}
@@ -489,8 +489,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
           // CR-0018: a timed exercise. Workouts here record repetitions only, so none is made up or offered (product
           // review: a one-tap "1 hold" would be the app's number, counted as real repetitions in progress and records).
           <p className="text-xs text-muted" data-testid="import-timed">
-            The plan gives a time ({timedAs(r.notes)}), not repetitions. This app counts repetitions only: whatever you enter is counted as
-            repetitions in progress and records. The time stays in the notes. You can also skip this exercise.
+            The plan gives a time ({timedAs(r.notes)}), not reps. Anything you enter counts as reps.
           </p>
         )}
         {/* Nothing in a closed "More" is saved unseen: what it holds is said on the row. */}
@@ -532,8 +531,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
     <div className="space-y-4" ref={root}>
       {mode === "hand" ? (
         <Card className="space-y-1 p-5 text-sm" data-testid="import-hand-intro">
-          <p>Name the program, then add its days and their exercises. Search the whole library, or make a new exercise if one is missing.</p>
-          <p className="text-muted">Nothing is saved until you press Save, and your weekly schedule changes only if you tick it. <Link href="/workouts/import" className="font-medium text-accent-ink underline">Import from a file instead</Link></p>
+          <p className="text-muted"><Link href="/workouts/import" className="font-medium text-accent-ink underline">Import from a file instead</Link></p>
           {!library && !error && <p role="status" className="text-muted">Loading the exercise library…</p>}
           <ErrorText>{error}</ErrorText>
         </Card>
@@ -548,10 +546,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
               <label htmlFor="import-file-input" className="shrink-0 cursor-pointer font-medium text-accent-ink underline" data-testid="import-change-file">Change file</label>
             </p>
           ) : (
-            <p className="text-sm text-muted">
-              Choose a plan as a PDF, a photo or screenshot, or a CSV, TXT, Word or Excel file (up to 10 MB). Documents are read in your browser and
-              not uploaded. A photo, screenshot or scanned page is read as text on our server and not kept. Nothing is saved until you check it and press Save.
-            </p>
+            <p className="text-sm text-muted">PDF, photo, CSV, TXT, Word or Excel, up to 10 MB. Photos and scans are read on our server and not kept.</p>
           )}
           <input type="file" accept={PLAN_FILE_ACCEPT}disabled={!library || Boolean(busy)} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} data-testid="import-file" id="import-file-input" aria-label="Choose a plan file" className={draft ? "sr-only" : "max-w-full text-sm"} />
           {busy && <p role="status" data-testid="import-busy">{busy}</p>}
@@ -569,7 +564,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
         <>
           {sheets && (
             <Card className="p-4">
-              <Field label="Sheets to import" hint="Choosing again starts this review again from that sheet.">
+              <Field label="Sheets to import" hint="Choosing again restarts the review">
                 <Select value={sheets.chosen} onChange={(e) => chooseSheet(e.target.value)} data-testid="import-sheet">
                   <option value="">All {sheets.each.length} sheets, in order</option>
                   {sheets.each.map((x) => <option key={x.name} value={x.name}>Only “{x.name}”</option>)}
@@ -604,7 +599,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
           {named.length > 0 && days.length > 0 && (
             <Card className="space-y-2 p-4 text-sm" data-testid="import-named-lines">
               <p className="font-semibold">Found without sets and repetitions</p>
-              <p className="text-muted">These name exercises from the library, but no sets or repetitions were read beside them. Add one to a day if it belongs there; you&apos;ll fill in its sets and repetitions.</p>
+              <p className="text-muted">Add any that belong, then fill in sets and reps.</p>
               <ul className="space-y-2">
                 {named.slice(0, 20).map((u) => (
                   <li key={u} className="flex flex-wrap items-center justify-between gap-2">
@@ -627,7 +622,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
           {/* CR-0022 (review F1): every day removed still leaves a way to start again, by hand or after a file. */}
           {days.length === 0 && (manual || (draft !== null && draft.days.length > 0)) && (
             <Card className="space-y-2 p-4 text-sm" data-testid="import-no-days">
-              <p className="text-muted">No days left in this program. Add a day to keep building it; nothing is saved until you press Save.</p>
+              <p className="text-muted">No days left. Add one.</p>
               <Button variant="secondary" onClick={addDay} data-testid="import-add-day">Add a day</Button>
             </Card>
           )}
@@ -674,7 +669,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
                     )}
                   </div>
                   {/* CR-0023 (W-c6): what the readings of the image leave open about this day, said plainly where it is. */}
-                  {d.doubt?.name && <p className="text-xs text-down" data-testid="import-day-doubt" data-field="name">The day&apos;s name: {d.doubt.name}. It&apos;s left empty: check your image and type it.</p>}
+                  {d.doubt?.name && <p className="text-xs text-down" data-testid="import-day-doubt" data-field="name">The day&apos;s name: {d.doubt.name}. Check your image and type it.</p>}
                   {d.doubt?.boundary && (
                     <p className="text-xs text-down" data-testid="import-day-doubt" data-field="boundary">
                       The day&apos;s heading: {d.doubt.boundary}. Check against your image that this day starts here, and that its name is right.{" "}
@@ -696,7 +691,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
               {/* Never open by itself, and nothing in it can be added: text the reader couldn't use, for checking only. */}
               <details data-testid="import-technical">
                 <summary className="text-muted">Technical details: {technical.length} piece{technical.length === 1 ? "" : "s"} of text not used</summary>
-                <p className="mt-1 text-xs text-muted">What the reader found but couldn&apos;t read as an exercise with its sets: a heading, a note, a logo or a misread fragment. None of it is saved. If an exercise is missing, add it to its day with “Add an exercise”.</p>
+                <p className="mt-1 text-xs text-muted">Not saved. Anything missing? Use “Add an exercise”.</p>
                 <ul className="mt-1 space-y-1 pl-1 font-mono text-xs text-muted" data-testid="import-unparsed">
                   {technical.slice(0, 50).map((u, i) => <li key={i} className="break-words">{u}</li>)}
                 </ul>
@@ -710,7 +705,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
               <p className="font-semibold">Before you save</p>
               {/* CR-0023 (owner W-2, final): the program's name sits here, beside Save, so the first day's exercises show first on a phone. */}
               <div tabIndex={-1} data-stop="program" className={cx("scroll-mt-6 rounded-xl", marked === "program" && "ring-2 ring-accent ring-offset-4 ring-offset-bg")}>
-                <Field label="Program name" hint={program.trim() || !draft ? "One name for the whole program; each day keeps its own short name." : !fromImage ? "Name this program." : suggestion ? "Name this program: a title was read from your image. Use it in one tap, or type your own." : "Name this program: a name read from an image isn't filled in, as it's often a slogan or a misreading."}><Input value={program} maxLength={60} onChange={(e) => setProgram(e.target.value)} data-testid="import-program" /></Field>
+                <Field label="Program name" hint={program.trim() || !draft ? undefined : !fromImage ? "Name this program." : suggestion ? "Use the title we read, or type your own" : "Name this program"}><Input value={program} maxLength={60} onChange={(e) => setProgram(e.target.value)} data-testid="import-program" /></Field>
                 {/* CR-0023 (U-c1): offered, never filled in; outside the label, so tapping it can't land in the name box. */}
                 {suggestion && program.trim() !== suggestion && (
                   <p className="mt-2"><button type="button" className={CHIP_CHOICE} onClick={() => setProgram(suggestion.slice(0, 60))} data-testid="import-program-suggestion">Use “{suggestion}”</button></p>
@@ -757,18 +752,18 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
               )}
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} data-testid="import-schedule" />
-                <span>Also add these days to my weekly schedule. <span className="text-muted">Otherwise the program is saved under My programs, and your schedule stays as it is.</span></span>
+                <span>Also add to my weekly schedule</span>
               </label>
               {schedule && (
                 <div className="text-sm" data-testid="import-schedule-preview">
-                  {proposed.length === 0 ? <p className="text-down">Choose a day of the week for each day you want scheduled, above.</p> : (
+                  {proposed.length === 0 ? <p className="text-down">Choose weekdays above.</p> : (
                     <ul className="space-y-1">
                       {proposed.map((x) => (
                         <li key={x.day}><strong>{WEEKDAY_NAMES[x.weekday]}</strong>: {x.day}{x.already.length > 0 && <span className="text-muted"> (added beside {x.already.join(", ")}, which stay{x.already.length >= 3 ? "; that day is full, so this one won't be added" : ""})</span>}</li>
                       ))}
                     </ul>
                   )}
-                  <p className="mt-1 text-xs text-muted">Nothing already on your schedule is removed or replaced.</p>
+                  <p className="mt-1 text-xs text-muted">Nothing on your schedule is removed.</p>
                 </div>
               )}
               {/* U-c5: the same list that enables Save, in words. While a save is on its way Save is held back too, and the line says that instead. */}

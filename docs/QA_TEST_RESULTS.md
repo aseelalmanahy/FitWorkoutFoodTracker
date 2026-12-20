@@ -989,3 +989,13 @@ Build `1Pfq6H3m4gssXd8_VH8TD` replaced `nB4npceafChitSfmhYr6Q`. Build and source
 **Targeted, not a full regression.** Build `2026-12-20-942abc54c1`. PASS: type check, 186 unit tests, `exercise-entry-points-e2e`, `exercise-explorer-e2e`, `exercises-page-e2e`, `gyms-e2e`, `workout-import`, `program-builder-e2e`, `ux-e2e`, `pwa`, `csp-e2e`. FAIL, in a script this change didn't touch: `test-target-guard.test.cjs`, 1 of 60, for `e2e-bug-hunt.cjs`.
 
 **Live preview, over Tailscale, writes blocked:** 10 places with me@fit.test, 12 with wife@fit.test. An empty workout wasn't opened live, as starting one would change the account. Account data identical before and after. Not checked: the owner's iPhone.
+
+## TEXT-1 and the merge into `main` (2026-12-20)
+
+**Merged code (`main` at `8a37f4f`, local, not pushed).** The default guarded run at `0743669`: 66 of 67 suites passed. The one failure, `guard` (59/60), was `e2e-bug-hunt.cjs` sending a request outside the guarded client. With that fixed (test script only), `guard` passed 60/60 and `bug-hunt-e2e` passed.
+
+**Simplified text (`feature/simple-text`, build `2026-12-20-ec4aecd764`).** 33 guarded suites chosen for the changed screens: 32 passed in the end. Failures on the way: `e2e-nutrition`, `ux-e2e`, `weight-e2e`, `bug-hunt-e2e` and, at first, `label-scan` looked for old wording, so their checks were updated. Two were app faults in the new wording, fixed in the app: "Enter your password" shown twice in the download dialog, and "verified" used about a food the person checked. Most suites passed on an earlier build of the same branch; after the last wording fixes only the affected ones and a few others were repeated.
+
+Unit tests: 3,489 passed, 27 skipped, 1 timed out under load (`body-figure.test.ts`, 35/35 when run alone). `tsc` is clean.
+
+**Not run:** `demo-account-e2e` (the 33rd: it needs the private demo file, which isn't in this worktree), `safety-no-marker` and `db-guard-scoped` (they need `fitdb_test_other`), and a real phone. Not OWNER ACCEPTED.

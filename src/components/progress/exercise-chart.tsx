@@ -54,7 +54,7 @@ export function ExerciseChart({ data, unit, bodyweight }: { data: ChartPoint[]; 
         </ResponsiveContainer>
       </div>
       {metric === "e1rm" && (
-        <p className="mt-2 text-xs text-muted">Estimated with the Epley formula from sets of {E1RM_MAX_REPS} reps or fewer. It is a prediction, not a tested max.</p>
+        <p className="mt-2 text-xs text-muted">An estimate (Epley, sets of {E1RM_MAX_REPS} reps or fewer), not a tested max.</p>
       )}
     </div>
   );

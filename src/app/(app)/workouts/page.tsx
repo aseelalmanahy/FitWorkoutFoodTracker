@@ -113,13 +113,12 @@ export default async function WorkoutsPage() {
       {/* CR-0035: the gym is asked when a workout starts, so there's no "Training at" choice here any more. */}
       {!active && (
         <p className="mb-3 text-sm text-muted">
-          {gyms.length ? <>Starting a workout asks which gym. </> : <>Starting a workout asks for your gym. </>}
           <Link href="/workouts/gyms" className="font-medium text-accent-ink" data-testid="gyms-link">Gyms</Link>
         </p>
       )}
 
       <Link href="/workouts/exercises" className="mb-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5" data-testid="exercises-link">
-        <span><span className="block text-sm font-semibold">Exercises</span><span className="block text-xs text-muted">Browse by muscle, equipment or gym</span></span>
+        <span><span className="block text-sm font-semibold">Exercises</span></span>
         <ChevronRight width={18} height={18} className="shrink-0 text-muted" />
       </Link>
 
@@ -128,7 +127,7 @@ export default async function WorkoutsPage() {
         {/* This week: the schedule, which the active program sets */}
         <section className="min-w-0 lg:col-start-1 lg:row-start-1" aria-labelledby="week-title">
           <SectionTitle action={<Link href="/workouts/schedule" className="text-sm font-medium text-accent-ink">Edit schedule</Link>}><span id="week-title">This week</span></SectionTitle>
-          <p className="-mt-1 mb-2 text-xs text-muted" data-testid="week-program">{activeProgram ? <>From your active program, <strong className="text-fg">{activeProgram.name}</strong>{outside ? `, with ${outside} exception${outside === 1 ? "" : "s"} outside it` : ""}</> : "No active program chosen"}</p>
+          <p className="-mt-1 mb-2 text-xs text-muted" data-testid="week-program">{activeProgram ? <><strong className="text-fg">{activeProgram.name}</strong>{outside ? ` · ${outside} exception${outside === 1 ? "" : "s"}` : ""}</> : "No active program"}</p>
           <Card className="divide-y divide-line" data-testid="week">
             {WEEK_ORDER.map((d) => {
               const slots = schedule[d];
@@ -173,7 +172,7 @@ export default async function WorkoutsPage() {
                   <span className="min-w-0 flex-1 basis-48">
                     <span className="mb-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink" data-testid="active-badge">{runInfo ? `Active · ${runInfo.weeks} weeks` : "Active"}</span>
                     <span className="line-clamp-2 block font-semibold break-words" data-testid="program-name">{activeProgram.name}</span>
-                    <span className="mt-0.5 block text-xs text-muted">{activeProgram.templates.length} workout day{activeProgram.templates.length === 1 ? "" : "s"} · it sets your weekly schedule</span>
+                    <span className="mt-0.5 block text-xs text-muted">{activeProgram.templates.length} workout day{activeProgram.templates.length === 1 ? "" : "s"}</span>
                   </span>
                   <span className="flex flex-wrap gap-1">
                     <ButtonLink href={`/workouts/programs/${activeProgram.id}`} variant="secondary" size="sm" data-testid="program-view">Manage</ButtonLink>
@@ -186,10 +185,10 @@ export default async function WorkoutsPage() {
             ) : programs.length > 0 ? (
               <Card className="p-4" data-testid="choose-active">
                 <p className="font-semibold">Choose your active program</p>
-                <p className="mt-1 text-sm text-muted">One program sets your weekly schedule. Use <strong className="text-fg">Set as active</strong> on one of your programs below: you&apos;ll see the schedule it would make, and confirm it, before anything changes. Until then your schedule stays as it is.</p>
+                <p className="mt-1 text-sm text-muted">It sets your weekly schedule. Tap <strong className="text-fg">Set as active</strong> below.</p>
               </Card>
             ) : (
-              <p className="text-sm text-muted" data-testid="programs-empty">An imported plan with several days is kept as a program, which you can make active. {singles.length >= 2 && <Link href="/workouts/programs/new/group" className="font-medium text-accent-ink">Group plans into a program</Link>}</p>
+              <p className="text-sm text-muted" data-testid="programs-empty">None yet. {singles.length >= 2 && <Link href="/workouts/programs/new/group" className="font-medium text-accent-ink">Group plans into a program</Link>}</p>
             )}
           </section>
 
@@ -251,9 +250,9 @@ export default async function WorkoutsPage() {
               <span id="plans-title">Individual plans</span>
             </SectionTitle>
             {nothing ? (
-              <EmptyState title="No workout plans yet" body="Create a plan like “Upper Body” with exercises, target sets, reps and weights, or import one." action={<ButtonLink href="/workouts/plans/new">Create a plan</ButtonLink>} />
+              <EmptyState title="No workout plans yet" action={<ButtonLink href="/workouts/plans/new">Create a plan</ButtonLink>} />
             ) : singles.length === 0 ? (
-              <p className="text-sm text-muted">Plans you make one at a time appear here.</p>
+              <p className="text-sm text-muted">None yet</p>
             ) : (
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-1" data-testid="plans">
                 {singles.map((p) => (
@@ -280,7 +279,7 @@ export default async function WorkoutsPage() {
         <section className="min-w-0 lg:col-start-1 lg:row-start-2" aria-labelledby="recent-title">
           <SectionTitle action={<Link href="/workouts/history" className="text-sm font-medium text-accent-ink">All</Link>}><span id="recent-title">Recent workouts</span></SectionTitle>
           {recent.length === 0 ? (
-            <p className="text-sm text-muted">Completed workouts will appear here.</p>
+            <p className="text-sm text-muted">None yet</p>
           ) : (
             <Card className="divide-y divide-line overflow-hidden">
               {recent.map((s) => {

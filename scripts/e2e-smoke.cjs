@@ -107,7 +107,7 @@ let describeFailure = async () => {};
   // UX-01 E: a note for one exercise, and notes for the whole workout, kept apart.
   await require('./lib/logger-view.cjs').openExercise(page, 'Dumbbell Incline Press');
   const incline = require('./lib/logger-view.cjs').exerciseCard(page, 'Dumbbell Incline Press');
-  await incline.getByRole('button', { name: 'Add a note on how it felt' }).click();
+  await incline.getByRole('button', { name: 'Add a note' }).click();
   await incline.getByLabel('Exercise note').fill('Last set was hard, elbows tucked');
   await incline.getByRole('button', { name: 'Done' }).click();
   await incline.getByRole('button', { name: 'Edit exercise note for Dumbbell Incline Press' }).waitFor();
@@ -124,7 +124,7 @@ let describeFailure = async () => {};
     await route.continue();
   };
   await page.route('**/api/sessions/*/exercises/*', slowNote);
-  await lat.getByRole('button', { name: 'Add a note on how it felt' }).click();
+  await lat.getByRole('button', { name: 'Add a note' }).click();
   await lat.getByLabel('Exercise note').fill('Grip slipped on the last set');
   await page.getByRole('button', { name: 'Finish' }).click(); // leaving the box starts the slow save
   await page.waitForTimeout(600);

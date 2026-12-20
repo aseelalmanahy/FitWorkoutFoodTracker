@@ -606,16 +606,15 @@ export function WorkoutLogger({ sessionId, name, startedAt, timeZone, units, ini
           );
         })}
         {exercises.length === 0 && (
-          <Card className="p-6 text-center text-sm text-muted">Add your first exercise to start logging.</Card>
+          <Card className="p-6 text-center text-sm text-muted">Add your first exercise</Card>
         )}
         <Button variant="secondary" size="lg" className="w-full" onClick={() => setPicker(true)}>
           <PlusIcon width={18} height={18} /> Add exercise
         </Button>
         <Card className="p-4" data-testid="workout-notes">
           <label htmlFor="workout-notes" className="block font-semibold">Workout notes</label>
-          <p id="workout-notes-help" className="mt-0.5 text-xs text-muted">How the whole workout went: energy, difficulty, anything to remember next time. Optional. For one exercise, use its own note.</p>
-          <Textarea id="workout-notes" className="mt-2" maxLength={NOTE_MAX} aria-describedby="workout-notes-help workout-notes-status"
-            placeholder="For example: felt strong, short on time, gym was busy…"
+          <Textarea id="workout-notes" className="mt-2" maxLength={NOTE_MAX} aria-describedby="workout-notes-status"
+            placeholder="How did it go?"
             readOnly={busy}
             value={sessionNotes} onChange={(e) => { setSessionNotes(e.target.value); sessionSaver.current!.set(e.target.value); }} onBlur={() => void sessionSaver.current!.flush()} />
           <p id="workout-notes-status" className={cx("mt-1 min-h-4 text-xs", sessionNotesState === "failed" ? "text-down" : "text-muted")} aria-live="polite">{SAVE_STATE_TEXT[sessionNotesState]}</p>
@@ -783,9 +782,9 @@ function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onD
           {ex.planned && <p className="text-xs font-medium text-accent-ink" data-testid="swapped-in">Swapped in for {ex.planned.name}</p>}
           {ex.planned && onRevert && (ex.sets.length === 0
             ? <Button variant="ghost" size="sm" className="-ml-2 mt-0.5 min-h-11 text-accent-ink" onClick={onRevert} disabled={locked} data-testid="swap-back">Switch back to {ex.planned.backTo ?? ex.planned.name}</Button>
-            : <p className="text-xs text-muted" data-testid="swap-back-kept">Sets are logged here and stay. {ex.planned.backTo ?? ex.planned.name} can still be logged on its own card.</p>)}
+            : <p className="text-xs text-muted" data-testid="swap-back-kept">Logged sets stay. {ex.planned.backTo ?? ex.planned.name} has its own card.</p>)}
           {ex.swappedOut && <p className="text-xs font-medium text-muted" data-testid="swapped-out">Swapped out{ex.sets.length ? "; its sets are kept" : ""}</p>}
-          {ex.machine && <p className="text-xs text-muted" data-testid="exercise-machine">On {ex.machine.name}: compared with this machine only</p>}
+          {ex.machine && <p className="text-xs text-muted" data-testid="exercise-machine">On {ex.machine.name}</p>}
           <p className="mt-0.5 text-xs text-muted">
             {targetLabel && <>Target {targetLabel} · </>}
             {ex.prev ? <>Last: {fmtSets(ex.prev.sets, units) || "—"}</> : "No previous data"}
@@ -842,9 +841,8 @@ function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onD
         {editingNote ? (
           <div>
             <label htmlFor={noteId} className="block text-sm font-semibold">Exercise note</label>
-            <p id={`${noteId}-help`} className="mt-0.5 text-xs text-muted">How {ex.exercise.name} felt: difficulty, form, cues, seat height. Shown in its history.</p>
             <Textarea id={noteId} className="mt-2" maxLength={NOTE_MAX} autoFocus aria-describedby={`${noteId}-help ${noteId}-status`}
-              placeholder="For example: last set was hard, keep elbows tucked…"
+              placeholder="How did it feel?"
               readOnly={locked}
               value={notes} onChange={(e) => { setNotes(e.target.value); saver.set(e.target.value); }} onBlur={() => void saver.flush()} />
             <div className="mt-1 flex items-center justify-between gap-2">
@@ -859,7 +857,7 @@ function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onD
           </button>
         ) : (
           <Button variant="ghost" size="sm" className="-ml-2 text-accent-ink" onClick={() => setEditingNote(true)}>
-            <PlusIcon width={16} height={16} /> Add a note on how it felt
+            <PlusIcon width={16} height={16} /> Add a note
           </Button>
         )}
       </div>
@@ -872,7 +870,6 @@ function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onD
       {showRest && (
         <div className="space-y-2 border-t border-line p-4" data-testid="rest-default">
           <p className="text-sm font-semibold">Rest between sets</p>
-          <p className="text-xs text-muted">Used for every exercise until you change it.</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Rest length">
             {REST_CHOICES.map((sec) => (
               <button key={sec} type="button" onClick={() => { onRest(sec); setShowRest(false); }} aria-pressed={sec === restSeconds}

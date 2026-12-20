@@ -93,7 +93,7 @@ async function local() {
     await page.locator("#meal-photo").setInputFiles({ name: "meal.jpg", mimeType: "image/jpeg", buffer: await quadrants(600, 400).jpeg().toBuffer() });
     await page.getByTestId("meal-identify").waitFor();
     assert.match(await page.getByTestId("meal-processing-note").innerText(), /recognition model on this app's server/);
-    assert.match(await page.locator("main").innerText(), /A model on this server suggests the main dish/);
+    assert.match(await page.locator("main").innerText(), /A model on this server suggests/);
     await noProvider(page, "the meal page");
     step("the meal page says the photo is read on this server");
     await browser.close();
@@ -194,7 +194,7 @@ async function runBrowser(name, files) {
   assert.match(body, /120 kcal/);
   assert.match(body, /Per 100 g/);
   assert.match(body, /Not on label/, "a missing nutrient says so, never 0");
-  assert.match(body, /Nothing has been saved/);
+  assert.match(body, /Not saved yet|Nothing was saved/);
   let sent = await lastSent();
   assert.deepEqual(await corners(sent.image), { width: 900, height: 1200, tl: "blue", tr: "red", bl: "white", br: "green" });
   assert.equal(sent.image.includes("GPS-SECRET"), false, "no metadata reaches the provider");
@@ -428,13 +428,13 @@ async function reviewFlows({ name, page, scanPage, pick, toReview, useThis, file
   assert.equal(await savedPer100("protein"), "15 g");
   assert.equal(await savedPer100("kcal"), "400 kcal");
   assert.equal(await savedPer100("fiber"), "Not reported", "missing fiber isn't saved as 0");
-  assert.match(await page.getByTestId("saved-food").innerText(), /hasn't been added to your diary/);
+  assert.match(await page.getByTestId("saved-food").innerText(), /Not in your diary yet/);
   // CR-0023 (F-c15): the label's servings per container (corrected to 18 above) are saved as the "1 container" serving,
   // as the manual form saves them. They used to be read, shown and dropped. A plain scan is still an ordinary food.
   const oats = (await foods()).find((f) => f.name === "Rolled Oats");
   assert.deepEqual(oats.servings.map((s) => s.label), ["1 serving (30 g)", "1 container (540 g)", "100 g"]);
   assert.deepEqual([oats.dataType, oats.barcode], ["Custom", null], "a plain scan corrects no record and carries no barcode");
-  assert.match(await page.getByTestId("saved-provenance").innerText(), /not independent verification[\s\S]*How each value was entered isn't recorded\./);
+  assert.match(await page.getByTestId("saved-provenance").innerText(), /No one has independently checked them[\s\S]*How each value was entered isn't recorded\./);
   assert.equal(await page.getByTestId("saved-origins").count(), 0, "the per-field origin table is for a correction only");
   assert.equal((await stub.requests()).length, uploads, "reviewing and saving didn't upload the image again");
   await page.screenshot({ path: `${SHOTS}label-${name}-saved.png`, fullPage: true });
@@ -763,7 +763,7 @@ async function correctionJourney({ name, page, files }) {
   assert.equal(await originText("protein"), "Recognized, then edited");
   assert.match(await page.getByTestId("recognized-protein").innerText(), /The photo read 4 g\./, "the recognized value stays in view");
   // Compared on the label's own basis: the record's per-100 g values for the label's 30 g serving. Nothing of the record is in the label's column.
-  assert.match(await page.getByTestId("comparison-basis").innerText(), /compared with the record, for 30 g/);
+  assert.match(await page.getByTestId("comparison-basis").innerText(), /Compared with the record, for 30 g/);
   assert.deepEqual([await page.getByTestId("compare-kcal").getAttribute("data-state"), await page.getByTestId("compare-record-kcal").innerText(), await page.getByTestId("compare-difference-kcal").innerText()], ["differs", "32 kcal", "+86 kcal"]);
   assert.deepEqual([await page.getByTestId("compare-record-servingSize").innerText(), await page.getByTestId("compare-difference-servingSize").innerText()], ["85 g", "−55 g"]);
   assert.deepEqual([await page.getByTestId("compare-fiber").getAttribute("data-state"), await page.getByTestId("compare-servingsPerContainer").getAttribute("data-state")], ["both_missing", "label_only"]);
@@ -841,7 +841,7 @@ async function correctionJourney({ name, page, files }) {
   await page.getByTestId("save-food").click();
   await page.getByTestId("saved-food").waitFor();
   const savedText = await page.getByTestId("saved-food").innerText();
-  assert.match(savedText, /hasn't been added to your diary/);
+  assert.match(savedText, /Not in your diary yet/);
   assert.doesNotMatch(savedText, /\bverified\b/i);
   const savedOrigin = (k) => page.getByTestId(`saved-origin-${k}`).innerText();
   assert.deepEqual([await savedOrigin("name"), await savedOrigin("brand"), await savedOrigin("serving"), await savedOrigin("kcal"), await savedOrigin("fiber")], ["Entered manually", "From the record", "Recognized from image", "Recognized from image", "Not available"]);
@@ -866,7 +866,7 @@ async function correctionJourney({ name, page, files }) {
   await page.getByText(/couldn't be read reliably/).waitFor();
   await page.getByTestId("correction-unreadable").waitFor();
   assert.deepEqual([await page.getByTestId("correction-try-another").innerText(), await page.getByTestId("correction-unreadable-manual").innerText()], ["Try another photo", "Enter manually"]);
-  assert.match(await page.getByTestId("correction-unreadable").innerText(), /^This photo couldn't be read\.[\s\S]*Nothing has been saved\./);
+  assert.match(await page.getByTestId("correction-unreadable").innerText(), /^This photo couldn't be read\.[\s\S]*Nothing was saved\./);
   assert.equal(await page.getByRole("button", { name: "Use this" }).isEnabled(), true, "the same photo can be tried again too");
   await page.getByTestId("correction-try-another").click();
   await page.locator("#label-photo").waitFor();

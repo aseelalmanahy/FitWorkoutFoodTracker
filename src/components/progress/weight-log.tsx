@@ -67,7 +67,7 @@ export function WeightLogForm({ today, units, logged }: { today: string; units: 
           <Field label="Date"><Input type="date" value={date} max={today} onChange={(e) => setPicked(e.target.value || null)} /></Field>
           <Field label={`Weight (${massUnit(units)})`}><Input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></Field>
         </div>
-        {existing !== undefined && <p role="status" className="text-xs text-muted">You logged {formatMass(existing, units)} on this date. Saving replaces it.</p>}
+        {existing !== undefined && <p role="status" className="text-xs text-muted">Replaces {formatMass(existing, units)} on this date</p>}
         <ErrorText>{error}</ErrorText>
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Saving…" : existing !== undefined ? "Replace entry" : "Save weight"}</Button>
       </form>

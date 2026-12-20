@@ -81,7 +81,7 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
         </div>
         {day.totals.fiber != null && day.totals.fiber > 0 && <p className="num mt-3 text-xs text-muted">Fiber {fmtG(day.totals.fiber)} g{day.totals.incomplete.includes("fiber") && " (not reported by all foods)"}</p>}
         {day.totals.incomplete.some((k) => k !== "fiber") && (
-          <p className="mt-2 text-xs text-muted">* Some logged foods don&apos;t report this value, so the total includes only reported values, and what&apos;s left may be less. A dash means none of them do.</p>
+          <p className="mt-2 text-xs text-muted">* Some foods don&apos;t report this, so the real total may be higher and what&apos;s left lower. “—” means none do.</p>
         )}
       </Card>
       </div>

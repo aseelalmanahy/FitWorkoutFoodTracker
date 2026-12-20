@@ -33,7 +33,7 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
   await page.getByLabel("Fat (g)").fill("70");
   assert.match(await page.locator("text=Carbohydrate (calculated)").locator("..").innerText(), /257 g/);
   await page.getByRole("button", { name: "Save targets" }).click();
-  await page.getByText("Saved. New targets apply from today").waitFor();
+  await page.getByText("Saved, from today").waitFor();
   await page.screenshot({ path: SHOTS + "n01-targets.png", fullPage: true });
   step("manual targets saved (carbs derived 257 g)");
 
@@ -217,7 +217,7 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
   await page.getByLabel("Protein (g)").fill("60");
   await page.getByLabel("Fat (g)").fill("20");
   await page.getByRole("button", { name: "Save targets" }).click();
-  await page.getByText("Saved.").waitFor();
+  await page.getByText("Saved, from today").waitFor();
   // log 2 more protein bars from Recent (440 kcal) → 958.5 kcal vs 800 target
   await page.goto(BASE + "/nutrition/add?meal=SNACK");
   await page.getByRole("button", { name: /Protein bar/ }).first().click();

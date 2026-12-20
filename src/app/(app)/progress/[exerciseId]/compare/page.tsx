@@ -35,7 +35,7 @@ export default async function CompareGymsPage({ params, searchParams }: { params
     return (
       <Page width="wide">
         <PageHeader title="Compare gyms" subtitle={exercise.name} back={back} />
-        <EmptyState title="Not enough gyms yet" body="Compare gyms needs this exercise in finished workouts at two or more of your gyms." />
+        <EmptyState title="Not enough gyms yet" body="Do this exercise at two gyms first." />
       </Page>
     );
   }

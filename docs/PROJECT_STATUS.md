@@ -244,3 +244,10 @@ Open gates:
 - safety-no-marker and db-guard-scoped stay NOT RUN (one test database).
 
 The preview stays on `IC_x7atlXJ6VG9czPDEVy`. Nothing is committed.
+
+## Update 2026-12-20: all work in one branch, and less text in the app
+
+- **Integrated** (owner: "merge all the code and do the work from main in a new branch"): the uncommitted work of every working folder, taken from the newest one (`exciting-einstein`), which contains the others'. Branch `integration/all-work-20261220`. Screenshots and QA evidence stay on the owner's PC, as the repository is public.
+- **TEXT-1** (owner: "simplify it, just a title, not much of text"): on `feature/simple-text`. Explanations, subtitles and repeated instructions are removed or cut to a few words on every screen. Words only: no layout, feature, API or data change. What the Phase 4 proposal says is never hidden stays: missing-value marks, sources, label warnings, failed saves, delete confirmations, privacy and processing notes.
+- Results: [QA_TEST_RESULTS.md](QA_TEST_RESULTS.md), "TEXT-1". Not OWNER ACCEPTED, not deployed.
+- **`main` is fast-forwarded to `8a37f4f` on the owner's PC, not pushed.** The main folder's earlier uncommitted work is kept on `backup/main-folder-20261220`. `feature/simple-text` isn't merged. The running apps on 3400 and 3410 still serve older builds. The merged code adds a migration, `20261217120000_session_target_sets`; nothing was migrated in this work.

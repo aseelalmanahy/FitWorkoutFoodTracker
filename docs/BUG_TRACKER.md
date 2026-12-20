@@ -990,3 +990,5 @@ PICK-MAP-01 put the map in the shared picker, and was reported as complete. It w
 The list of places is `scripts/lib/exercise-entry-points.cjs`. A unit test fails when the code has a place that isn't in it, and `exercise-entry-points-e2e` fails when a listed place isn't walked. Build `2026-12-20-942abc54c1`. Not owner-accepted.
 
 **Open, not from this change:** `test-target-guard.test.cjs` fails for `e2e-bug-hunt.cjs` (one request outside the guarded client). Two Exercise Explorer scripts had also been left out of that check's list; they're in it now.
+
+**2026-12-20:** the `e2e-bug-hunt.cjs` request now goes through the guarded page (`feature/simple-text`). `data-inventory.test.ts` also failed, as `new-version.tsx` wasn't in the inventory; it is now.

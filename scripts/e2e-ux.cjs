@@ -47,13 +47,13 @@ async function activate(t, engine) {
   const { page, user } = t;
   await page.goto(`${BASE}/workouts`);
   await page.getByTestId("choose-active").waitFor();
-  assert.match(await page.getByTestId("week-program").innerText(), /No active program chosen/);
+  assert.match(await page.getByTestId("week-program").innerText(), /No active program/);
   assert.equal(await prisma.profile.findUnique({ where: { userId: user.id } }).then((p) => p.activeProgramId), null, "nothing was chosen for the person");
   await page.getByTestId("program").getByTestId("set-active").click();
   await page.waitForURL(/\/activate$/);
   const pressed = await page.getByTestId("activate-day").evaluateAll((els) => els.map((e) => [...e.querySelectorAll("[aria-pressed=true]")].map((b) => b.textContent)));
   assert.deepEqual(pressed, [["Mon"], ["Wed"], ["Fri"]], "a spread is suggested");
-  assert.equal(await page.getByTestId("activate-help").innerText(), "Select one or more days. Select a day again to remove it.");
+  assert.equal(await page.getByTestId("activate-help").innerText(), "Tap to add or remove");
   assert.match(await page.getByTestId("activate-removed").innerText(), /Removed from the schedule \(1\)[\s\S]*Sunday: Mobility and recovery/, "the assignment that would go is shown");
   await page.getByTestId("activate-day").nth(2).getByRole("button", { name: /^Friday/ }).click();
   await page.getByTestId("activate-day").nth(2).getByRole("button", { name: /^Saturday/ }).click();
@@ -62,7 +62,7 @@ async function activate(t, engine) {
   await page.getByTestId("activate-confirm").click();
   await page.waitForURL(/\/workouts$/);
   await page.getByTestId("active-program").waitFor();
-  assert.match(await page.getByTestId("week-program").innerText(), /From your active program, Push Pull Legs/);
+  assert.match(await page.getByTestId("week-program").innerText(), /Push Pull Legs/);
   assert.deepEqual(await slots(user.id), ["0:Push", "2:Pull", "5:Legs"]);
   assert.ok(await prisma.workoutTemplate.findUnique({ where: { id: t.solo.id } }), "the plan taken off the schedule is kept");
   step(`${engine}: UI-06 the active program is chosen with a preview of exactly what changes; the schedule then comes from it`);
@@ -72,7 +72,7 @@ async function activate(t, engine) {
 async function scheduleEditor(t, engine) {
   const { page, user } = t;
   await page.goto(`${BASE}/workouts/schedule`);
-  assert.match(await page.getByTestId("schedule-scope").innerText(), /active program, Push Pull Legs/);
+  assert.match(await page.getByTestId("schedule-scope").innerText(), /From Push Pull Legs/);
   // The week starts on Sunday (US calendar): Monday is the second day shown.
   assert.match(await page.getByTestId("schedule-day").nth(0).innerText(), /Sunday[\s\S]*Rest day/);
   const monday = page.getByTestId("schedule-day").nth(1);
@@ -207,7 +207,7 @@ async function programPage(browser) {
   await dialog.waitFor();
   const text = await dialog.innerText();
   assert.match(text, /Remove Push from Push Pull Legs\?/);
-  assert.match(text, /workout plan and its 1 exercise stay[\s\S]*completed workout, its exercise history and your progress stay[\s\S]*weekly schedule \(Mon\) stays/);
+  assert.match(text, /individual plan\. Its exercises and history stay[\s\S]*stays on your schedule \(Mon\)/);
   assert.deepEqual(writes, [], "nothing is sent before confirming");
   await dialog.getByTestId("confirm-cancel").click();
   await dialog.waitFor({ state: "hidden" });
@@ -255,13 +255,13 @@ async function programsRound3(browser) {
   });
 
   await page.goto(`${BASE}/workouts`);
-  assert.match(await page.getByTestId("week-program").innerText(), /active program, Push Pull Legs, with \d exceptions? outside it/);
-  assert.match(await page.getByTestId("schedule-exceptions").innerText(), /1 exception on your schedule isn't in Push Pull Legs: Mobility and recovery/);
+  assert.match(await page.getByTestId("week-program").innerText(), /Push Pull Legs · \d exceptions?/);
+  assert.match(await page.getByTestId("schedule-exceptions").innerText(), /1 exception outside Push Pull Legs: Mobility and recovery/);
   assert.ok(await page.getByTestId("week-outside").count() >= 1);
   await page.goto(`${BASE}/dashboard`);
-  if ((await page.getByText("Today’s workout").count()) > 0) assert.match(await page.getByTestId("today-exception").innerText(), /Exception\s+Mobility and recovery[\s\S]*isn't in your active program, Push Pull Legs/);
+  if ((await page.getByText("Today’s workout").count()) > 0) assert.match(await page.getByTestId("today-exception").innerText(), /Exception\s+Mobility and recovery[\s\S]*not in Push Pull Legs/);
   await page.goto(`${BASE}/workouts/schedule`);
-  assert.match(await page.getByTestId("schedule-exception").first().innerText(), /Exception not in your active program\. Keep it, remove it from this day, or add it to Push Pull Legs/);
+  assert.match(await page.getByTestId("schedule-exception").first().innerText(), /Exception not in your active program · add it to Push Pull Legs/);
   step("UI-06B the exception is named the same way on Workouts, Today and the weekly schedule, with how to resolve it");
 
   await page.goto(`${BASE}/workouts/programs/${program.id}`);
@@ -274,7 +274,7 @@ async function programsRound3(browser) {
   assert.equal(await add.getByTestId("add-option").count(), 1, "only individual plans are offered");
   assert.equal(await add.getByRole("radio", { name: /Mobility and recovery/ }).isChecked(), true, "the one chosen from the exception");
   await add.getByTestId("add-position").selectOption({ label: "Day 2, before Pull" });
-  assert.match(await add.getByTestId("add-schedule-effect").innerText(), /stays on your weekly schedule \(.*Sun.*\), unchanged\. As part of your active program it's no longer an exception/);
+  assert.match(await add.getByTestId("add-schedule-effect").innerText(), /Stays on your schedule \(.*Sun.*\)/);
   await add.getByTestId("confirm-cancel").click();
   await add.waitFor({ state: "hidden" });
   assert.deepEqual(await state(), before, "Cancel changes nothing");
@@ -298,7 +298,7 @@ async function programsRound3(browser) {
   const removeDialog = page.locator("dialog[open][data-testid=program-remove-dialog]");
   const openRemove = async (name) => { await page.getByRole("button", { name: `Remove ${name} from the program` }).click(); await removeDialog.waitFor(); };
   await openRemove("Pull");
-  assert.match(await removeDialog.innerText(), /on your weekly schedule \(Wed\)\. What should happen there\?/);
+  assert.match(await removeDialog.innerText(), /On your schedule \(Wed\)/);
   assert.equal(await removeDialog.locator("input[type=radio]:checked").count(), 0, "neither option is chosen for the person");
   assert.equal(await removeDialog.getByTestId("confirm-ok").isDisabled(), true);
   await removeDialog.getByTestId("remove-keep").check();
@@ -877,7 +877,7 @@ async function correction(browser, engine) {
   await page.getByRole("dialog", { name: NAME }).waitFor();
   await dialog.getByTestId("food-edit").click();
   await page.getByRole("dialog", { name: "Edit food" }).waitFor();
-  assert.match(await dialog.getByTestId("food-edit-note").innerText(), /Entries already in your diary keep the values they were logged with/);
+  assert.match(await dialog.getByTestId("food-edit-note").innerText(), /Past diary entries don't change/);
   assert.deepEqual(await values(), ["60", "2", "2", "5", ""]);
   assert.equal(await dialog.getByTestId("custom-per-container").inputValue(), "15");
   // CR-0023 (F-c2, F4): how an existing food's values were entered was never recorded, and the form says that rather
@@ -935,7 +935,7 @@ async function correction(browser, engine) {
   assert.equal(await dialog.getByTestId("food-edit-cleared").count(), 0);
   await size.fill("45");
   assert.deepEqual(await values(), ["", "", "", "", ""], "30 g's values don't belong to 45 g");
-  assert.match(await dialog.getByTestId("food-edit-cleared").innerText(), /The serving size changed from 30 g, so the values for that size don't apply: the ones you haven't typed were cleared\. Enter each one for 45 g from your label\./);
+  assert.match(await dialog.getByTestId("food-edit-cleared").innerText(), /The serving size changed from 30 g, so values you hadn't typed were cleared\. Enter each one for 45 g from your label\./);
   assert.equal(await dialog.getByTestId("custom-save-edit").isEnabled(), true);
   await size.fill("30");
   assert.deepEqual(await values(), ["65", "2", "2", "5", ""], "the food's own size brings its values back");
@@ -950,7 +950,7 @@ async function correction(browser, engine) {
   // the food is offered nowhere any more; the provider's record isn't touched.
   await openEdit();
   await dialog.getByTestId("custom-delete").click();
-  assert.match(await dialog.getByTestId("custom-delete-panel").innerText(), /Delete “[^”]+” from your foods\?[\s\S]*Entries already in your diary stay, with the values they were logged with\. This can't be undone\./);
+  assert.match(await dialog.getByTestId("custom-delete-panel").innerText(), /Delete “[^”]+” from your foods\?[\s\S]*Your diary isn't changed\. This can't be undone\./);
   await dialog.getByTestId("custom-delete-cancel").click();
   assert.equal(await dialog.getByTestId("custom-delete-panel").count(), 0, "Keep it: nothing happens");
   assert.equal(await prisma.food.count({ where: { id: mine.id } }), 1);
@@ -959,7 +959,7 @@ async function correction(browser, engine) {
   await page.getByTestId("food-deleted").waitFor();
   const deletedText = await page.getByTestId("food-deleted").innerText();
   assert.ok(deletedText.includes(`Deleted “${NAME}” from your foods`), deletedText);
-  assert.match(deletedText, /Entries already in your diary keep the values they were logged with/);
+  assert.match(deletedText, /Your diary isn't changed/);
   assert.equal(await page.getByRole("dialog").count(), 0, "the sheet is closed");
   assert.equal(await page.getByTestId("food-result").filter({ hasText: NAME }).count(), 0, "gone from the results shown");
   assert.equal(await prisma.food.count({ where: { id: mine.id } }), 0);

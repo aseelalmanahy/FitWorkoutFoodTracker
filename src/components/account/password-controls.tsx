@@ -40,7 +40,7 @@ export function PasswordControls() {
           <Field label="Current password">
             <Input name="currentPassword" type="password" autoComplete="current-password" required />
           </Field>
-          <Field label="New password" hint="At least 8 characters. A passphrase works well.">
+          <Field label="New password" hint="At least 8 characters">
             <Input name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
           </Field>
           <ErrorText>{error}</ErrorText>

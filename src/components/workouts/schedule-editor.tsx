@@ -109,8 +109,8 @@ export function ScheduleEditor({ plans, initial, today, activeProgram }: {
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
       <p className="text-sm text-muted" data-testid="schedule-scope">
         {activeProgram
-          ? <>Your active program, <strong className="text-fg">{activeProgram.name}</strong>, sets this schedule, and only its workouts can be added. Workouts already here from outside it are kept as exceptions until you remove them. Any plan can still be started from Workouts at any time.</>
-          : "No active program is chosen, so any of your plans can be added. Choosing an active program on Workouts sets the schedule from it."}
+          ? <>From <strong className="text-fg">{activeProgram.name}</strong>. Only its workouts can be added.</>
+          : "No active program. Any plan can be added."}
       </p>
       {WEEK_ORDER.map((d) => [WEEKDAYS[d], d] as const).map(([label, d]) => (
         <Card key={label} className="p-3 sm:p-4" data-testid="schedule-day">
@@ -130,8 +130,8 @@ export function ScheduleEditor({ plans, initial, today, activeProgram }: {
                   </p>
                   {outside && (
                     <p className="mt-1 text-xs text-muted" data-testid="schedule-exception">
-                      <span className="rounded bg-surface-2 px-1 py-px font-medium text-fg">Exception</span> not in your active program. Keep it, remove it from this day
-                      {!p?.programId && activeProgram && <>, or <a href={`/workouts/programs/${activeProgram.id}?add=${id}`} className="font-medium text-accent-ink underline underline-offset-2">add it to {activeProgram.name}</a></>}.
+                      <span className="rounded bg-surface-2 px-1 py-px font-medium text-fg">Exception</span> not in your active program
+                      {!p?.programId && activeProgram && <> · <a href={`/workouts/programs/${activeProgram.id}?add=${id}`} className="font-medium text-accent-ink underline underline-offset-2">add it to {activeProgram.name}</a></>}
                     </p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -148,7 +148,7 @@ export function ScheduleEditor({ plans, initial, today, activeProgram }: {
           )}
           {choosable.length > 0 && days[d].length > 0 && days[d].length < MAX_PER_DAY && (
             <button type="button" className="mt-2 text-xs font-medium text-muted underline underline-offset-2 hover:text-fg" onClick={() => setPicker({ day: d, index: null })} aria-label={`Add another workout to ${label}`}>
-              Add another workout to this day
+              Add another
             </button>
           )}
         </Card>
@@ -170,7 +170,6 @@ export function ScheduleEditor({ plans, initial, today, activeProgram }: {
       )}
       {mover && (
         <Modal open title={`Move ${nameOf(days[mover.day][mover.index])}`} onClose={() => setMover(null)} testId="schedule-move">
-          <p className="text-sm text-muted">Choose the day to move it to. It leaves {WEEKDAYS[mover.day]}.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {WEEK_ORDER.map((k) => {
               const w = WEEKDAYS[k];

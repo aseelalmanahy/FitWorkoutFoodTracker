@@ -19,13 +19,13 @@ export default async function NewProgramPage() {
   const singles = await prisma.workoutTemplate.count({ where: { userId: user.id, programId: null } });
   const choices = [
     // CR-0030: the guided builder, from the ready-made programs.
-    { href: "/workouts/programs/new/template", title: "Build my program", body: "Pick your days and a split. You get a ready list of exercises and can change anything before you save.", testId: "new-program-template" },
-    { href: "/workouts/programs/new/build", title: "Build the days here", body: "Name the program, add its days (Push, Pull, Legs…) and choose each exercise from the library, with its sets, reps, weight and rest.", testId: "new-program-build" },
-    ...(singles > 0 ? [{ href: "/workouts/programs/new/group", title: "Group workouts you already have", body: `Tick which of your ${singles} individual plan${singles === 1 ? "" : "s"} are days of one program, in order.`, testId: "new-program-group" }] : []),
+    { href: "/workouts/programs/new/template", title: "Build my program", body: "Pick days, get a ready list", testId: "new-program-template" },
+    { href: "/workouts/programs/new/build", title: "Build the days here", body: "Choose every exercise", testId: "new-program-build" },
+    ...(singles > 0 ? [{ href: "/workouts/programs/new/group", title: "Group workouts you already have", body: `${singles} individual plan${singles === 1 ? "" : "s"}`, testId: "new-program-group" }] : []),
   ];
   return (
     <Page width="medium">
-      <PageHeader title="New program" subtitle="Nothing is saved until you press Save, and your weekly schedule changes only if you choose to." back="/workouts" />
+      <PageHeader title="New program" back="/workouts" />
       <ul className="space-y-3">
         {choices.map((c) => (
           <li key={c.href}>

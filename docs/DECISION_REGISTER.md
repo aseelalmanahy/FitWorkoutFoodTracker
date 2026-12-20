@@ -514,3 +514,11 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 | ID | Decision |
 |---|---|
 | P4-D8 | **Architect, 2026-12-19:** Stage 1 reopened. Coverage is shown by walking every place in a browser, not by shared imports |
+
+### TEXT-1: less text (owner, 2026-12-20)
+
+| ID | Decision |
+|---|---|
+| TX-D1 | **Owner:** "There is a lot of writing in the app, simplify it, just a title, not much of text", through the whole app |
+| TX-D2 | **Applied as:** words only, with no layout change, so Phase 4's later stages stay unapproved. Its "never gets hidden" list, and the privacy, processing and legal wording, are kept |
+| TX-D3 | **Owner:** merge all the uncommitted work, then do this on a new branch from `main` |

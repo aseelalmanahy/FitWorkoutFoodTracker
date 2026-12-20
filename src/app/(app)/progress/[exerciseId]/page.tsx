@@ -63,14 +63,14 @@ export default async function ExerciseProgressPage({ params, searchParams }: { p
           ))}
         </nav>
       )}
-      {machines.length > 0 && <p className="mb-3 text-xs text-muted" data-testid="progress-context-note">{machine ? `Only sets on ${machine.name} at ${machine.gym}; its records are its own.` : "Sets with no specific machine, such as free weights. Each machine's sets have their own history."}</p>}
+      {machines.length > 0 && <p className="mb-3 text-xs text-muted" data-testid="progress-context-note">{machine ? `${machine.name} at ${machine.gym} only` : "Sets with no specific machine"}</p>}
       {history.length === 0 ? (
-        <EmptyState title="No completed sessions" body="Log this exercise in a workout to see its progress." />
+        <EmptyState title="No completed sessions" />
       ) : (
         <>
           <Card className="p-4 lg:p-6">
             {performances.length < 2 ? (
-              <p className="py-8 text-center text-sm text-muted">Log at least two sessions to see a trend.</p>
+              <p className="py-8 text-center text-sm text-muted">Log two sessions to see a trend</p>
             ) : (
               <ExerciseChart key={String(bodyweight)} data={chart} unit={massUnit(units)} bodyweight={bodyweight} />
             )}
@@ -95,9 +95,8 @@ export default async function ExerciseProgressPage({ params, searchParams }: { p
                         <Link href={`/workouts/history/${r.sessionId}`} className="text-xs text-muted hover:underline" data-testid="rep-pr-date">Achieved {formatLocalDate(r.date, tz)}</Link>
                       </>
                     ) : (
-                      <p className="mt-0.5 text-sm text-muted" data-testid="rep-pr-none">None yet. Beat your reps at a weight you&apos;ve lifted before.</p>
+                      <p className="mt-0.5 text-sm text-muted" data-testid="rep-pr-none">None yet</p>
                     )}
-                    <p className="mt-1 text-[11px] text-muted">Each weight has its own record.</p>
                   </Card>
                 );
               }

@@ -145,9 +145,9 @@ function SavedFood({ food, logHref, onScanAnother, correction = null, back = nul
   return (
     <div className="space-y-4" data-testid="saved-food">
       <Card className="border-up/40 p-4">
-        <p className="font-medium" role="status">{correction ? `Saved to My foods, as your corrected version of ${providerName(correction.record.source === "USDA" ? "USDA" : "OPEN_FOOD_FACTS")} ${correction.record.sourceId}. It hasn't been added to your diary.` : "Saved to My foods. It hasn't been added to your diary."}</p>
+        <p className="font-medium" role="status">{correction ? "Saved to My foods, as your corrected version. Not in your diary yet." : "Saved to My foods. Not in your diary yet."}</p>
         {/* CR-0023 (F6): how each value was entered is stored nowhere, for a scanned food as for any other, and this says so. */}
-        <p className="mt-1 text-xs text-muted" data-testid="saved-provenance">You confirmed these values against the label. That records your check, not independent verification. It appears as one of your foods from now on{correction ? ", and the record you corrected isn't changed" : ""}. {ORIGIN_NOT_RECORDED_TEXT}</p>
+        <p className="mt-1 text-xs text-muted" data-testid="saved-provenance">You checked these values. No one has independently checked them. {ORIGIN_NOT_RECORDED_TEXT}</p>
         <p className="mt-1 text-lg font-semibold" data-testid="saved-name">{food.name}</p>
         {food.brand && <p className="text-sm text-muted">{food.brand}</p>}
       </Card>
@@ -444,7 +444,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
       <div className="min-w-0 space-y-4" data-testid="scan-result">
         <Card className="border-warn/60 p-4">
           <p className="font-medium text-warn" role="status">{notice}</p>
-          <p className="mt-1 text-sm text-muted">Nothing has been saved. Compare each value with the label, and correct anything that&apos;s wrong.</p>
+          <p className="mt-1 text-sm text-muted">Not saved yet. Check each value against the label.</p>
         </Card>
 
         {correction && (
@@ -505,7 +505,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
             }))}>Use 100 {per100Unit} as the serving</Button>
           )}
           {/* CR-0023 (F-c15): it used to be read, shown and dropped ("It isn't saved with the food"). It's saved now, as the manual form saves it. */}
-          <Field label="Servings per container" hint="Optional, from the label. Adds “1 container” as a serving." error={problemFor("servingsPerContainer")}>
+          <Field label="Servings per container" hint="Optional. Adds “1 container”." error={problemFor("servingsPerContainer")}>
             <Input data-testid="input-servings-per-container" inputMode="decimal" value={draft.servingsPerContainer.value} onChange={(e) => { const value = e.target.value; setDraft((d) => ({ ...d, servingsPerContainer: { ...d.servingsPerContainer, value } })); }} />
             <span className="mt-1 flex flex-wrap items-center gap-2"><OriginBadge field={draft.servingsPerContainer} testId="origin-servings-per-container" /></span>
             <Evidence field={draft.servingsPerContainer} />
@@ -537,7 +537,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
           )}
           {/* CR-0023 (F-c11): values typed by hand on a basis this label has no column for wait in the manual column. */}
           {correction && !manual && draft.columns.length > 1 && NUTRIENT_KEYS.some((k) => draft.columns[draft.columns.length - 1].nutrients[k].value.trim() !== "") && (
-            <p className="text-xs text-muted" data-testid="carried-in-manual-column">Values you entered by hand are under “Enter the values myself”: this label has no column on their basis, and they weren&apos;t converted.</p>
+            <p className="text-xs text-muted" data-testid="carried-in-manual-column">Your typed values are under “Enter the values myself”. They weren&apos;t converted.</p>
           )}
         </Card>
 
@@ -549,7 +549,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
             <h3 className="font-medium">Your label beside the record</h3>
             {comparison?.notComparable
               ? <p className="rounded-lg bg-surface-2 p-2.5 text-xs" data-testid="comparison-not-comparable">{comparison.notComparable}</p>
-              : comparison?.basis && <p className="text-xs text-muted" data-testid="comparison-basis">Nutrition is compared with {comparison.basis}. Calories within 0.5, and grams within the precision your label prints, count as the same.</p>}
+              : comparison?.basis && <p className="text-xs text-muted" data-testid="comparison-basis">Compared with {comparison.basis}</p>}
             <table className="w-full table-fixed text-sm" data-testid="comparison-table">
               <thead>
                 <tr className="text-left text-xs text-muted">
@@ -565,7 +565,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
                   <span className="mt-1 flex flex-wrap items-center gap-2"><OriginBadge field={draft.servingsPerContainer} testId="origin-servings-per-container" /></span>
                   <Recognized field={draft.servingsPerContainer} id="servings-per-container" unit="" onUse={() => setDraft((d) => ({ ...d, servingsPerContainer: acceptOffered(d.servingsPerContainer) }))} />
                   <Evidence field={draft.servingsPerContainer} />
-                  <span className="mt-1 block text-xs text-muted">Optional. Adds “1 container” as a serving.</span>
+                  <span className="mt-1 block text-xs text-muted">Optional</span>
                   {problemFor("servingsPerContainer") && <span className="mt-1 block text-xs text-down">{problemFor("servingsPerContainer")}</span>}
                 </CompareRow>
                 {NUTRIENT_KEYS.map((key) => {
@@ -696,15 +696,15 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
                 <span>The photo shows a different barcode. I checked: this label is from the product I&apos;m correcting.</span>
               </label>
             )}
-            {newFood && <p className="num text-xs text-muted" data-testid="preview-barcode">Saved with barcode {typedBarcode ?? newFood.barcode}, as your own private food.</p>}
+            {newFood && <p className="num text-xs text-muted" data-testid="preview-barcode">Saved with barcode {typedBarcode ?? newFood.barcode}, as your own food.</p>}
             {/* CR-0023 (F4): what else the save carries: the record's barcode, and which record this corrects. */}
             {correction && savedBarcode && <p className="num text-xs text-muted" data-testid="preview-barcode">Saved with barcode {savedBarcode}, as your corrected version of {providerName(correction.record.source === "USDA" ? "USDA" : "OPEN_FOOD_FACTS")} {correction.record.sourceId}. That record isn&apos;t changed.</p>}
           </Card>
         )}
         </fieldset>
 
-        {saving && <p className="text-sm text-muted" role="status" data-testid="saving-note">Saving these values. They can&apos;t be changed until this finishes.</p>}
-        {leavingTo && <p className="text-sm text-muted" role="status" data-testid="leaving-note">Saved to My foods. Opening the amount step: nothing is in your diary until you press Add there. <Link href={leavingTo} className="font-medium text-accent-ink underline" data-testid="leaving-open">Open it now</Link></p>}
+        {saving && <p className="text-sm text-muted" role="status" data-testid="saving-note">Saving…</p>}
+        {leavingTo && <p className="text-sm text-muted" role="status" data-testid="leaving-note">Saved. Next, choose the amount and press Add. <Link href={leavingTo} className="font-medium text-accent-ink underline" data-testid="leaving-open">Open it now</Link></p>}
         <ErrorText>{saveError}</ErrorText>
 
         {correction ? (
@@ -725,7 +725,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
               <Link href={correction.addHref} className={buttonClass("ghost")} aria-disabled={saving || leaving} data-testid="correction-cancel"
                 onClick={(e) => { if (saving || leaving) { e.preventDefault(); return; } if (draftKey) { cleared.current = true; clearDraft(draftKey); } }}>Cancel</Link>
             </div>
-            <p className="text-sm text-muted" data-testid="rescan-note">{rescanNote ? `${rescanNote} ` : ""}Saving doesn&apos;t add anything to your diary: “Save and log it” opens the amount step for {MEAL_LABELS[correction.meal]}, where you press Add. What you typed or changed here goes with you to “Enter manually instead”.</p>
+            <p className="text-sm text-muted" data-testid="rescan-note">{rescanNote ? `${rescanNote} ` : ""}Saving doesn&apos;t add it to your diary.</p>
           </>
         ) : newFood ? (
           <>
@@ -742,7 +742,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
               <Link href={newFood.addHref} className={buttonClass("ghost")} aria-disabled={saving || leaving} data-testid="new-food-cancel"
                 onClick={(e) => { if (saving || leaving) { e.preventDefault(); return; } if (draftKey) { cleared.current = true; clearDraft(draftKey); } }}>Cancel</Link>
             </div>
-            <p className="text-sm text-muted" data-testid="rescan-note">{rescanNote ? `${rescanNote} ` : ""}Saving doesn&apos;t add anything to your diary: “Save and log it” opens the amount step for {MEAL_LABELS[newFood.meal]}, where you press Add.</p>
+            <p className="text-sm text-muted" data-testid="rescan-note">{rescanNote ? `${rescanNote} ` : ""}Saving doesn&apos;t add it to your diary.</p>
           </>
         ) : (
           <>
@@ -751,7 +751,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
               <Button variant="secondary" disabled={saving} onClick={onRescan}>{rescanLabel}</Button>
               <Button variant="secondary" disabled={saving} onClick={onScanAnother}>Scan another label</Button>
             </div>
-            <p className="text-sm text-muted" data-testid="rescan-note">{rescanNote ? `${rescanNote} ` : ""}Saving doesn&apos;t add anything to your diary.</p>
+            <p className="text-sm text-muted" data-testid="rescan-note">{rescanNote ? `${rescanNote} ` : ""}Saving doesn&apos;t add it to your diary.</p>
           </>
         )}
       </div>

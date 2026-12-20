@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { IMAGE_LIMITS } from "@/lib/image-limits";
 import { productCode } from "@/lib/barcode";
 import { getBarcodeDetector } from "@/lib/client/barcode-detect";
-import { barcodeDraftKey, clearDraft, PHOTO_OPTION_TEXT, recordKey } from "@/lib/food/correction-draft";
+import { barcodeDraftKey, clearDraft, recordKey } from "@/lib/food/correction-draft";
 import { judgeIdentity, type IdentityResult } from "@/lib/label-review";
 import type { MealType } from "@/lib/nutrition";
 import type { FoodDto } from "@/lib/server/foods/service";
@@ -453,7 +453,7 @@ export function LabelScanner({ processing, correction = null, newFood = null, de
       {stage === "pick" && !correction && (
         <Card className="p-4">
           <label className="block text-sm font-medium" htmlFor="label-photo">Photo or PDF of a nutrition label</label>
-          <p className="mb-3 mt-1 text-sm text-muted">JPEG, PNG, WebP or PDF. For a photo, fill the frame with the label, in good light.</p>
+          <p className="mb-3 mt-1 text-sm text-muted">Fill the frame with the label, in good light.</p>
           <input ref={fileInput} id="label-photo" type="file" disabled={working} accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         </Card>
       )}
@@ -472,7 +472,7 @@ export function LabelScanner({ processing, correction = null, newFood = null, de
         <Card className="space-y-3 p-4" data-testid="correction-pick">
           <div>
             <label className="block text-sm font-medium" htmlFor="label-photo">Photo of this product&apos;s nutrition label</label>
-            <p className="mt-1 text-sm text-muted">JPEG, PNG or WebP. Fill the frame with the label, in good light. {PHOTO_OPTION_TEXT}</p>
+            <p className="mt-1 text-sm text-muted">Fill the frame with the label, in good light.</p>
           </div>
           <input ref={fileInput} id="label-photo" type="file" disabled={working} accept="image/jpeg,image/png,image/webp" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           {copy && <p className="text-xs text-muted" data-testid="correction-processing-note">{copy.beforeScan}</p>}
@@ -510,7 +510,7 @@ export function LabelScanner({ processing, correction = null, newFood = null, de
 
       {stage === "crop" && opened && (
         <>
-          <p className="text-sm">Drag across the label to crop it. Cropping keeps the text sharpest. This is optional.</p>
+          <p className="text-sm">Drag to crop (optional)</p>
           <Cropper opened={opened} crop={crop} onChange={setCrop} />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void onPrepare()} disabled={working}>{working ? "Preparing…" : "Continue"}</Button>
@@ -523,8 +523,8 @@ export function LabelScanner({ processing, correction = null, newFood = null, de
       {(stage === "review" || stage === "scanning") && prepared && (
         <>
           <p className="font-medium">Can you read the numbers clearly?</p>
-          <p className="text-sm text-muted" data-testid="prepared-description">{prepared.description} Shown at full resolution, so scroll to check it.</p>
-          {prepared.suggestCrop && <p className="text-sm text-warn" data-testid="crop-advice">This photo was reduced a lot. If any text looks soft, crop closer to the label to keep more detail.</p>}
+          <p className="text-sm text-muted" data-testid="prepared-description">{prepared.description}</p>
+          {prepared.suggestCrop && <p className="text-sm text-warn" data-testid="crop-advice">If the text looks soft, crop closer.</p>}
           <div className="max-h-[60vh] overflow-auto rounded-lg border border-line">
             {/* eslint-disable-next-line @next/next/no-img-element -- a local preview, deliberately at full size */}
             <img data-testid="prepared-image" src={prepared.url} alt="Prepared label" className="block max-w-none" />
@@ -543,7 +543,7 @@ export function LabelScanner({ processing, correction = null, newFood = null, de
         // typed so far stays in the correction's draft, and the manual form opens with it.
         <Card className="space-y-2 border-warn/60 p-4" data-testid="correction-unreadable" data-reason={unreadable}>
           <p className="text-sm font-medium">{unreadable === "photo" ? "This photo couldn't be read." : "The label couldn't be read just now."}</p>
-          <p className="text-sm text-muted">{unreadable === "photo" ? "Try a closer, sharper photo of the nutrition label, or enter the values yourself." : "You can try again in a while, or enter the values yourself."} Nothing has been saved. The reason is below.</p>
+          <p className="text-sm text-muted">{unreadable === "photo" ? "Try a closer, sharper photo, or enter the values yourself." : "Try again later, or enter the values yourself."} Nothing was saved.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={reset} data-testid="correction-try-another">Try another photo</Button>
             <Link href={correction.manualHref} className={buttonClass("secondary")} data-testid="correction-unreadable-manual">Enter manually</Link>

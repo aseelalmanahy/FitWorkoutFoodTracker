@@ -30,7 +30,6 @@ export function AuthForm({ notice }: { notice?: string }) {
     <div>
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
-        <p className="mt-1 text-muted">Log in to continue your training.</p>
         {notice && <p role="status" className="mt-2 text-sm font-medium">{notice}</p>}
       </div>
       {/* post: submitted before the page's script runs, the browser sends the form itself, and never in the address. */}

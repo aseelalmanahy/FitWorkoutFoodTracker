@@ -67,7 +67,7 @@ async function inBrowser(name, partB) {
       await calories.fill(values[0]); await protein.fill(values[1]); await fat.fill(values[2]);
       assert.equal(await preview.innerText(), carbs, `carb preview for ${values}`);
       await save.click();
-      await page.getByText("Saved. New targets apply from today.").waitFor();
+      await page.getByText("Saved, from today.").waitFor();
       assert.deepEqual(sent, [body], `sent for ${values}`);
     };
     await expectSaved(["2000", "", ""], { kcal: 2000, proteinG: null, fatG: null }, "Not set");
@@ -103,14 +103,14 @@ async function inBrowser(name, partB) {
     await hydrated(page, open);
     await open.click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByText("Your food log and past targets stay.").or(page.getByText("Stopped. Days from today")).waitFor();
+    await dialog.getByText("Your food log and past targets stay.").or(page.getByText("Stopped from today.")).waitFor();
     assert.equal(stops, 0, "opening asks first");
     await dialog.getByRole("button", { name: "Keep my target" }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal(stops, 0, "keeping sends nothing");
     await open.click();
     await dialog.getByRole("button", { name: "Stop using a target" }).click();
-    await page.getByText("Stopped. Days from today").waitFor();
+    await page.getByText("Stopped from today.").waitFor();
     assert.equal(stops, 1, "confirming sends one request");
     step("stopping asks first, and only the confirmation sends it");
     await ctx.close();
@@ -129,7 +129,7 @@ async function inBrowser(name, partB) {
     await page.getByLabel("Protein (g)").fill("");
     await page.getByLabel("Fat (g)").fill("");
     await page.getByRole("button", { name: "Save targets" }).click();
-    await page.getByText("Earlier days keep their previous targets.").waitFor();
+    await page.getByText("Earlier days don't change.").waitFor();
     await page.getByText("P Not set · C Not set · F Not set").first().waitFor();
     await page.reload();
     await hydrated(page, calories);
@@ -144,7 +144,7 @@ async function inBrowser(name, partB) {
     await hydrated(page, calories);
     await page.getByRole("button", { name: "Stop using a target" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Stop using a target" }).click();
-    await page.getByText("Stopped. Days from today").waitFor();
+    await page.getByText("Stopped from today.").waitFor();
     await page.getByText("No target in use.").waitFor();
     await page.getByText("Stopped", { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Stop using a target" }).count(), 0, "nothing left to stop");

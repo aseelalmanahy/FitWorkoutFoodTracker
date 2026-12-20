@@ -229,7 +229,7 @@ async function inBrowser(name) {
     assert.equal(await page.getByText(/^0 \/ 150 g/).count(), 0, "unknown protein isn't shown as 0");
     assert.equal(await page.getByText(/^— \/ 150 g/).count(), 1, "it's shown as a dash");
     assert.equal(await page.getByRole("progressbar", { name: "Protein" }).count(), 0, "with no bar to fill");
-    assert.equal(await page.getByText("A dash means none of them do.").count(), 1);
+    assert.equal(await page.getByText("“—” means none do.").count(), 1);
     step("a day whose foods report nothing shows a dash, and no 0");
 
     await page.goto(`${BASE}/nutrition/history`);

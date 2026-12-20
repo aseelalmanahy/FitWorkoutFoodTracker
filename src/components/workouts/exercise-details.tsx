@@ -45,9 +45,9 @@ export function ExerciseDetails({ exercise, all, sex, logged, onOpen }: { exerci
             <div><h3 className={heading}><span aria-hidden className="mr-1.5 inline-block h-3 w-3 rounded-[3px] bg-accent-2 align-[-1px]" />Mainly works</h3><Names of={targets.primary} /></div>
             {targets.secondary.length > 0 && <div><h3 className={heading}><span aria-hidden className="mr-1.5 inline-block h-3 w-3 rounded-[3px] bg-[repeating-linear-gradient(45deg,var(--accent-2)_0_2px,var(--surface-2)_2px_5px)] align-[-1px]" />Also works</h3><Names of={targets.secondary} /></div>}
           </div>
-          <p className="col-span-2 text-xs text-muted">Muscles are a general guide, not a measurement.</p>
+          <p className="col-span-2 text-xs text-muted">A general guide, not a measurement.</p>
         </div>
-      ) : <p className="text-sm">This is your own exercise. You saved it under {groupLabel(exercise.primaryMuscle)}; which muscles it works isn’t recorded.</p>}
+      ) : <p className="text-sm">Your own exercise, saved under {groupLabel(exercise.primaryMuscle)}. Which muscles it works isn’t recorded.</p>}
       {logged && <Link href={`/progress/${exercise.id}`} className="flex min-h-11 items-center justify-between rounded-xl bg-surface-2 px-3 text-sm font-medium" data-testid="exercise-progress">Your progress with this exercise <ChevronRight width={18} height={18} /></Link>}
       {similar.length > 0 && (
         <section aria-labelledby="similar-title">

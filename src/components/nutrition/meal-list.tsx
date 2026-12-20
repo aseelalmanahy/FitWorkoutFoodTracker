@@ -181,7 +181,7 @@ function DeleteEntry({ entry, onClose }: { entry: EntryDto; onClose: () => void 
       <p className="text-sm" data-testid="entry-delete-what">
         <strong>{entry.foodName}</strong>{entry.brand ? ` · ${entry.brand}` : ""}, {entryAmountText(entry)}, {fmtKcal(entry.nutrients.kcal)} kcal, from {MEAL_LABELS[entry.mealType]}.
       </p>
-      <p className="mt-1 text-xs text-muted">It&apos;s removed from this day&apos;s diary. The food itself stays in your foods.</p>
+      <p className="mt-1 text-xs text-muted">The food stays in your foods.</p>
       <div className="mt-3"><ErrorText>{error}</ErrorText></div>
       <div className="mt-3 flex gap-2">
         <Button variant="secondary" className="flex-1" onClick={onClose} disabled={busy} data-testid="entry-delete-cancel">Cancel</Button>

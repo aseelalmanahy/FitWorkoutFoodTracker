@@ -64,14 +64,14 @@ export default async function NutritionHistoryPage({ searchParams }: { searchPar
           <>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
               <Stat label="Avg calories" value={`${fmtKcal(s.avg.kcal)}${mark("kcal")} kcal`} sub={s.avgTargetKcal ? `Avg target ${fmtKcal(s.avgTargetKcal)}` : undefined} />
-              <Stat label="Days logged" value={`${s.daysLogged} / ${s.days}`} sub={thisWeek ? "Days so far this week; averages use logged days that report the value" : "Averages use logged days that report the value"} />
+              <Stat label="Days logged" value={`${s.daysLogged} / ${s.days}`} sub={thisWeek ? "This week so far. Averages of logged days" : "Averages of logged days"} />
               <Stat label="Avg protein" value={`${fmtG(s.avg.protein)}${mark("protein")} g`} sub={`C ${fmtG(s.avg.carbs)}${mark("carbs")} g · F ${fmtG(s.avg.fat)}${mark("fat")} g`} />
               <Stat label="Protein consistency" value={s.proteinDaysWithTarget ? `${s.proteinOnTargetDays} / ${s.proteinDaysWithTarget} days` : "—"}
                 sub={s.proteinDaysWithTarget ? `Days ≥ ${Math.round(PROTEIN_ON_TARGET_THRESHOLD * 100)} % of protein target` : undefined} />
             </div>
-            {s.incompleteAvg.length > 0 && <p className="mt-3 text-xs text-muted" data-testid="history-avg-incomplete">* Includes days where some foods don&apos;t report this value, so the real average may be higher.</p>}
+            {s.incompleteAvg.length > 0 && <p className="mt-3 text-xs text-muted" data-testid="history-avg-incomplete">* Some foods don&apos;t report this, so it may be higher.</p>}
             <div className="mt-4 border-t border-line pt-3"><DailyIntakeChart data={chart} /></div>
-            {chart.some((c) => c.target != null) && <p className="mt-1 text-xs text-muted">Bars: calories consumed. Dashed line: the target in force on each day.</p>}
+            {chart.some((c) => c.target != null) && <p className="mt-1 text-xs text-muted">Bars: eaten. Dashed: target.</p>}
           </>
         ) : <p className="text-sm text-muted">{isWeek ? "Nothing logged this week." : "Nothing logged in this period."}</p>}
       </Card>
@@ -105,10 +105,10 @@ export default async function NutritionHistoryPage({ searchParams }: { searchPar
         {trend.some((t) => t.kcal != null) ? (
           <>
             <WeeklyTrendChart data={trend} />
-            <p className="mt-1 text-xs text-muted">Weekly average calories (left axis) and protein in g (right axis), over logged days.</p>
+            <p className="mt-1 text-xs text-muted">Weekly averages: calories (left), protein g (right)</p>
             {trend.some((t) => t.partial) && <p className="mt-1 text-xs text-muted" data-testid="history-trend-incomplete">Some foods in {trend.filter((t) => t.partial).length === 1 ? "the week" : "the weeks"} of {trend.filter((t) => t.partial).map((t) => t.label).join(", ")} don&apos;t report calories or protein, so the real average may be higher.</p>}
           </>
-        ) : <p className="text-sm text-muted">Log food for a few weeks to see your intake trend.</p>}
+        ) : <p className="text-sm text-muted">No trend yet</p>}
       </Card>
     </Page>
   );

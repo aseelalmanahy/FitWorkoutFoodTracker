@@ -695,3 +695,12 @@ Sign in with either of your accounts. **Each has one old workout still open, lef
 | S1.9 | Close the app fully and reopen it. Profile, at the bottom | Version 2026-12-20-942abc54c1 |
 | S1.10 | In a workout, **Swap exercise** | **Body muscles** is at the top, and opens on the body |
 | S1.11 | Each place in FEATURE_INVENTORY, "Places to choose an exercise" | **Body muscles** is in sight at once |
+
+## TEXT-1 (2026-12-20): less text
+
+| ID | Do this | Expect |
+|---|---|---|
+| T1.1 | Open Today, Workouts, Weekly schedule, Progress and Weight | Titles and your own data, with few or no sentences between |
+| T1.2 | Workouts → New program, then activate one | One short line under each choice; the changes to your week are still listed before you confirm |
+| T1.3 | Log a food with a missing value | `*` or “—” with one short line saying why |
+| T1.4 | Delete a plan, then cancel | It still says what's lost and what stays |

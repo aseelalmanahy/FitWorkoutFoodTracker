@@ -93,7 +93,6 @@ export function StartWorkoutButton({ source, gyms, activeId = null, children, va
               <label className="block text-sm font-medium">Gym name
                 <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="For example: Planet Fitness" className="mt-1 h-12! text-base!" data-testid="new-gym-name" />
               </label>
-              <p className="text-xs text-muted">Add its equipment later in Gyms, so swaps can show what it has.</p>
               <Button type="submit" size="lg" className="w-full" disabled={busy || !name.trim()} data-testid="new-gym-start">{busy ? "Starting…" : "Save and start"}</Button>
             </form>
           )}

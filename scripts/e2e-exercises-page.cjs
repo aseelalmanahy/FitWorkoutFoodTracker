@@ -207,7 +207,7 @@ async function flow(engine, browser, size, options) {
   await page.getByPlaceholder("Search exercises").fill("My Chest"); await press(page.getByTestId("picker-clear"));
   await press(page.getByTestId("picker-result").first());
   dialog = page.getByRole("dialog", { name: "My Chest Squeeze" }); await dialog.waitFor();
-  assert.match(await dialog.innerText(), /which muscles it works isn’t recorded/); assert.equal(await dialog.locator("svg[data-figure]").count(), 0, "nothing is guessed for the person's own");
+  assert.match(await dialog.innerText(), /Which muscles it works isn’t recorded/); assert.equal(await dialog.locator("svg[data-figure]").count(), 0, "nothing is guessed for the person's own");
   await page.keyboard.press("Escape"); await dialog.waitFor({ state: "detached" });
   await page.getByPlaceholder("Search exercises").fill("");
   step(`${label}: details, similar movements, own exercises, and focus in and back`);

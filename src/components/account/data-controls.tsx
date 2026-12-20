@@ -139,7 +139,7 @@ export function AccountDataControls({ email }: { email: string }) {
     <>
       <SectionTitle>Your data</SectionTitle>
       <Card className="space-y-3 p-4">
-        <p className="text-sm text-muted">Download everything stored for {email} as one JSON file: your profile, workouts, food log and targets. Or get the same data as a readable report to save as a PDF.</p>
+        <p className="text-sm text-muted">Everything stored for {email}, as a JSON file or a PDF report.</p>
         <Button variant="secondary" className="w-full" onClick={() => show("export")}>Download my data (JSON)</Button>
         <Button variant="secondary" className="w-full" onClick={() => show("report")} data-testid="report-open">Download a PDF report</Button>
         {done && <p role="status" className="text-sm text-up">Your download has started.</p>}
@@ -147,14 +147,14 @@ export function AccountDataControls({ email }: { email: string }) {
 
       <SectionTitle>Delete account</SectionTitle>
       <Card className="space-y-3 p-4">
-        <p className="text-sm text-muted">Permanently removes your account and everything in it. This can&apos;t be undone.</p>
+        <p className="text-sm text-muted">Removes everything. This can&apos;t be undone.</p>
         <Button variant="danger" className="w-full" onClick={() => show("delete")}>Delete my account</Button>
       </Card>
 
       {(open === "export" || open === "report") && (
         <Sheet open title={open === "report" ? "Your data as a PDF report" : "Download your data"} locked={busy} onClose={close}>
           <form method="post" onSubmit={runExport} className="space-y-3" noValidate>
-            <p className="text-sm text-muted">Enter your password to confirm it&apos;s you. The file holds personal information, so keep it somewhere safe.</p>
+            <p className="text-sm text-muted">Keep the file somewhere safe.</p>
             <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <ErrorText>{error}</ErrorText>
             <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Preparing…" : open === "report" ? "Open the report" : "Download"}</Button>
@@ -173,7 +173,7 @@ export function AccountDataControls({ email }: { email: string }) {
               <li>Your workout plans, schedule, sessions, sets and custom exercises</li>
               <li>Your food log, custom foods and nutrition targets, including past ones</li>
             </ul>
-            <p className="text-sm text-muted">You&apos;ll be signed out on every device. You can download your data first, but you don&apos;t have to.</p>
+            <p className="text-sm text-muted">You&apos;ll be signed out everywhere. You can download your data first.</p>
             <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <Field label={`Type ${CONFIRM_WORD} to confirm`}><Input autoComplete="off" autoCapitalize="characters" spellCheck={false} value={word} onChange={(e) => setWord(e.target.value)} /></Field>
             <ErrorText>{error}</ErrorText>

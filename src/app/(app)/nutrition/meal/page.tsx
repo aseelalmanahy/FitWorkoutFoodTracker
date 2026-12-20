@@ -19,7 +19,7 @@ export default async function MealPhotoPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <NewDayRefresh today={today} timeZone={profile.timezone} />
-      <PageHeader title="Identify a meal" subtitle={processing === "server" ? "A model on this server suggests the main dish. You choose the foods and amounts." : "AI suggests what the foods might be. You choose the foods and amounts."} back={sp.date === date ? `/nutrition/add?${new URLSearchParams({ date, ...(meal ? { meal } : {}) })}` : "/nutrition"} />
+      <PageHeader title="Identify a meal" subtitle={processing === "server" ? "A model on this server suggests. You choose." : "AI suggests. You choose."} back={sp.date === date ? `/nutrition/add?${new URLSearchParams({ date, ...(meal ? { meal } : {}) })}` : "/nutrition"} />
       {date !== today && <p className="mb-3 text-sm font-medium" data-testid="meal-photo-day">Foods you add here go to {relativeDayLabel(date, today)}.</p>}
       <MealPhoto date={date} today={today} initialMeal={meal} processing={processing} />
     </>

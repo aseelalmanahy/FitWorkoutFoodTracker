@@ -47,11 +47,8 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
       {answer && (
         <div className="space-y-3" data-testid="swap-sheet">
           <PickerEntry onOpen={setPicker} searchTestId="swap-choose-own" />
-          <p className="text-sm text-muted">
-            Alternatives use the same movement, reviewed by hand, never just the same muscle. Each is a different exercise with its own history; the sets you
-            already logged stay with {answer.planned.name}.{answer.gym ? (answer.gym.equipmentKnown ? ` Marked by what ${answer.gym.name} has.` : ` ${answer.gym.name}'s equipment isn't set up, so availability isn't known.`) : " Choose this workout's gym to see what's available."}
-          </p>
-          {answer.alternatives.length === 0 && <p className="text-sm">No reviewed alternative for this exercise. Choose one yourself, above.</p>}
+          <p className="text-sm text-muted">Same movement, own history{answer.gym ? (answer.gym.equipmentKnown ? ` · marked for ${answer.gym.name}` : ` · ${answer.gym.name}'s equipment isn't set up`) : ""}</p>
+          {answer.alternatives.length === 0 && <p className="text-sm">No reviewed alternative. Choose one above.</p>}
           <ul className="space-y-1.5">
             {answer.alternatives.map((a) => (
               <li key={a.id}>
@@ -70,7 +67,7 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
           </ul>
           {chosen && !answer.alternatives.some((a) => a.id === chosen.id) && <p className="text-sm" data-testid="swap-own-choice">Your choice: <strong>{chosen.name}</strong> (not a reviewed match).</p>}
           {chosen && machines.length > 0 && (
-            <Field label="Machine (optional)" hint="Its history is kept apart from other machines'.">
+            <Field label="Machine (optional)">
               <Select value={machines.some((m) => m.id === machine) ? machine : ""} onChange={(e) => setMachine(e.target.value)} data-testid="swap-machine">
                 <option value="">No specific machine</option>
                 {machines.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -80,7 +77,7 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
           {fromPlan && (
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={updatePlan} onChange={(e) => setUpdatePlan(e.target.checked)} data-testid="swap-update-plan" />
-              <span>Also change my plan to use it from now on. Otherwise only this workout changes.</span>
+              <span>Also change my plan</span>
             </label>
           )}
           <ErrorText>{error}</ErrorText>

@@ -16,7 +16,7 @@ export default async function GymsPage() {
   }));
   return (
     <Page width="medium">
-      <PageHeader title="Gyms" subtitle="Private to you. No location is used." back="/workouts" />
+      <PageHeader title="Gyms" subtitle="Private to you" back="/workouts" />
       <GymsManager initial={gyms} />
     </Page>
   );

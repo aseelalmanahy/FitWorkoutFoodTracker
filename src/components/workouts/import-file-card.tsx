@@ -12,7 +12,7 @@ export function ImportFileCard() {
     <label className="block cursor-pointer" data-testid="new-program-import">
       <Card className="p-4 hover:bg-surface-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
         <p className="font-semibold text-accent-ink">Import from a file</p>
-        <p className="mt-1 text-sm text-muted">A PDF, photo or screenshot, or a CSV, TXT, Word or Excel file. You check every exercise first; if it can&apos;t be read, you can enter it by hand.</p>
+        <p className="mt-1 text-sm text-muted">PDF, photo, Word, Excel or text</p>
       </Card>
       <input type="file" accept={PLAN_FILE_ACCEPT} className="sr-only" aria-label="Import a plan from a file" data-testid="new-program-import-file"
         onChange={(e) => {

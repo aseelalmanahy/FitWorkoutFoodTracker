@@ -33,7 +33,7 @@ export function PdfPagePicker({ fileName, session, selected, preview, working, s
   return (
     <div className="space-y-4" data-testid="pdf-pages">
       <p className="text-sm">
-        <span className="font-medium" data-testid="pdf-file-name">{fileName}</span> has {session.pageCount} page{session.pageCount === 1 ? "" : "s"}. Choose the one with the label. The PDF stays on your device.
+        <span className="font-medium" data-testid="pdf-file-name">{fileName}</span> has {session.pageCount} page{session.pageCount === 1 ? "" : "s"}. Choose the one with the label. It stays on your device.
       </p>
       <Card className="divide-y divide-line">
         {session.pages.map((page) => (
@@ -66,7 +66,7 @@ export function PdfPagePicker({ fileName, session, selected, preview, working, s
               {section.result.reliable ? (
                 <Button className="mt-2" size="sm" disabled={working} data-testid={`use-section-${i}`} onClick={() => onUseSection(section)}>Read values from the text</Button>
               ) : (
-                <p className="mt-1 text-muted" data-testid={`section-unclear-${i}`}>This text isn&apos;t clear enough to read reliably. {section.result.reason} Use the page image instead.</p>
+                <p className="mt-1 text-muted" data-testid={`section-unclear-${i}`}>Not clear enough to read. {section.result.reason} Use the page image.</p>
               )}
             </div>
           ))}

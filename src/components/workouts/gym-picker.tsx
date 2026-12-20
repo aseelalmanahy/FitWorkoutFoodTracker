@@ -34,7 +34,7 @@ export function GymPicker({ gyms }: { gyms: { id: string; name: string }[] }) {
   }
 
   if (!gyms.length) {
-    return <p className="mb-3 text-sm text-muted">Train at more than one gym? <Link href="/workouts/gyms" className="font-medium text-accent-ink">Add your gyms</Link> to keep each one&apos;s machines apart.</p>;
+    return <p className="mb-3 text-sm text-muted"><Link href="/workouts/gyms" className="font-medium text-accent-ink">Add your gyms</Link></p>;
   }
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">

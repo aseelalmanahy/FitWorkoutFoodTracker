@@ -42,12 +42,12 @@ export function GymsManager({ initial }: { initial: ManagedGym[] }) {
     <div className="space-y-4">
       <Card className="p-4">
         <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(); }} className="flex items-end gap-2">
-          <div className="flex-1"><Field label="Add a gym" hint="A name only you see, like “Home” or “City gym”."><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="gym-name" /></Field></div>
+          <div className="flex-1"><Field label="Add a gym" ><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="gym-name" /></Field></div>
           <Button type="submit" disabled={busy || !name.trim() || gyms.length >= MAX_GYMS} data-testid="gym-add">Add</Button>
         </form>
         <ErrorText>{error}</ErrorText>
       </Card>
-      {gyms.length === 0 && <p className="text-sm text-muted">No gyms yet. Workouts work the same without one; a gym lets you keep each place&apos;s machines apart.</p>}
+      {gyms.length === 0 && <p className="text-sm text-muted">No gyms yet</p>}
       {gyms.map((g) => <GymCard key={g.id} gym={g} onChange={replace} />)}
     </div>
   );
@@ -107,7 +107,6 @@ function GymCard({ gym, onChange }: { gym: ManagedGym; onChange: (g: ManagedGym)
 
       <fieldset>
         <legend className="text-xs font-semibold uppercase tracking-wide text-muted">What it has</legend>
-        <p className="text-xs text-muted">Used to mark which alternatives you can do here when you swap an exercise.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {EQUIPMENT_KINDS.map((k) => (
             <label key={k} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm">
@@ -120,7 +119,7 @@ function GymCard({ gym, onChange }: { gym: ManagedGym; onChange: (g: ManagedGym)
 
       <div>
         <SectionTitle>Machines</SectionTitle>
-        <p className="text-xs text-muted">Name a specific machine to keep its numbers apart: the same exercise on two machines isn&apos;t the same load.</p>
+        <p className="text-xs text-muted">Each machine keeps its own numbers</p>
         <ul className="mt-2 divide-y divide-line">
           {gym.machines.map((m) => (
             <li key={m.id} className="flex items-center justify-between gap-2 py-2 text-sm" data-testid="gym-machine">
@@ -130,7 +129,7 @@ function GymCard({ gym, onChange }: { gym: ManagedGym; onChange: (g: ManagedGym)
           ))}
         </ul>
         <form onSubmit={(e) => { e.preventDefault(); if (machine.name.trim()) add(); }} className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
-          <Input placeholder="Machine name, like “Hammer chest press”" value={machine.name} maxLength={60} onChange={(e) => setMachine({ ...machine, name: e.target.value })} aria-label="Machine name" data-testid="machine-name" />
+          <Input placeholder="Machine name" value={machine.name} maxLength={60} onChange={(e) => setMachine({ ...machine, name: e.target.value })} aria-label="Machine name" data-testid="machine-name" />
           <Select value={machine.kind} onChange={(e) => setMachine({ ...machine, kind: e.target.value as Kind })} aria-label="Machine type" data-testid="machine-kind">
             {EQUIPMENT_KINDS.map((k) => <option key={k} value={k}>{EQUIPMENT_LABELS[k]}</option>)}
           </Select>

@@ -130,7 +130,7 @@ export function ExercisePicker({ open, onClose, onPick, exercises, importMode, s
 
   async function create() {
     setError(null);
-    if (!newMuscle || !newEquip) { setError("Choose the main muscle and the equipment."); return; }
+    if (!newMuscle || !newEquip) { setError("Choose a muscle and the equipment."); return; }
     try {
       const { exercise } = await api<{ exercise: ExerciseOption }>("POST", "/api/exercises", { name: q.trim(), primaryMuscle: newMuscle, equipment: newEquip });
       setAll((a) => [...(a ?? []), exercise].sort((x, y) => x.name.localeCompare(y.name)));

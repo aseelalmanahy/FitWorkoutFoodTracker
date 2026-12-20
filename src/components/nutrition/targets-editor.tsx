@@ -48,7 +48,7 @@ export function TargetsEditor({ current, hasEarlierTarget, everSet, canStop }: {
     setBusy(true);
     try {
       await api("PUT", "/api/nutrition/targets", { kcal: Math.round(k), proteinG: pw, fatG: fw });
-      setMsg(hasEarlierTarget ? "Saved. New targets apply from today. Earlier days keep their previous targets." : "Saved. New targets apply from today.");
+      setMsg(hasEarlierTarget ? "Saved, from today. Earlier days don't change." : "Saved, from today.");
       router.refresh();
     } catch (e) {
       setError(e instanceof ApiError && e.status === 400 && e.details ? "Check the numbers and try again." : (e as Error).message);
@@ -64,7 +64,7 @@ export function TargetsEditor({ current, hasEarlierTarget, everSet, canStop }: {
     try {
       await api("POST", "/api/nutrition/targets/stop");
       setKcal(""); setProtein(""); setFat("");
-      setMsg("Stopped. Days from today won't be compared with a target.");
+      setMsg("Stopped from today.");
       setConfirmingStop(false);
       router.refresh();
     } catch (e) {
@@ -97,7 +97,7 @@ export function TargetsEditor({ current, hasEarlierTarget, everSet, canStop }: {
         </div>
         <div className="rounded-xl bg-surface-2 px-3 py-2.5 text-sm">
           <p className="flex justify-between"><span>Carbohydrate (calculated)</span><span className="num font-semibold" data-testid="carb-preview">{carbs != null ? `${carbs} g · ${pct(carbs, 4)} %` : "Not set"}</span></p>
-          <p className="mt-0.5 text-xs text-muted">Calculated only when you enter both protein and fat: carbs then fill the remaining energy (4 kcal/g).
+          <p className="mt-0.5 text-xs text-muted">The rest of your calories.
             {carbs != null && pw !== null && fw !== null && ` Check: 4×${pw} + 4×${carbs} + 9×${fw} = ${macroKcal(pw, carbs, fw)} kcal.`}</p>
         </div>
         <ErrorText>{error}</ErrorText>
@@ -107,7 +107,7 @@ export function TargetsEditor({ current, hasEarlierTarget, everSet, canStop }: {
 
       {confirmingStop && (
         <Sheet open title="Stop using a target?" locked={busy} onClose={() => setConfirmingStop(false)}>
-          <p className="text-sm text-muted">Your food log and past targets stay. Days from today won&apos;t be compared with a target. You can set a new one at any time.</p>
+          <p className="text-sm text-muted">Your food log and past targets stay.</p>
           <div className="mt-4 space-y-2">
             <Button size="lg" className="w-full" disabled={busy} onClick={stop}>{busy ? "Stopping…" : "Stop using a target"}</Button>
             <Button variant="secondary" className="w-full" disabled={busy} onClick={() => setConfirmingStop(false)}>Keep my target</Button>

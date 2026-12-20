@@ -116,7 +116,7 @@ export function ExerciseFilterBar({ f, gymsFailed = false, menus, map }: {
         </ul>
       )}
       {gymEmpty}
-      {gymsFailed && <p className="pb-1 text-[13px] text-muted">Your gyms couldn’t be loaded, so you can’t filter by gym now.</p>}
+      {gymsFailed && <p className="pb-1 text-[13px] text-muted">Your gyms couldn’t be loaded</p>}
       {sheet && (
         <Sheet open={open} title="Filters" onClose={() => setOpen(false)}>
           <div className="space-y-5">
@@ -173,7 +173,7 @@ export function ExerciseResults({ f, onPick, icon: Icon }: { f: ExerciseFilterSt
     {sameName && !sections.some((sec) => sec.hits.some((h) => h.exercise.id === sameName.id)) && (
       <p className="px-3 py-3 text-sm text-muted" data-testid="picker-hidden"><strong className="font-medium text-fg">{sameName.name}</strong> exists, but your filters hide it.</p>
     )}
-    {muscle.kind !== "all" && total > 0 && <p className="px-3 pt-3 text-[13px] text-muted">Muscles are a general guide, not a measurement.</p>}
+    {muscle.kind !== "all" && total > 0 && <p className="px-3 pt-3 text-[13px] text-muted">A general guide, not a measurement.</p>}
     </>
   );
 }

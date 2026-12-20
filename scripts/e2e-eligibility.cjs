@@ -160,7 +160,7 @@ async function inBrowser(name) {
     await page.getByText("No target yet.").waitFor();
     const targetsText = await page.locator("main").innerText();
     assert.doesNotMatch(targetsText, /BMR|TDEE|Suggest|1\.6 g\/kg/i, "no suggestion");
-    await page.getByText("Targets are optional, and you can track food without one.").waitFor();
+    await page.getByText("Optional. Not medical advice").waitFor();
 
     puts.length = 0;
     // Calories stay blank: they're the one required value. 4.0.1b lets macros be blank.
@@ -190,7 +190,7 @@ async function inBrowser(name) {
     assert.equal(await page.getByRole("link", { name: "Add a target" }).count(), 0, "no link on a past date");
     await page.goto(`${BASE}/nutrition/history`);
     await page.getByText("Days logged").first().waitFor().catch(() => {});
-    assert.equal(await page.getByText("Dashed line").count(), 0, "no target caption");
+    assert.equal(await page.getByText("Dashed: target").count(), 0, "no target caption");
     assert.equal(await prisma.nutritionTarget.count({ where: { userId: user.id } }), 0, "T8: pages wrote nothing");
     step("no-target screens work and write nothing");
 
@@ -201,8 +201,8 @@ async function inBrowser(name) {
     await page.getByLabel("Protein (g)").fill("60");
     await page.getByLabel("Fat (g)").fill("20");
     await page.getByRole("button", { name: "Save targets" }).click();
-    await page.getByText("Saved. New targets apply from today.").waitFor();
-    assert.equal(await page.getByText("Earlier days keep their previous targets").count(), 0, "there are none");
+    await page.getByText("Saved, from today.").waitFor();
+    assert.equal(await page.getByText("Earlier days don't change").count(), 0, "there are none");
     await page.getByText(/Set by you/).waitFor();
     await page.reload();
     await hydrated(page, calories);
@@ -222,14 +222,14 @@ async function inBrowser(name) {
     assert.equal(await page.getByRole("progressbar").count(), 3, "bars return with a target");
     await page.screenshot({ path: `${SHOTS}elig-over-${name}.png`, fullPage: true });
     await page.goto(`${BASE}/nutrition/history`);
-    await page.getByText("Dashed line").waitFor();
+    await page.getByText("Dashed: target").waitFor();
     assert.equal(await page.locator("main").locator(".text-down, .bg-down").count(), 0, "T37: history is neutral too");
     step("manual target saved, labelled and prefilled, and over target is neutral");
 
     // Protein target of 0 isn't "on target".
     await prisma.nutritionTarget.updateMany({ where: { userId: user.id }, data: { proteinG: 0 } });
     await page.reload();
-    await page.getByText("Dashed line").waitFor();
+    await page.getByText("Dashed: target").waitFor();
     assert.equal(await page.getByText("Protein on target").count(), 0, "defect 24");
     step("a protein target of 0 isn't reported as on target");
 

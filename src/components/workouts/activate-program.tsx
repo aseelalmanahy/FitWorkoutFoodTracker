@@ -75,11 +75,10 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
 
   return (
     <div className="space-y-5">
-      {alreadyActive && <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink">This is already your active program. Confirming again sets its weekdays as chosen below.</p>}
+      {alreadyActive && <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink">Already your active program</p>}
       <section aria-labelledby="days-title">
-        <h2 id="days-title" className="mb-2 font-semibold">1. Choose the days for each workout</h2>
-        <p className="mb-3 text-sm text-muted">Suggested from your current schedule, or spread across the week. Change any of them. A workout with no day stays in the program and can still be started at any time.</p>
-        <p className="mb-3 text-sm font-medium text-fg" data-testid="activate-help">Select one or more days. Select a day again to remove it.</p>
+        <h2 id="days-title" className="mb-2 font-semibold">1. Choose the days</h2>
+        <p className="mb-3 text-sm font-medium text-fg" data-testid="activate-help">Tap to add or remove</p>
         <div className="space-y-2">
           {days.map((d, i) => (
             <Card key={d.id} className="p-4" data-testid="activate-day">
@@ -101,13 +100,13 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
       </section>
 
       <section aria-labelledby="changes-title" data-testid="activate-changes">
-        <h2 id="changes-title" className="mb-2 font-semibold">2. Check the changes to your weekly schedule</h2>
+        <h2 id="changes-title" className="mb-2 font-semibold">2. Check your schedule</h2>
         {plan.problem ? <ErrorText>{plan.problem} At most {MAX_PER_DAY} workouts a day.</ErrorText> : (
           <Card className="space-y-3 p-4 text-sm">
             <div data-testid="activate-removed">
               <p className="font-semibold">{plan.removed.length ? `Removed from the schedule (${plan.removed.length})` : "Nothing removed from the schedule"}</p>
               {plan.removed.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted">{plan.removed.map((s) => <li key={`${s.weekday}-${s.templateId}`}>{slotLabel(s)}</li>)}</ul>}
-              {plan.removed.length > 0 && <p className="mt-1 text-xs text-muted">Only the schedule entries go. Those plans, their exercises and their workout history all stay.</p>}
+              {plan.removed.length > 0 && <p className="mt-1 text-xs text-muted">The plans and their history stay.</p>}
             </div>
             <div data-testid="activate-added">
               <p className="font-semibold">{plan.added.length ? `Added (${plan.added.length})` : "Nothing added"}</p>
@@ -122,12 +121,12 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
       </section>
 
       <section aria-labelledby="length-title" data-testid="activate-length">
-        <h2 id="length-title" className="mb-2 font-semibold">3. How long will you follow it?</h2>
+        <h2 id="length-title" className="mb-2 font-semibold">3. How long?</h2>
         <div role="radiogroup" aria-labelledby="length-title" className="space-y-2">
           {([
-            ...(run ? [["keep", "Keep the current period", `${longDate(run.start)} to ${longDate(run.end)}${run.ended ? ", now over" : run.notStarted ? "" : `, week ${run.week} of ${run.weeks}`}. It's still counted against the days it started with.`]] as const : []),
-            ["ongoing", "Ongoing", "No end date. It stays active until you change it, as now."],
-            ["timed", run ? "Start a new period" : "Set a duration", "A fixed period, with a results report at the end."],
+            ...(run ? [["keep", "Keep the current period", `${longDate(run.start)} to ${longDate(run.end)}${run.ended ? ", now over" : run.notStarted ? "" : `, week ${run.week} of ${run.weeks}`}`]] as const : []),
+            ["ongoing", "Ongoing", "No end date"],
+            ["timed", run ? "Start a new period" : "Set a duration", "With a report at the end"],
           ] as const).map(([v, title, help]) => (
             <button key={v} type="button" role="radio" aria-checked={length === v} onClick={() => setLength(v)} data-testid={`length-${v}`}
               className={cx("flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left", length === v ? "border-2 border-accent bg-accent-soft" : "border-line bg-surface")}>
@@ -136,7 +135,7 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
             </button>
           ))}
         </div>
-        {run && length !== "keep" && <p className="mt-2 text-sm font-medium text-fg" role="status" data-testid="length-ends-run">This ends the current period today. Its report stays in Workouts.</p>}
+        {run && length !== "keep" && <p className="mt-2 text-sm font-medium text-fg" role="status" data-testid="length-ends-run">This ends the current period today. Its report stays.</p>}
         {timed && (
           <Card className="mt-2 space-y-3 p-4" data-testid="length-options">
             <div role="group" aria-label="Duration" className="grid grid-cols-5 gap-1.5">
@@ -155,7 +154,7 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
                 ))}
               </div>
             )}
-            <p className="text-sm text-muted" data-testid="length-summary">{periodError ?? `${Math.ceil((daysBetween(period.start, period.end) + 1) / 7)} weeks, ${longDate(period.start)} to ${longDate(period.end)}. You can extend it or finish early later.`}</p>
+            <p className="text-sm text-muted" data-testid="length-summary">{periodError ?? `${Math.ceil((daysBetween(period.start, period.end) + 1) / 7)} weeks, ${longDate(period.start)} to ${longDate(period.end)}`}</p>
           </Card>
         )}
       </section>
@@ -165,11 +164,10 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
           {ending.notStarted
             ? <>This cancels the period planned for <strong>{ending.name}</strong> ({longDate(ending.start)} to {longDate(ending.end)}), which hasn&apos;t started.</>
             : ending.ended
-              ? <>Your period of <strong>{ending.name}</strong> ended on {longDate(ending.end)}. It&apos;s recorded as completed, and its report stays in Workouts.</>
-              : <>This ends your current period of <strong>{ending.name}</strong> ({longDate(ending.start)} to {longDate(ending.end)}) today. It can&apos;t be resumed. Its report stays in Workouts.</>}
+              ? <>Your period of <strong>{ending.name}</strong> ended on {longDate(ending.end)}. Its report stays.</>
+              : <>This ends <strong>{ending.name}</strong> ({longDate(ending.start)} to {longDate(ending.end)}) today. It can&apos;t be resumed. Its report stays.</>}
         </p>
       )}
-      <p className="text-sm text-muted">Completed workouts and progress don&apos;t change. Other programs and plans stay saved, and you can still start any of them when you like.</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-wrap gap-2">
         {stale ? (

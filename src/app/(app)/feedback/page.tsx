@@ -20,7 +20,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
   return (
     <Page width="focused">
       {/* UI-11: opened from the main navigation, it offers the way back to the page it came from. */}
-      <PageHeader title="Feedback" subtitle="A bug, an idea, or something that's hard to use: it all helps during the beta." back={from ?? undefined} />
+      <PageHeader title="Feedback" back={from ?? undefined} />
       <FeedbackForm from={from} initial={own.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), when: formatLocalDate(f.createdAt, timeZone, { month: "short", day: "numeric", year: "numeric" }) }))} />
     </Page>
   );

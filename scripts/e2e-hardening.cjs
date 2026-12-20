@@ -434,7 +434,7 @@ async function runBrowser(name, buffer) {
   const saved = await Promise.all(["kcal", "protein", "carbs", "fat"].map((key) => page.getByTestId(`saved-per100-${key}`).innerText()));
   assert.deepEqual(saved, preview, "what was saved is what was previewed");
   assert.equal((await foods()).length, foodCount);
-  assert.match(await page.getByTestId("saved-provenance").innerText(), /not independent verification/);
+  assert.match(await page.getByTestId("saved-provenance").innerText(), /No one has independently checked them/);
   step("a label form is locked during its save, and what's saved matches the preview");
 
   // 15. A failure keeps every correction, and a lost answer can't make a second food.
@@ -506,7 +506,7 @@ async function runBrowser(name, buffer) {
   await rice.getByTestId("meal-choice").first().click(); // GR-0011: the AI's name is a choice the person picks
   await rice.getByTestId("meal-find").click();
   await page.getByTestId("meal-type").selectOption("DINNER");
-  assert.match(await page.getByTestId("meal-search-note").innerText(), /Nothing is chosen for you/);
+  assert.match(await page.getByTestId("meal-search-note").innerText(), /Choose the one that matches what you had/);
   await page.getByTestId("food-result").filter({ hasText: "Premium White Rice" }).waitFor();
   assert.ok(await results().count() >= 2, "a generic and a branded record are both offered");
   assert.equal(await dialog().count(), 0, '"white rice" doesn\'t become a brand');
@@ -523,7 +523,7 @@ async function runBrowser(name, buffer) {
   assert.match(told, /Added to Dinner/);
   assert.match(told, /You chose Premium White Rice \(Goldgrain\)\. Open Food Facts\./);
   assert.match(told, /You chose white rice from the AI's suggestions\./); // GR-0011: the person picks the AI's name
-  assert.match(told, /Finding a record doesn't confirm that the AI was right/);
+  assert.match(told, /Nutrition comes from the record you chose/);
   assert.doesNotMatch(told, /\bverified\b/i);
   const after = await diary();
   assert.equal(after.length, logged + 1);

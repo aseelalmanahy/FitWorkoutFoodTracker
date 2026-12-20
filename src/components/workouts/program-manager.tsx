@@ -137,8 +137,7 @@ export function ProgramManager({ id, name: initialName, days: initialDays, activ
 
       {active && exceptions.length > 0 && (
         <section aria-labelledby="exceptions-title" className="rounded-2xl border border-line bg-surface-2/40 p-3 sm:p-4" data-testid="program-exceptions">
-          <h2 id="exceptions-title" className="font-semibold">Also on your schedule, outside this program ({exceptions.length})</h2>
-          <p className="mt-1 text-sm text-muted">These stay on your weekly schedule as exceptions until you decide. Nothing changes by itself.</p>
+          <h2 id="exceptions-title" className="font-semibold">Outside this program ({exceptions.length})</h2>
           <ul className="mt-2 space-y-2">
             {exceptions.map((x) => (
               <li key={x.id} className="rounded-xl border border-line bg-surface p-3" data-testid="program-exception">
@@ -159,28 +158,23 @@ export function ProgramManager({ id, name: initialName, days: initialDays, activ
         <Link href={`/workouts/programs/${id}/activate`} className="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg" data-testid="program-activate">{active ? "Change its weekdays" : "Set as active"}</Link>
         <DeleteProgramButton id={id} name={initialName} plans={days.length} active={active} after="/workouts" size="md" />
       </div>
-      <p className="text-xs text-muted">Adding or removing a workout, or deleting the program, never copies or deletes a plan, its exercises or its workout history.</p>
 
       <ConfirmDialog open={removing !== null} title={removing ? `Remove ${removing.name} from ${initialName}?` : ""} confirmLabel="Remove from program" danger={false}
         busy={busy} confirmDisabled={mustChoose && !unschedule} error={removing ? error : null} onConfirm={() => removing && void removeFromProgram(removing)}
         onCancel={() => { setRemoving(null); setUnschedule(null); setError(null); }} testId="program-remove-dialog">
         {removing && <>
-          <p>It leaves this program and becomes an individual plan. In every case:</p>
-          <ul className="list-disc space-y-0.5 pl-5">
-            <li>the workout plan and its {removing.exercises} exercise{removing.exercises === 1 ? "" : "s"} stay as they are;</li>
-            <li>every completed workout, its exercise history and your progress stay.</li>
-            {!mustChoose && <li>{removingScheduled ? `its place on your weekly schedule (${removing.weekdays}) stays` : "it isn't on your weekly schedule, and that doesn't change"}.</li>}
-          </ul>
+          <p>It becomes an individual plan. Its exercises and history stay.</p>
+          {!mustChoose && removingScheduled && <p>It stays on your schedule ({removing.weekdays}).</p>}
           {mustChoose && (
             <fieldset className="space-y-2 pt-1" data-testid="remove-schedule-choice">
-              <legend className="mb-1 font-medium text-fg">It&apos;s on your weekly schedule ({removing.weekdays}). What should happen there?</legend>
+              <legend className="mb-1 font-medium text-fg">On your schedule ({removing.weekdays})</legend>
               {([
-                ["remove", "Remove from program and weekly schedule", `${removing.weekdays} ${removing.weekdays.includes(",") ? "become rest days" : "becomes a rest day"}, unless another workout is scheduled then.`],
-                ["keep", "Remove from program, keep it scheduled", `It stays on ${removing.weekdays}, shown as an exception outside your active program until you change it.`],
+                ["remove", "Remove from program and weekly schedule", ""],
+                ["keep", "Remove from program, keep it scheduled", "Shown as an exception"],
               ] as const).map(([v, label, help]) => (
                 <label key={v} className={cx("flex cursor-pointer items-start gap-3 rounded-xl border p-3", unschedule === v ? "border-accent bg-accent-soft" : "border-line")}>
                   <input type="radio" name={`${radioName}-sched`} value={v} checked={unschedule === v} onChange={() => setUnschedule(v)} className="mt-1" data-testid={`remove-${v}`} />
-                  <span><span className="block font-medium text-fg">{label}</span><span className="text-xs">{help}</span></span>
+                  <span><span className="block font-medium text-fg">{label}</span>{help && <span className="text-xs">{help}</span>}</span>
                 </label>
               ))}
             </fieldset>
@@ -209,10 +203,10 @@ export function ProgramManager({ id, name: initialName, days: initialDays, activ
           </Select>
         </label>
         <p data-testid="add-schedule-effect">
-          {!addPlan ? "Choose a workout. The plan is moved into the program, not copied; its exercises and history stay as they are."
+          {!addPlan ? "Choose a workout"
             : addPlan.weekdays === NOT_SCHEDULED
-              ? `${addPlan.name} isn't on your weekly schedule, and adding it doesn't schedule it.${active ? " Use Change its weekdays to give it a day." : ""}`
-              : `${addPlan.name} stays on your weekly schedule (${addPlan.weekdays}), unchanged.${active ? " As part of your active program it's no longer an exception." : ""}`}
+              ? "Not on your schedule"
+              : `Stays on your schedule (${addPlan.weekdays})`}
         </p>
       </ConfirmDialog>
     </div>
@@ -254,7 +248,6 @@ export function ProgramGrouper({ plans }: { plans: { id: string; name: string; e
       </Card>
       <ErrorText>{error}</ErrorText>
       <Button disabled={busy || !name.trim() || picked.length === 0} onClick={create} data-testid="group-create">Make a program of {picked.length} day{picked.length === 1 ? "" : "s"}</Button>
-      <p className="text-xs text-muted">Only the grouping changes: each plan, its schedule and its workout history stay as they are.</p>
     </div>
   );
 }

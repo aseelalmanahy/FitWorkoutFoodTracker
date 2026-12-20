@@ -20,7 +20,7 @@ export default async function TargetsPage() {
   return (
     <Page width="medium">
       <PageHeader title="Targets" subtitle="Daily calories and macronutrients" back="/nutrition" />
-      <p className="mb-4 text-sm text-muted">Targets are optional, and you can track food without one. This app can&apos;t account for health conditions, pregnancy or medication, and it isn&apos;t medical advice.</p>
+      <p className="mb-4 text-sm text-muted">Optional. Not medical advice: it can&apos;t account for health conditions, pregnancy or medication.</p>
       <TargetsEditor current={current} hasEarlierTarget={targets.some((t) => t.effectiveFrom < today)} everSet={targets.length > 0} canStop={!!latest && latest.kcal !== null} />
       {targets.length > 1 && (
         <>

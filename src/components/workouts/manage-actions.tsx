@@ -40,10 +40,10 @@ export function DeletePlanButton({ id, name, scheduledDays, workouts, inProgress
       <Button variant="ghost" size={size} className="text-down" onClick={() => { a.setError(null); a.setOpen(true); }} aria-label={`Delete ${name}`} data-testid="plan-delete">{label}</Button>
       <ConfirmDialog open={a.open} title={`Delete “${name}”?`} confirmLabel="Delete plan" busy={a.busy} error={a.error} testId="plan-delete-dialog"
         onCancel={() => a.setOpen(false)} onConfirm={() => a.run("DELETE", `/api/templates/${id}`)}>
-        <p>The plan and its exercise list are deleted.</p>
-        <p>{scheduledDays.length ? <>It&apos;s on your weekly schedule on <strong className="text-fg">{listDays(scheduledDays)}</strong>; {scheduledDays.length === 1 ? "that day loses it" : "those days lose it"}. Nothing else on the schedule changes.</> : "It isn't on your weekly schedule."}</p>
+        <p>The plan is deleted.</p>
+        <p>{scheduledDays.length ? <>It&apos;s on your weekly schedule on <strong className="text-fg">{listDays(scheduledDays)}</strong>; {scheduledDays.length === 1 ? "that day loses it" : "those days lose it"}.</> : "It isn't on your weekly schedule."}</p>
         <p>{workouts ? `Your ${workouts} logged workout${workouts === 1 ? "" : "s"} from it stay in History and Progress.` : "No workouts have been logged from it."}</p>
-        {inProgress && <p className="text-fg">A workout from this plan is in progress. It carries on, with every set you log.</p>}
+        {inProgress && <p className="text-fg">Its workout in progress carries on.</p>}
       </ConfirmDialog>
     </>
   );
@@ -62,8 +62,8 @@ export function DeleteProgramButton({ id, name, plans, active, after = null, siz
       <Button variant="ghost" size={size} className="text-down" onClick={() => { a.setError(null); a.setOpen(true); }} aria-label={`Delete program ${name}`} data-testid="program-delete">Delete</Button>
       <ConfirmDialog open={a.open} title={`Delete the program “${name}”?`} confirmLabel="Delete program" busy={a.busy} error={a.error} testId="program-delete-dialog"
         onCancel={() => a.setOpen(false)} onConfirm={() => a.run("DELETE", `/api/programs/${id}`)}>
-        <p>Only the program is deleted. Its {plans} workout plan{plans === 1 ? "" : "s"} stay, as individual plans, with their exercises, their places on your schedule and all their logged workouts.</p>
-        {active && <p className="text-fg">It&apos;s your active program. You&apos;ll have no active program until you choose one; your weekly schedule stays as it is. If it has a program period running, that ends today, and its report stays in Workouts.</p>}
+        <p>Only the program is deleted. Its {plans} workout plan{plans === 1 ? "" : "s"} stay, with their logged workouts.</p>
+        {active && <p className="text-fg">It&apos;s your active program. Your schedule stays. A running period ends today; its report stays.</p>}
       </ConfirmDialog>
     </>
   );

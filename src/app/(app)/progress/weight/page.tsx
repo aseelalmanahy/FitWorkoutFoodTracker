@@ -35,14 +35,14 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
 
   return (
     <Page width="wide">
-      <PageHeader title="Weight" subtitle="Optional. Log it if it helps, and skip any day" back="/progress" />
+      <PageHeader title="Weight" back="/progress" />
       <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
       <div className="min-w-0 lg:col-start-2 lg:row-start-1">
         <WeightLogForm today={today} units={units} logged={Object.fromEntries(entries.map((e) => [e.date, e.weightKg]))} />
       </div>
 
       {!latest ? (
-        <div className="mt-4 lg:col-start-1 lg:row-start-1 lg:mt-0"><EmptyState title="No weight logged yet" body="Once you've logged more than one day, a smoothed trend appears here." /></div>
+        <div className="mt-4 lg:col-start-1 lg:row-start-1 lg:mt-0"><EmptyState title="No weight logged yet" body="Log two days to see a trend." /></div>
       ) : (
         <>
           <section className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
@@ -50,7 +50,7 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
           <Card className="p-4">
             <div className="grid grid-cols-2 gap-4">
               <Stat label={trend.length > 1 ? "Trend" : "Logged"} value={formatMass(latest.trendKg, units)} />
-              <Stat label="Change" value={change ? signed(change.changeKg) : "—"} sub={change ? `About, since ${fmtDate(change.fromDate)}` : "Needs entries at least a week apart"} />
+              <Stat label="Change" value={change ? signed(change.changeKg) : "—"} sub={change ? `About, since ${fmtDate(change.fromDate)}` : "Needs a week of entries"} />
             </div>
             {trend.length > 1 && (
               <div className="mt-4 border-t border-line pt-3">
@@ -60,7 +60,7 @@ export default async function WeightPage({ searchParams }: { searchParams: Promi
                 />
               </div>
             )}
-            <p className="mt-3 text-xs text-muted">Daily weight moves with water and food, so the trend is a smoothed average. It lags behind recent changes, so change here can read smaller than it is. Days you didn&apos;t log aren&apos;t counted as zero, and the first entry after a long gap moves the trend further. It doesn&apos;t show body composition, or predict anything.</p>
+            <p className="mt-3 text-xs text-muted">The trend is a smoothed average, so it lags behind recent changes.</p>
           </Card>
           </section>
 

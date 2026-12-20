@@ -67,9 +67,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         </nav>
       )}
       {total === 0 ? (
-        day ? <EmptyState title={`No workouts on ${dayLabel}${gym ? ` at ${gym.name}` : ""}`} body="Choose “Show all days” to see the others." />
-        : gym ? <EmptyState title={`No workouts at ${gym.name} yet`} body="Choose this gym in a workout and it will show up here." />
-        : <EmptyState title="No workouts yet" body="Finish a workout and it will show up here." action={<ButtonLink href="/workouts">Go to workouts</ButtonLink>} />
+        day ? <EmptyState title={`No workouts on ${dayLabel}${gym ? ` at ${gym.name}` : ""}`} />
+        : gym ? <EmptyState title={`No workouts at ${gym.name} yet`} />
+        : <EmptyState title="No workouts yet" action={<ButtonLink href="/workouts">Go to workouts</ButtonLink>} />
       ) : (
         [...groups.entries()].map(([month, list]) => (
           <section key={month} className="mb-5">

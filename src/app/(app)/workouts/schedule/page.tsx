@@ -22,9 +22,9 @@ export default async function SchedulePage() {
   const active = profile.activeProgramId ? await prisma.workoutProgram.findFirst({ where: { id: profile.activeProgramId, userId: user.id }, select: { id: true, name: true } }) : null;
   return (
     <Page width="focused">
-      <PageHeader title="Weekly schedule" subtitle="Your workouts for each day. Days without one are rest days. Changes are saved only when you choose Save schedule." back="/workouts" />
+      <PageHeader title="Weekly schedule" back="/workouts" />
       {plans.length === 0 ? (
-        <EmptyState title="Create a plan first" body="Schedules are built from your workout plans." action={<ButtonLink href="/workouts/plans/new">Create a plan</ButtonLink>} />
+        <EmptyState title="Create a plan first" action={<ButtonLink href="/workouts/plans/new">Create a plan</ButtonLink>} />
       ) : (
         <ScheduleEditor plans={plans} initial={schedule.map((d) => d.map((s) => s.templateId))} today={localParts(new Date(), profile.timezone).weekday} activeProgram={active} />
       )}

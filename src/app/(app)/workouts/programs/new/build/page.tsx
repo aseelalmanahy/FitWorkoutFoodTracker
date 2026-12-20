@@ -13,7 +13,7 @@ export default async function BuildProgramPage() {
   const { profile } = await requireProfile();
   return (
     <Page width="medium">
-      <PageHeader title="Build a program" subtitle="Day by day, from the exercise library." back="/workouts/programs/new" />
+      <PageHeader title="Build a program" back="/workouts/programs/new" />
       <PlanImport mode="hand" units={profile.unitSystem} />
     </Page>
   );

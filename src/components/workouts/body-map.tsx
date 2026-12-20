@@ -145,7 +145,7 @@ export function BodyMap({ value, onChange, sex, onSex, total, onJump, inPicker =
         <Segmented label="Figure" value={sex} options={[["female", "Female"], ["male", "Male"]]} onChange={onSex} />
       </div>
       <Segmented label="Zoom" value={crop} options={[["whole", "Whole body"], ["upper", "Upper"], ["lower", "Lower"]]} onChange={setCrop} />
-      <p className="text-sm text-muted">Tap a muscle to see its exercises.</p>
+      <p className="text-sm text-muted">Tap a muscle</p>
       <BodyFigure sex={sex} view={view} crop={crop} primary={marked} checked={one} onPick={pick} className={inPicker ? "h-[min(46vh,440px)]" : "h-[min(56vh,480px)]"}
         label={`${view === "front" ? "Front" : "Back"} of a ${sex} body. Use the arrow keys to move between muscles.`} />
       {/* Under the figure, so nothing that appears after a tap moves the body from under the finger. */}
@@ -160,7 +160,7 @@ export function BodyMap({ value, onChange, sex, onSex, total, onJump, inPicker =
         </div>
       )}
       {value.kind !== "all" && <button type="button" onClick={onJump} className={cx("h-11 w-full rounded-xl bg-accent text-sm font-semibold text-accent-fg", inPicker ? "sticky bottom-2" : "lg:hidden")} data-testid="body-map-jump">See {total} {total === 1 ? "exercise" : "exercises"}</button>}
-      <p className="text-xs text-muted">Both figures show the same muscles and exercises. Muscles are a general guide, not a measurement.</p>
+      <p className="text-xs text-muted">A general guide, not a measurement.</p>
     </section>
   );
 }

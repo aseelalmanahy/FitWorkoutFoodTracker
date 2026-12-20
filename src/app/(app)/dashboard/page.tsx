@@ -148,7 +148,7 @@ export default async function DashboardPage() {
           {n === todaySlots.length - 1 && activeProgram && todayExceptions.length > 0 && (
             <p className="mt-2 text-sm text-muted" data-testid="today-exception">
               <span className="rounded bg-surface-2 px-1 py-px text-xs font-medium text-fg">Exception</span>{" "}
-              {todayExceptions.map((x) => x.name).join(" and ")} {todayExceptions.length === 1 ? "isn't" : "aren't"} in your active program, {activeProgram.name}.{" "}
+              {todayExceptions.map((x) => x.name).join(" and ")} · not in {activeProgram.name}{" "}
               <Link href={`/workouts/programs/${activeProgram.id}#exceptions-title`} className="font-medium text-accent-ink underline-offset-2 hover:underline">Resolve</Link>
             </p>
           )}
@@ -161,7 +161,7 @@ export default async function DashboardPage() {
         <Card className="rounded-3xl p-5" data-testid="today-rest">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today</p>
           <p className="mt-1 text-xl font-bold">Rest day</p>
-          <p className="text-sm text-muted">{schedule.every((d) => d.length === 0) ? "Set up a weekly schedule to see planned workouts here." : "Recovery is part of the plan."}</p>
+          {schedule.every((d) => d.length === 0) && <p className="text-sm text-muted">No schedule yet</p>}
           {schedule.every((d) => d.length === 0) && (
             <div className="mt-4 flex gap-2"><ButtonLink href="/workouts/schedule" variant="secondary">Plan my week</ButtonLink></div>
           )}
@@ -214,7 +214,7 @@ export default async function DashboardPage() {
           <Stat label="Volume" value={formatVolume(week.volumeKg, profile.unitSystem)} />
           <Stat label="Time" value={workoutTimeText(week) ?? "—"} />
         </div>
-        {week.untimed > 0 && <p className="mt-2 text-xs text-muted" data-testid="week-untimed">{week.untimed} workout{week.untimed === 1 ? " has" : "s have"} no recorded duration, so {week.untimed === 1 ? "it isn’t" : "they aren’t"} in the time.</p>}
+        {week.untimed > 0 && <p className="mt-2 text-xs text-muted" data-testid="week-untimed">{week.untimed} workout{week.untimed === 1 ? "" : "s"} not timed</p>}
       </Card>
 
       </div>

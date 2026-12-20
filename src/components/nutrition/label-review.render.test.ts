@@ -143,7 +143,7 @@ describe("CR-0023 F3, F-c11: with what the person typed in the manual form (the 
     withDraft(typeInForm(emptyDraft(KEY), "servingAmount", "112", "G"));
     const html = render();
     expect([value(html, "serving-amount"), text(html, "origin-serving")]).toEqual(["112", "Entered manually"]);
-    expect(text(html, "comparison-basis")).toMatch(/^Nutrition is compared with the record, for 112 g\./);
+    expect(text(html, "comparison-basis")).toMatch(/^Compared with the record, for 112 g/);
     const row = (k: string) => [attribute(html, `compare-${k}`, "data-state"), text(html, `compare-record-${k}`), text(html, `compare-difference-${k}`)];
     expect(row("kcal")).toEqual(["differs", "180 kcal", "−10 kcal"]);
     expect(row("fat")).toEqual(["differs", "6.9 g", "−0.9 g"]);
@@ -206,13 +206,13 @@ describe("outside a correction the review is the plain scan it was", () => {
     expect(text(html, "origin-serving")).toBe("Couldn't read");
     expect(text(html, "origin-name")).toBe("Enter from the label");
     expect(value(html, "name")).toBe(""); // nothing of any record is here
-    expect(text(html, "rescan-note")).toBe("Saving doesn't add anything to your diary.");
+    expect(text(html, "rescan-note")).toBe("Saving doesn't add it to your diary.");
     expect(tag(html, "nutrient-form")).not.toBeNull();
   });
 
   it("CR-0023 F-c15: servings per container is saved with the food now, and the hint says so", () => {
     const html = render({ correction: null });
-    expect(all(html)).toContain("Optional, from the label. Adds “1 container” as a serving.");
+    expect(all(html)).toContain("Optional. Adds “1 container”.");
     expect(all(html)).not.toContain("It isn't saved with the food");
   });
 });

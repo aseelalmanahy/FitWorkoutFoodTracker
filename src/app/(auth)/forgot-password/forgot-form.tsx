@@ -37,7 +37,7 @@ export function ForgotForm() {
         ) : (
           <>
             <h1 className="text-3xl font-bold tracking-tight">Reset your password</h1>
-            <p className="mt-1 text-muted">Enter your email and we&apos;ll send you a link.</p>
+            <p className="mt-1 text-muted">We&apos;ll email you a link.</p>
           </>
         )}
       </div>

@@ -148,7 +148,7 @@ async function wholeFlow(browser) {
   // The finished workout says where, what was swapped, and which machine its comparison uses.
   assert.match(await page.getByTestId("history-gym").innerText(), /At City Gym/);
   assert.match(await page.getByTestId("history-swapped-in").innerText(), /Swapped in for Barbell Bench Press/);
-  assert.match(await page.getByTestId("history-swapped-out").innerText(), /these sets are kept/);
+  assert.match(await page.getByTestId("history-swapped-out").innerText(), /Swapped out partway/);
   assert.match(await page.getByTestId("history-machine").innerText(), /On Hammer press/);
   await page.goto(`${BASE}/workouts/history`);
   const filter = page.getByTestId("history-gym-filter");
@@ -166,7 +166,7 @@ async function wholeFlow(browser) {
   assert.match(await page.getByTestId("progress-context-note").innerText(), /Sets with no specific machine/);
   await page.getByTestId("progress-machine").filter({ hasText: "Hammer press" }).click();
   await page.waitForURL(/machine=/);
-  await page.getByTestId("progress-context-note").filter({ hasText: "Only sets on Hammer press at City Gym" }).waitFor();
+  await page.getByTestId("progress-context-note").filter({ hasText: "Hammer press at City Gym only" }).waitFor();
   assert.match(await page.locator("body").innerText(), /1 session logged on Hammer press/);
   step("progress: the machine's history is separate from the shared one");
 
@@ -193,7 +193,7 @@ async function wholeFlow(browser) {
   assert.match(await pressRow.getAttribute("href"), /\?machine=/, "it links to the machine's own history");
   assert.match(await page.getByRole("link").filter({ hasText: "Barbell Bench Press" }).first().innerText(), /1 session\b/);
   await pressRow.click();
-  await page.getByTestId("progress-context-note").filter({ hasText: "Only sets on Hammer press at City Gym" }).waitFor();
+  await page.getByTestId("progress-context-note").filter({ hasText: "Hammer press at City Gym only" }).waitFor();
   step("WT-03: the Progress list counts machine sessions and opens the machine's history");
 
   // Change the gym during a workout.

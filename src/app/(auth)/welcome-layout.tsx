@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { BrandMark, WelcomeArt } from "@/components/brand";
 
 const AREAS = [
-  { title: "Training", body: "Plans, sets and progressive overload, session by session." },
-  { title: "Nutrition", body: "Meals and targets, with where each value came from." },
-  { title: "Progress", body: "Weight trends and personal records over time." },
+  { title: "Training", body: "Plans and sets" },
+  { title: "Nutrition", body: "Meals and targets" },
+  { title: "Progress", body: "Trends and records" },
 ];
 
 /**

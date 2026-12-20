@@ -48,10 +48,10 @@ async function inBrowser(name) {
   assert.equal(await page.getByText("Trend 80 kg").count(), 0, "one entry isn't called a trend");
   step("an entry can be logged, and one entry isn't called a trend");
 
-  assert.equal(await count(page, "You logged 80 kg on this date. Saving replaces it."), 1, "replacing is stated before it happens");
+  assert.equal(await count(page, "Replaces 80 kg on this date"), 1, "replacing is stated before it happens");
   await page.getByLabel("Weight (kg)").fill("81");
   await page.getByRole("button", { name: "Replace entry" }).click();
-  await page.getByText("You logged 81 kg on this date.").waitFor({ timeout: 8000 });
+  await page.getByText("Replaces 81 kg on this date").waitFor({ timeout: 8000 });
   assert.equal((await prisma.bodyMetric.findMany({ where: { userId: u.id } })).map((r) => r.value).join(), "81");
   step("logging a date again says it replaces, and does");
 

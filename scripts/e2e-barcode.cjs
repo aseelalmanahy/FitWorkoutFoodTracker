@@ -116,7 +116,7 @@ async function chromiumTwoCameras() {
       for (const id of ["barcode-guide", "barcode-close"]) assert.ok(await pg.getByTestId(id).isVisible(), `${label}: ${id} is shown`);
       // CR-0032 (owner): the live scanner only scans; typing the code stays in the view for when the camera can't be used.
       for (const id of ["barcode-typed", "barcode-lookup"]) assert.equal(await pg.getByTestId("barcode-fullscreen").getByTestId(id).count(), 0, `${label}: no ${id} over the camera`);
-      await pg.getByTestId("barcode-camera-state").filter({ hasText: /Hold the barcode inside the box/ }).waitFor({ timeout: 10000 });
+      await pg.getByTestId("barcode-camera-state").filter({ hasText: /Hold steady/ }).waitFor({ timeout: 10000 });
       const close = await pg.getByTestId("barcode-close").boundingBox();
       assert.ok(close.y >= 0 && close.x + close.width <= vp.width && close.height >= 44, `${label}: the close control is on screen and large enough to tap`);
     };
@@ -218,7 +218,7 @@ async function packagePhoto() {
     // Confirm one: its record is cached as structured food, then the usual amount sheet logs it.
     await candidates.first().click();
     await page.getByTestId("barcode-found").waitFor({ timeout: 15000 });
-    assert.match(await page.getByTestId("found-how").innerText(), /Matched by the words on your photo: check it against the package/);
+    assert.match(await page.getByTestId("found-how").innerText(), /Is this your product\? Check it against the package/);
     assert.match(await page.getByTestId("barcode-source").innerText(), /Open Food Facts/);
     await page.getByTestId("found-back").click();
     await page.getByTestId("package-candidate").first().waitFor();
@@ -251,7 +251,7 @@ async function packagePhoto() {
     const blank = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#f4f4f4" } }).jpeg().toBuffer();
     await page.getByTestId("barcode-photo").setInputFiles({ name: "blur.jpg", mimeType: "image/jpeg", buffer: blank });
     await page.getByTestId("package-words").waitFor({ timeout: 60000 });
-    assert.match(await page.getByTestId("package-words").innerText(), /No barcode and no clear words/);
+    assert.match(await page.getByTestId("package-words").innerText(), /Nothing could be read from that photo/);
     assert.equal(await page.getByTestId("package-search").isDisabled(), true, "nothing to search until the person types");
     // CR-0014: label scanning is deferred and isn't set up in this suite, so its link is hidden (shown only where it's set up).
     assert.equal(await page.getByTestId("package-label-scan").count(), 0, "no link to the label reader where it isn't set up");

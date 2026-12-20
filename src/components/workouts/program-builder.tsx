@@ -188,13 +188,12 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
         <div className="space-y-3 rounded-3xl bg-surface p-5 shadow-sm">
           <h2 className="text-xl font-extrabold">{hasActive ? "Make it your active program?" : "Start this program?"}</h2>
           {hasActive ? (
-            <p className="text-sm text-muted">Next you&apos;ll see exactly what changes on your weekly schedule before anything does. Your past workouts, history and current program all stay saved.</p>
+            <p className="text-sm text-muted">You&apos;ll see what changes first.</p>
           ) : (
-            <p className="text-sm text-muted">You have no active program. Next you&apos;ll see your week before anything changes.</p>
+            <p className="text-sm text-muted">You&apos;ll see your week first.</p>
           )}
           <Link href={activate} className="flex min-h-13 items-center justify-center rounded-2xl bg-accent px-5 font-semibold text-accent-fg" data-testid="builder-activate">{hasActive ? "Yes, review and make it active" : "Review and start it"}</Link>
           <Link href={`/workouts/programs/${saved.program.id}`} className="flex min-h-13 items-center justify-center rounded-2xl border border-line bg-surface px-5 font-semibold" data-testid="builder-keep">{hasActive ? "Keep it saved, not active" : "Not now"}</Link>
-          <p className="text-xs text-muted" data-testid="builder-weekdays-note">If you keep it for later, you&apos;ll confirm its weekdays when you make it active.</p>
         </div>
       </div>
     );
@@ -214,7 +213,7 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
         <section className="space-y-5" data-testid="builder-days">
           <div>
             <h1 className="text-3xl font-extrabold leading-tight">Which days do you want to train?</h1>
-            <p className="mt-2 text-muted">Tap your days. Any number from 1 to 7.</p>
+            <p className="mt-2 text-muted">Tap your days</p>
           </div>
           <div className="rounded-3xl bg-surface p-4 shadow-sm">
             <div role="group" aria-label="Training days" className="grid grid-cols-7 gap-1.5">
@@ -277,7 +276,7 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
         <section className="space-y-4" data-testid="builder-week">
           <div>
             <h1 className="text-3xl font-extrabold leading-tight">Arrange your week</h1>
-            <p className="mt-2 text-muted">Tap two days to swap their workouts.</p>
+            <p className="mt-2 text-muted">Tap two days to swap</p>
           </div>
           <ol className="space-y-2.5">
             {WEEK_ORDER.filter((d) => assign[d]).map((d) => {
@@ -294,10 +293,10 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
               );
             })}
           </ol>
-          {swapFrom !== null && <p role="status" className="rounded-2xl bg-hero px-4 py-3 text-sm text-hero-fg">{works[assign[swapFrom]].name} on {WEEKDAYS[swapFrom]} selected. Tap another day to swap with it.</p>}
+          {swapFrom !== null && <p role="status" className="rounded-2xl bg-hero px-4 py-3 text-sm text-hero-fg">{works[assign[swapFrom]].name} on {WEEKDAYS[swapFrom]} selected. Tap another day.</p>}
           {backToBack.length > 0 && (
             <p className="rounded-2xl bg-[#f4ebe1] px-4 py-3 text-sm text-fg" data-testid="builder-spacing-note">
-              {backToBack.map((b) => `${WEEKDAYS[b.first]} and ${WEEKDAYS[b.second]}`).join(", ")}: similar workouts back to back. That&apos;s your choice; it&apos;s only a note.
+              {backToBack.map((b) => `${WEEKDAYS[b.first]} and ${WEEKDAYS[b.second]}`).join(", ")}: similar workouts back to back
             </p>
           )}
           <Footer label={`${week.length} workout${week.length === 1 ? "" : "s"} · ${days.length} day${days.length === 1 ? "" : "s"}`} action="Continue" onClick={() => setStep("exercises")} />
@@ -308,7 +307,7 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
         <section className="space-y-4" data-testid="builder-exercises">
           <div>
             <h1 className="text-3xl font-extrabold leading-tight">Your exercises</h1>
-            <p className="mt-2 text-muted">A ready list for each workout. No weights are filled in. Change anything next.</p>
+            <p className="mt-2 text-muted">No weights filled in</p>
           </div>
           {week.map((w) => (
             <div key={w.key} className="rounded-3xl bg-surface p-4 shadow-sm">
@@ -332,7 +331,6 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
         <section className="space-y-4" data-testid="builder-edit">
           <div>
             <h1 className="text-3xl font-extrabold leading-tight">Make it yours</h1>
-            <p className="mt-2 text-muted">Change any number, swap any exercise. Sets 1–20, reps 1–100.</p>
           </div>
           <div role="tablist" aria-label="Workouts" className="flex gap-1 overflow-x-auto rounded-2xl bg-line/60 p-1">
             {week.map((w) => (
@@ -394,7 +392,6 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
               </div>
             ))}
           </div>
-          <p className="text-sm text-muted">Saving makes your own program. Your weekly schedule doesn&apos;t change, and it isn&apos;t made active until you say so.</p>
           {problems.length > 0 && <ul className="space-y-1" data-testid="builder-problems">{problems.map((p) => <li key={p}><ErrorText>{p}</ErrorText></li>)}</ul>}
           {error && <ErrorText>{error}</ErrorText>}
           <Footer label={`${week.reduce((a, w) => a + works[w.key].rows.length, 0)} exercises`} action={busy ? "Saving…" : "Save"} disabled={busy || problems.length > 0 || !programName.trim()} onClick={save} testId="builder-save" />
@@ -465,7 +462,7 @@ function EditSheet({ row, unit: initialUnit, index, count, workout, onClose, onS
           <Stepper label="reps from" value={`${row.repsMin}`} onMinus={() => onReps(row.repsMin - 1, row.repsMax)} onPlus={() => onReps(row.repsMin + 1, Math.max(row.repsMax, row.repsMin + 1))} minusOff={row.repsMin <= 1} plusOff={row.repsMin >= BUILDER_LIMITS.reps.max} testId="sheet-reps-min" />
           <Stepper label="reps to" value={`${row.repsMax}`} onMinus={() => onReps(row.repsMin, row.repsMax - 1)} onPlus={() => onReps(row.repsMin, row.repsMax + 1)} minusOff={row.repsMax <= row.repsMin} plusOff={row.repsMax >= BUILDER_LIMITS.reps.max} testId="sheet-reps-max" />
         </div>
-        <p className="text-xs text-muted">Sets 1–20 · reps 1–100. We ask before more than 8 sets or 30 reps.</p>
+        <p className="text-xs text-muted">Sets 1–20 · reps 1–100</p>
         <div>
           <label htmlFor="builder-weight" className="mb-2 block text-sm font-semibold text-muted">Target weight <span className="font-normal">(optional)</span></label>
           <div className="flex gap-2">
@@ -520,8 +517,8 @@ function ReplaceSheet({ row, library, gyms, onClose, onPick }: { row: Row; libra
               </Select>
             </label>
           )}
-          <p className="text-sm text-muted">Same movement first.{gym ? (gym.kinds.length ? ` Marked by what ${gym.name} has.` : ` ${gym.name}'s equipment isn't set up, so availability isn't known.`) : ""} Sets and reps stay.</p>
-          {alts.length === 0 && <p className="text-sm">No reviewed alternative for this exercise. Choose one yourself, above.</p>}
+          <p className="text-sm text-muted">Same movement first{gym ? (gym.kinds.length ? ` · marked for ${gym.name}` : ` · ${gym.name}'s equipment isn't set up`) : ""}</p>
+          {alts.length === 0 && <p className="text-sm">No reviewed alternative. Choose one above.</p>}
           <ul className="space-y-1.5">
             {alts.map((a) => (
               <li key={a.id}>

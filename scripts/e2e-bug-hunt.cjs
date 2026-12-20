@@ -260,7 +260,7 @@ async function machineChooser(browser, size, viewport) {
   const c = card(page, "Back Squat"), choose = c.getByTestId("exercise-machine-select");
   await choose.selectOption(machine.id);
   await until("the machine is saved", async () => (await prisma.sessionExercise.findFirst({ where: { sessionId: session.id } })).gymEquipmentId === machine.id);
-  await c.getByText("On Rack 3: compared with this machine only").waitFor();
+  await c.getByText("On Rack 3", { exact: true }).waitFor();
   await c.getByTitle("Toggle warm-up").click();
   await c.getByLabel("Weight", { exact: true }).fill("40");
   await c.getByLabel("Reps", { exact: true }).fill("8");
@@ -432,7 +432,7 @@ async function programWithPeriod(userId, name, from, to, { active = true } = {})
 
 /** QF-1 and QF-4: activating another program says which period it ends, and one past its end date is completed. */
 async function periodEnds(browser, size, viewport) {
-  for (const [to, status, says] of [[-1, "COMPLETED", /ended on .*recorded as completed/], [0, "COMPLETED", /ends your current period of/], [10, "SWITCHED", /ends your current period of .*can.t be resumed/]]) {
+  for (const [to, status, says] of [[-1, "COMPLETED", /ended on .*Its report stays/], [0, "COMPLETED", /This ends .* today/], [10, "SWITCHED", /This ends .* today.*can.t be resumed/]]) {
     const { user, page, errors } = await signedIn(browser, `periodends${to + 1}${size}`, viewport);
     const b = await programWithPeriod(user.id, "Program B");
     await page.goto(`${BASE}/workouts/programs/${b.program.id}/activate`);
@@ -514,7 +514,7 @@ async function reportTruth(browser, size, viewport) {
   const year = await mk(364, "A year");
   await page.goto(`${BASE}/workouts/programs/reports/${year}`);
   assert.match(await page.getByTestId("kcal-line").innerText(), /^400\* kcal/);
-  await page.getByText("the real average may be higher").waitFor();
+  await page.getByText("so it may be higher").waitFor();
   assert.match(await page.getByTestId("goal-line").innerText(), /level with it$/);
   for (const id of [year, await mk(84, "Twelve weeks")]) {
     await page.goto(`${BASE}/workouts/programs/reports/${id}`);
@@ -574,11 +574,12 @@ async function chartMeasure(browser, size, viewport) {
 
 // One bug each, by what a person sees or what's saved, with nothing only the fixed build has: so each fails on an old
 // build because of the bug itself, not because of a missing label.
-const bug = (id, what, check) => async (browser, size, viewport) => {
+// `refused`: the one status the check asks for on purpose, which the browser logs as an error.
+const bug = (id, what, check, refused = null) => async (browser, size, viewport) => {
   const { user, page, errors, dialogs } = await signedIn(browser, `${id.toLowerCase().replace(/\W/g, "")}${size}`, viewport);
   page.setDefaultTimeout(10_000);
   await check({ user, page, dialogs, size });
-  assert.deepEqual(errors, []);
+  assert.deepEqual(errors.filter((e) => !(refused && e.includes(`status of ${refused} `))), []);
   await page.context().close();
   step(`${size}: ${id}: ${what}`);
 };
@@ -653,7 +654,7 @@ const BEHAVIOUR = {
     const answer = await page.evaluate(async (id) => { const res = await fetch(`/api/program-runs/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "extend", end: "2027-02-30" }) }); return { status: res.status }; }, period.id);
     assert.equal(answer.status, 400);
     assert.equal((await prisma.programRun.findUnique({ where: { id: period.id } })).endDate.toISOString().slice(0, 10), isoDay(10), "unchanged");
-  }),
+  }, 400),
   qf12: bug("QF-12", "continuing as ongoing keeps the period's report and the active program", async ({ user, page }) => {
     const { program, t, period } = await programWithPeriod(user.id, "Winter block", -28, -1);
     const day = new Date(dateOf(-7).getTime() + DAY / 2);

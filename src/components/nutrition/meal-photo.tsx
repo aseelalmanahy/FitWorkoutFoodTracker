@@ -41,7 +41,7 @@ function ItemCard({ item, selected, logged: record, onRename, onChoose, onAccept
       {/* GR-0011: the AI's names are choices, none chosen for the person; nothing is searched until they pick or type one. */}
       {item.choices.length > 0 && !logged && (
         <div className="space-y-1" data-testid="meal-choices">
-          <p className="text-xs text-muted"><span className="rounded bg-surface-2 px-1 font-medium">Experimental</span> The AI&apos;s guesses, most likely first. They&apos;re often wrong, and none is chosen for you: pick one only if it&apos;s right, or type what it is.</p>
+          <p className="text-xs text-muted"><span className="rounded bg-surface-2 px-1 font-medium">Experimental</span> AI guesses, often wrong. Pick one only if it&apos;s right.</p>
           <div className="flex flex-wrap gap-2">
             {item.choices.map((choice) => (
               <Button key={choice} size="sm" variant={item.status === "accepted" && item.name === choice ? "primary" : "secondary"} data-testid="meal-choice" aria-pressed={item.status === "accepted" && item.name === choice} onClick={() => onChoose(choice)}>{choice}</Button>
@@ -64,7 +64,7 @@ function ItemCard({ item, selected, logged: record, onRename, onChoose, onAccept
         <div className="space-y-1" data-testid="meal-logged-record">
           <p className="text-sm" role="status">Added to {record ? MEAL_LABELS[record.meal] : "your diary"}, with the amount you entered.</p>
           {record && <p className="text-xs text-muted" data-testid="meal-logged-source">You chose {record.food.name}{record.food.brand ? ` (${record.food.brand})` : ""}. {recordOrigin(record.food).badge}.</p>}
-          <p className="text-xs text-muted">{describeIdentity(item)} Its nutrition comes only from the record you chose and your amount. Finding a record doesn&apos;t confirm that the AI was right.</p>
+          <p className="text-xs text-muted">{describeIdentity(item)} Nutrition comes from the record you chose.</p>
         </div>
       )}
     </Card>
@@ -192,7 +192,7 @@ export function MealPhoto({ date, today, initialMeal = null, processing }: { dat
     <div className="space-y-4">
       {stage === "pick" && (
         <Card className="space-y-3 p-4">
-          <p className="text-sm text-muted">The AI suggests what foods it can see. It never estimates amounts or nutrition: you choose each food and type how much.</p>
+          <p className="text-sm text-muted">AI suggests foods, never amounts or nutrition.</p>
           <div>
             <label className="block text-sm font-medium" htmlFor="meal-camera">Take a photo</label>
             <input ref={cameraInput} id="meal-camera" className="mt-1" type="file" accept="image/*" capture="environment" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
@@ -222,7 +222,7 @@ export function MealPhoto({ date, today, initialMeal = null, processing }: { dat
           <div className="min-w-0 space-y-4" data-testid="meal-review">
             <Card className="border-warn/60 p-4">
               <p className="font-medium text-warn" role="status">{notice}</p>
-              <p className="mt-1 text-sm text-muted">Nothing has been saved or logged. For each food, pick the right name or type it, then choose the actual food and type how much you had.</p>
+              <p className="mt-1 text-sm text-muted">Not logged yet. Pick each food and its amount.</p>
             </Card>
             {items.length === 0 && <Card className="p-4 text-sm" data-testid="meal-none">Unable to identify a meal in this photo. Add the foods yourself below, or search for them.</Card>}
             {items.map((item) => (
@@ -249,7 +249,7 @@ export function MealPhoto({ date, today, initialMeal = null, processing }: { dat
                   <h3 className="font-medium">Choose the food for &ldquo;{findingItem.name}&rdquo;</h3>
                   <Button size="sm" variant="ghost" onClick={() => setFinding(null)}>Close</Button>
                 </div>
-                <p className="mb-3 text-xs text-muted" data-testid="meal-search-note">Each result is a separate record with its own nutrition, and similar names can differ. Choose the one that matches what you had, if any. Nothing is chosen for you.</p>
+                <p className="mb-3 text-xs text-muted" data-testid="meal-search-note">Choose the one that matches what you had.</p>
                 <Field label="Which meal is this food for?">
                   <Select data-testid="meal-type" value={meal ?? ""} onChange={(e) => setMeal(e.target.value as MealType)}>
                     {!meal && <option value="" disabled>Choose a meal</option>}

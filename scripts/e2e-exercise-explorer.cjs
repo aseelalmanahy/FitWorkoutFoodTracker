@@ -204,7 +204,7 @@ async function states(browser) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "explorer-phone-8-loading.png") });
   release(); await page.getByTestId("picker-result").first().waitFor();
   assert.equal(await dialog.getByText("Loading exercises…").count(), 0);
-  await dialog.getByText("Your gyms couldn’t be loaded, so you can’t filter by gym now.").waitFor();
+  await dialog.getByText("Your gyms couldn’t be loaded").waitFor();
   assert.ok(await page.getByTestId("picker-equipment").isVisible()); assert.equal(await page.getByTestId("picker-gym").count(), 0);
   await page.getByTestId("picker-equipment").selectOption("CABLE"); assert.ok((await results(page)).every((n) => lib[n].equipment === "CABLE"));
   await page.getByPlaceholder("Search exercises").fill("zzz"); await page.getByTestId("picker-none-clear").tap();

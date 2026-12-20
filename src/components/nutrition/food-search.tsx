@@ -236,13 +236,13 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
       {deleted && (
         <Card className="mb-3 p-3 text-sm" role="status" data-testid="food-deleted">
           <p className="font-semibold">Deleted “{deleted}” from your foods</p>
-          <p className="text-xs text-muted">Entries already in your diary keep the values they were logged with.</p>
+          <p className="text-xs text-muted">Your diary isn&apos;t changed.</p>
         </Card>
       )}
       {savedOnly && (
         <Card className="mb-3 border-up/30 bg-up/8 p-3 text-sm" role="status" data-testid="food-saved-only">
           <p className="font-semibold text-up">Saved “{savedOnly}” to your foods</p>
-          <p className="text-xs text-muted">It isn&apos;t logged. Search for it, or scan its barcode, when you eat it.</p>
+          <p className="text-xs text-muted">Not logged yet</p>
         </Card>
       )}
       {added.length > 0 && (
@@ -257,7 +257,7 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
         <section>
           <h2 className="mt-2 mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Recent</h2>
           {recent === null ? <p className="text-sm text-muted">Loading…</p> : recent.length === 0 ? (
-            <p className="text-sm text-muted">Search for a food to get started. Foods you log will show here for quick re-logging.</p>
+            <p className="text-sm text-muted">Foods you log show here</p>
           ) : (
             <Card className="divide-y divide-line">
               {recent.map((f) => (
@@ -300,12 +300,12 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
               <p className="font-semibold">{view.title}</p>
               <p className="mt-1 text-sm text-muted">
                 {view.kind === "unavailable" ? "This doesn't mean there are no matches. Try again shortly, or log a recent or custom food."
-                  : view.kind === "partly" ? "The sources that answered have no matches, and the others couldn't be searched. Try again shortly."
+                  : view.kind === "partly" ? "Some sources couldn't be searched. Try again shortly."
                   : [
                     view.elsewhere.length ? `Found in ${view.elsewhere.map((x) => `${SOURCE_LABEL[x.source]} (${x.count})`).join(" and ")}.` : "",
                     view.tooShortForProviders ? `Type ${MIN_EXTERNAL_QUERY_LENGTH} or more characters to search USDA and packaged foods too.`
                       : view.unsearched.length ? `${view.unsearched.map((s) => SOURCE_LABEL[s]).join(" and ")} ${view.unsearched.length > 1 ? "weren't" : "wasn't"} searched.` : "",
-                    !view.elsewhere.length && !view.unsearched.length ? "Try a simpler or different word, check the spelling, or create a custom food." : "",
+                    !view.elsewhere.length && !view.unsearched.length ? "Try another word, or create a custom food." : "",
                   ].filter(Boolean).join(" ")}
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -322,7 +322,7 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
               </div>
               {/* CR-0015: the provider couldn't be searched; these are only the records saved here earlier. */}
               {s !== "CUSTOM" && data.localFallback?.includes(s) && (
-                <p className="mb-2 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted" data-testid="food-local-fallback">Saved earlier in this app. {SOURCE_LABEL[s]} couldn&apos;t be searched just now, so these aren&apos;t every match.</p>
+                <p className="mb-2 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted" data-testid="food-local-fallback">Saved earlier in this app. {SOURCE_LABEL[s]} couldn&apos;t be searched, so some may be missing.</p>
               )}
               <Card className="divide-y divide-line">
                 {data.results[s].map((item) => {
@@ -358,9 +358,9 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
           {/* Owner, 2026-11-16: a barcode always finds the exact product; a typed name depends on how it was listed. */}
           {data && !data.barcode && data.sources.includes("OPEN_FOOD_FACTS") && (view.state === "results" || (view.state === "empty" && view.kind === "no_match")) && (
             <p className="mb-4 mt-1 text-center text-xs text-muted" data-testid="food-scan-hint">
-              Not finding a packaged food?{" "}
-              <button type="button" className="font-medium text-accent-ink underline underline-offset-2" onClick={() => setScanning(true)} data-testid="food-scan-hint-button">Scan its barcode</button>.
-              {" "}After one scan, typing its name finds it too.
+              
+              <button type="button" className="font-medium text-accent-ink underline underline-offset-2" onClick={() => setScanning(true)} data-testid="food-scan-hint-button">Scan a barcode</button>
+              
             </p>
           )}
         </>
@@ -511,14 +511,14 @@ function AddSheet({ food: opened, date, meal, requireQuantity, onClose, onAdded,
       {/* CR-0018: values that contradict each other (Labne: 7 kcal with 20 g of fat per 100 g) are said plainly, never hidden. */}
       {hasSevere(recordIssues(food)) && (
         <p role="note" className="mb-3 rounded-lg border border-down/60 p-2.5 text-xs text-down" data-testid="food-inconsistent">
-          {describeIssue(recordIssues(food).find((i) => i.level === "severe")!, `per 100 ${food.basisUnit === "ML" ? "ml" : "g"}`)}{food.source !== "CUSTOM" ? " “Nutrition incorrect?” below lets you make your own version, or report it." : ""}
+          {describeIssue(recordIssues(food).find((i) => i.level === "severe")!, `per 100 ${food.basisUnit === "ML" ? "ml" : "g"}`)}{food.source !== "CUSTOM" ? " You can correct it below." : ""}
         </p>
       )}
       {changed && (
         <div role="status" className="mb-3 rounded-lg border border-warn/60 p-3 text-sm" data-testid="food-changed">
-          <p className="font-medium">This food&apos;s details were updated since you opened it. Nothing was added.</p>
+          <p className="font-medium">This food changed. Nothing was added.</p>
           <ul className="mt-1 list-disc pl-5 text-xs">{changed.map((c) => <li key={c}>{c}</li>)}</ul>
-          <p className="mt-1 text-xs text-muted">Check the updated serving and values below, then add it.</p>
+          <p className="mt-1 text-xs text-muted">Check it below, then add it.</p>
         </div>
       )}
       <fieldset disabled={busy} className="min-w-0">
@@ -541,10 +541,10 @@ function AddSheet({ food: opened, date, meal, requireQuantity, onClose, onAdded,
           {incorrectOpen && (
             <div className="mt-2 space-y-2 rounded-xl border border-line p-3 text-sm" data-testid="food-incorrect-panel">
               {food.source === "OPEN_FOOD_FACTS" ? (
-                <p className="text-xs text-muted">This record is from Open Food Facts, where anyone can add products, and it can&apos;t be changed here. Compare it with your package&apos;s label: you can make your own corrected version (private, yours), or report it.</p>
+                <p className="text-xs text-muted">Open Food Facts can be edited by anyone. Check your label, then make your own version or report it.</p>
               ) : (
                 // Product review: a USDA food is a generic average; your own food differing doesn't make it wrong.
-                <p className="text-xs text-muted">USDA values are averages for a generic food, and they can&apos;t be changed here. If yours differs (a brand, a recipe), make your own version (private, yours).</p>
+                <p className="text-xs text-muted">USDA values are averages. If yours differs, make your own version.</p>
               )}
               {photoHref && onCorrect ? (
                 // CR-0023 (F2, F-c10, owner F-1): two EQUAL options, the same button side by side (stacked on a phone).
@@ -750,14 +750,14 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
         // CR-0023 (F5, owner F-1): the other, equal way to make this correction. What's been entered here goes with it.
         <div className="-mt-2 mb-3 space-y-1.5 rounded-lg border border-line p-2.5 text-xs" data-testid="custom-photo-panel">
           <Link href={scanHref(from, context.date, context.meal, context.qty)} className={buttonClass("secondary", "md", "w-full")} onClick={(e) => { if (busy) e.preventDefault(); }} data-testid="custom-photo-instead">Photograph nutrition label instead</Link>
-          <p className="text-muted">{PHOTO_OPTION_TEXT} What you&apos;ve entered here is kept, and a value you typed is never replaced by what the photo reads.</p>
+          <p className="text-muted">What you typed is kept.</p>
         </div>
       )}
       {newCode && context.labelScanning && (
         // CR-0024: the other, equal way to make this new food. What's been entered here goes with it.
         <div className="-mt-2 mb-3 space-y-1.5 rounded-lg border border-line p-2.5 text-xs" data-testid="custom-photo-panel">
           <Link href={`/nutrition/scan?${new URLSearchParams({ barcode: newCode, date: context.date, meal: context.meal })}`} className={buttonClass("secondary", "md", "w-full")} onClick={(e) => { if (busy) e.preventDefault(); }} data-testid="custom-photo-instead">Photograph nutrition label instead</Link>
-          <p className="text-muted">{PHOTO_OPTION_TEXT} What you&apos;ve entered here is kept, and a value you typed is never replaced by what the photo reads.</p>
+          <p className="text-muted">What you typed is kept.</p>
         </div>
       )}
       {from ? (
@@ -768,18 +768,18 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
               {describeIssue(recordProblems.find((i) => i.level === "severe")!, `per 100 ${u}`)} So none of its nutrition values were filled in: enter them from your package&apos;s label.
             </p>
           )}
-          <p className="text-muted">Check each value against your package&apos;s label, per serving, and change what differs. Values the record doesn&apos;t have are left empty. Saving makes your own private, corrected version; the {from.source === "USDA" ? "USDA" : "Open Food Facts"} record and anything already logged aren&apos;t changed.</p>
+          <p className="text-muted">Check each value against your label. Saves your own version; the original isn&apos;t changed.</p>
           {changed.length > 0 && <p className="text-up" data-testid="food-create-changed">Changed from the record: {changed.map((k) => NAMES[k]).join(", ")}.</p>}
-          {kept.length > 0 && <p className="text-warn" data-testid="food-create-kept">Still the record&apos;s values, not your label&apos;s: {kept.map((k) => NAMES[k]).join(", ")}. Check them against your package before saving.</p>}
+          {kept.length > 0 && <p className="text-warn" data-testid="food-create-kept">Still the record&apos;s values, not your label&apos;s: {kept.map((k) => NAMES[k]).join(", ")}. Check them.</p>}
           {/* CR-0023 (F-c11): per-100 values from the photo review can't go into per-serving boxes without converting them. They're kept, not shown. */}
-          {hiddenFromForm(draft).length > 0 && <p className="text-muted" data-testid="custom-draft-hidden">Your photo review also holds per-100 values. This form takes values per serving, so they aren&apos;t shown here. They&apos;re kept for the photo review, and nothing was converted.</p>}
+          {hiddenFromForm(draft).length > 0 && <p className="text-muted" data-testid="custom-draft-hidden">Per-100 values from your photo are kept there, not shown here.</p>}
         </div>
       ) : mode.kind === "edit" ? (
         <p className="-mt-2 mb-3 text-xs text-muted" data-testid="food-edit-note">
-          Your own food{base && correctionOf(base.dataType) ? ` (${recordOrigin(base).badge})` : ""}. Entries already in your diary keep the values they were logged with; only what you log from now on uses the new values. {ORIGIN_NOT_RECORDED_TEXT}
+          Your own food{base && correctionOf(base.dataType) ? ` (${recordOrigin(base).badge})` : ""}. Past diary entries don&apos;t change. {ORIGIN_NOT_RECORDED_TEXT}
         </p>
       ) : (
-        <p className="-mt-2 mb-3 text-xs text-muted">Enter values per serving as printed on the label.</p>
+        <p className="-mt-2 mb-3 text-xs text-muted">Per serving, as on the label</p>
       )}
       {notice && <p role="status" className="mb-3 rounded-lg border border-warn/60 p-2.5 text-xs" data-testid="food-edit-reloaded">{notice}</p>}
       <fieldset disabled={busy} className="min-w-0 space-y-3">
@@ -799,14 +799,14 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
         <p className="text-xs font-medium">Per serving{v.servingAmount ? ` (${v.servingAmount} ${u})` : ""}, as printed</p>
         {editCleared && (
           <p className="text-xs text-warn" data-testid="food-edit-cleared">
-            The serving size changed from {editBaseline?.servingAmount} {u}, so the values for that size don&apos;t apply: the ones you haven&apos;t typed were cleared. Enter each one for {v.servingAmount || "the new size"} {v.servingAmount ? u : ""} from your label.
+            The serving size changed from {editBaseline?.servingAmount} {u}, so values you hadn&apos;t typed were cleared. Enter each one for {v.servingAmount || "the new size"} {v.servingAmount ? u : ""} from your label.
           </p>
         )}
         {record && (
           // The record's own values stay in view as a reference, whatever is typed below.
           <p className="num text-xs text-muted" data-testid="food-create-reference">
             The record, per {fmtG(record.amount)} {u}: {ref("kcal")} · protein {ref("protein")} · carbs {ref("carbs")} · fat {ref("fat")} · fiber {ref("fiber")}.{untrusted ? " These contradict each other." : ""}
-            {sizeDiffers && <span className="block text-warn" data-testid="food-create-cleared">Your serving size differs from the record&apos;s, so its values don&apos;t apply: enter each one from your label.</span>}
+            {sizeDiffers && <span className="block text-warn" data-testid="food-create-cleared">Your serving size differs, so enter each value from your label.</span>}
           </p>
         )}
         {mode.kind === "new" ? (
@@ -831,7 +831,7 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
             ))}
           </div>
         )}
-        <div><Field label="Servings per container" hint="Optional, from the label. Adds “1 container” as a serving."><Input inputMode="decimal" value={v.perContainer} onChange={set("perContainer")} data-testid="custom-per-container" /></Field>{mark("perContainer")}</div>
+        <div><Field label="Servings per container" hint="Optional. Adds “1 container”."><Input inputMode="decimal" value={v.perContainer} onChange={set("perContainer")} data-testid="custom-per-container" /></Field>{mark("perContainer")}</div>
         {/* CR-0018: what will be saved, live: one serving, per 100 and the whole container, from the per-100 values as stored. */}
         <div className="num rounded-2xl bg-surface-2 p-3 text-xs" data-testid="custom-preview">
           {preview ? (
@@ -839,9 +839,9 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
               <p data-testid="custom-preview-serving"><span className="text-muted">One serving ({fmtG(preview.amount)} {u}):</span> {line(preview.one)}</p>
               <p className="mt-1" data-testid="custom-preview-100"><span className="text-muted">Per 100 {u}:</span> {line(preview.per100)}</p>
               {preview.whole && <p className="mt-1" data-testid="custom-preview-container"><span className="text-muted">Whole container ({fmtG(preview.whole.count)} servings = {fmtG(preview.whole.amount)} {u}):</span> {line(preview.whole.n)}</p>}
-              {NUTRIENT_KEYS.some((k) => k !== "fiber" && preview.one[k] === null) && <p className="mt-1 text-down">A value shown as “—” hasn&apos;t been entered. It must be filled in (0 if the label says 0).</p>}
+              {NUTRIENT_KEYS.some((k) => k !== "fiber" && preview.one[k] === null) && <p className="mt-1 text-down">“—” still needs a value (0 if the label says 0).</p>}
             </>
-          ) : <p className="text-muted">Enter the serving size to see what will be saved.</p>}
+          ) : <p className="text-muted">Enter the serving size first</p>}
         </div>
         {/* CR-0018: a contradiction in what's entered is flagged, never refused: a severe one needs a tick, a note doesn't. */}
         {issues.map((i) => (
@@ -864,7 +864,7 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
           {confirmDelete ? (
             <div className="mt-3 rounded-lg border border-down/60 p-2.5 text-sm" role="alertdialog" aria-label="Delete this food?" data-testid="custom-delete-panel">
               <p className="font-medium">Delete “{base?.name ?? v.name}” from your foods?</p>
-              <p className="mt-1 text-xs text-muted">It won&apos;t be offered in search, Recent or a barcode scan any more. Entries already in your diary stay, with the values they were logged with. This can&apos;t be undone.</p>
+              <p className="mt-1 text-xs text-muted">Your diary isn&apos;t changed. This can&apos;t be undone.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={busy} data-testid="custom-delete-cancel">Keep it</Button>
                 <Button variant="danger" onClick={remove} disabled={busy} data-testid="custom-delete-confirm">{busy ? "Deleting…" : "Delete"}</Button>
@@ -940,11 +940,11 @@ function ReportSheet({ food, onClose }: { food: FoodDto; onClose: () => void }) 
       {sent ? (
         <div role="status" className="space-y-2 text-sm" data-testid="food-report-sent">
           <p className="font-semibold text-up">Sent. Thank you.</p>
-          <p className="text-muted">It goes to the app&apos;s review list, with the food and the values above, and nothing from your diary. Your diary and your foods aren&apos;t changed.</p>
+          <p className="text-muted">Your diary and foods aren&apos;t changed.</p>
         </div>
       ) : (
         <>
-          <Field label="What's wrong?" hint="For example, what your package's label says. Don't include personal details.">
+          <Field label="What's wrong?" hint="Don't include personal details">
             <Textarea rows={3} maxLength={1200} value={text} onChange={(e) => setText(e.target.value)} data-testid="food-report-text" />
           </Field>
           <div className="mt-2"><ErrorText>{error}</ErrorText></div>

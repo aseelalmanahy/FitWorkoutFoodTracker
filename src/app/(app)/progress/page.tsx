@@ -26,7 +26,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const view: View = (await searchParams).view === "exercises" ? "exercises" : "programs";
   return (
     <Page width="wide">
-      <PageHeader title="Progress" subtitle={view === "programs" ? "Your workouts by program, month and date" : "Per-exercise performance over time"} />
+      <PageHeader title="Progress" />
       <ProgressTabs active={view} />
       {view === "programs" ? <ProgramsView userId={user.id} timeZone={profile.timezone} unitSystem={profile.unitSystem} /> : <ExercisesView userId={user.id} timeZone={profile.timezone} unitSystem={profile.unitSystem} />}
     </Page>
@@ -49,7 +49,7 @@ function ProgressTabs({ active }: { active: View }) {
   );
 }
 
-const noProgressYet = <EmptyState title="No progress data yet" body="Complete a workout to start tracking progressive overload and personal records." action={<ButtonLink href="/workouts">Go to workouts</ButtonLink>} />;
+const noProgressYet = <EmptyState title="No progress data yet" action={<ButtonLink href="/workouts">Go to workouts</ButtonLink>} />;
 
 /** Training programs: program → month → workout → exercises, each exercise with the Exercise progress status. */
 async function ProgramsView({ userId, timeZone, unitSystem }: { userId: string; timeZone: string; unitSystem: UnitSystem }) {
@@ -76,7 +76,7 @@ async function ProgramsView({ userId, timeZone, unitSystem }: { userId: string; 
     <>
       {!anyProgram && (
         <p className="mb-3 text-sm text-muted" data-testid="progress-no-programs">
-          None of your workouts come from a program yet. <Link href="/workouts" className="font-medium text-accent-ink">Group your plans into a program on Workouts</Link>, and their workouts appear under it here.
+          No program workouts yet. <Link href="/workouts" className="font-medium text-accent-ink">Group your plans</Link>
         </p>
       )}
       <div className="space-y-3">
@@ -130,7 +130,7 @@ async function ProgramsView({ userId, timeZone, unitSystem }: { userId: string; 
           </Card>
         ))}
       </div>
-      <p className="mt-4 text-xs text-muted">Workouts are grouped by each plan’s current program. Each exercise’s status compares that workout with your previous workout of the same exercise, on the same machine or none, as in Exercise progress.</p>
+      <p className="mt-4 text-xs text-muted">Compared with your previous workout of the same exercise, on the same machine</p>
     </>
   );
 }
@@ -181,7 +181,7 @@ function ExerciseRow({ e, date, timeZone, unitSystem }: { e: ProgressExerciseRow
                 </ul>
               </>
             ) : (
-              <p className="mt-1 text-xs text-muted">{e.status ? "None: this is the first logged workout of this exercise" + (e.machineName ? " on this machine." : " with no machine.") : "No working sets to compare."}</p>
+              <p className="mt-1 text-xs text-muted">{e.status ? "None: first time" + (e.machineName ? " on this machine." : " with no machine.") : "No working sets to compare."}</p>
             )}
           </div>
           {e.history.length > 0 && (
@@ -258,7 +258,7 @@ async function ExercisesView({ userId, timeZone, unitSystem }: { userId: string;
           ))}
         </div>
       )}
-      <p className="mt-4 text-xs text-muted">Status compares each exercise’s latest session with the one before it: load first, then reps at that load, then total volume.</p>
+      <p className="mt-4 text-xs text-muted">Compared with the session before</p>
     </>
   );
 }

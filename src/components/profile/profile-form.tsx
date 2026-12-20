@@ -33,7 +33,7 @@ const GOALS: { v: FitnessGoal; label: string }[] = [
 
 // Details nothing in the product reads. Nobody is asked for them: a stored one can be edited or cleared.
 type StoredKey = "sex" | "height" | "weight" | "activity" | "experience" | "days";
-const STORED_HINT = "Stored with your profile. Not used for any calculation at the moment. Clearing one removes it when you save.";
+const STORED_HINT = "Not used for any calculation. Clear one to remove it.";
 const BIRTH_DATE_REFUSED = "This date of birth can't be used.";
 
 // Fixed text in display order, so an error never shows a raw field name or limit.
@@ -312,12 +312,12 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
         <Input type="date" value={birthDate} onChange={(e) => { setBirthDate(e.target.value); setConfirming(false); }} {...inputProps("birthDate")} />
       </Field>
       {initial && !hideGoals && (
-        <Field label={`Goal weight (${mu})`} hint="Optional. The goal card on your dashboard uses it." {...fieldProps("goalWeight")}>
+        <Field label={`Goal weight (${mu})`} hint="Optional" {...fieldProps("goalWeight")}>
           <Input inputMode="decimal" value={goalWeight} onChange={(e) => { setGoalWeight(e.target.value); setEdited((x) => ({ ...x, goalWeight: true })); }} {...inputProps("goalWeight")} />
         </Field>
       )}
       {initial && !hideGoals && (
-        <Field label="Goal" hint="Optional. It decides what the goal card on your dashboard shows. Tap the chosen one again to clear it." group>
+        <Field label="Goal" hint="Optional. Tap again to clear." group>
           <div className="grid grid-cols-2 gap-2">
             {GOALS.map((g) => (
               <button key={g.v} type="button" onClick={() => setGoal(goal === g.v ? null : g.v)} aria-pressed={goal === g.v}
@@ -392,9 +392,7 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
 
       {initial ? (
         <a href="/nutrition/targets" className="inline-block text-sm font-semibold text-accent-ink">Set calorie and macro targets →</a>
-      ) : (
-        <p className="text-sm text-muted">Targets are optional. You can set your own in Nutrition → Targets.</p>
-      )}
+      ) : null}
 
       <ErrorText>{error}</ErrorText>
       {saved && !redirectTo && <p className="text-sm text-up">Saved.</p>}

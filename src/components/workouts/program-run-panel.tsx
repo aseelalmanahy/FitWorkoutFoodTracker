@@ -54,7 +54,6 @@ export function ProgramRunPanel({ p, today, compact = false }: { p: RunProgress;
         <input type="date" value={endInput} min={p.end < today ? today : addDays(p.end, 1)} onChange={(e) => setEndInput(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-2" data-testid="run-extend-date" />
         <Button size="sm" disabled={busy || !endInput} onClick={() => act({ action: "extend", end: endInput })} data-testid="run-extend-save">Save</Button>
       </label>
-      <p className="text-xs text-muted">Your workouts so far stay part of it; only the end date moves.</p>
     </div>
   );
 
@@ -69,7 +68,7 @@ export function ProgramRunPanel({ p, today, compact = false }: { p: RunProgress;
           <Button variant="secondary" disabled={busy} onClick={() => setExtending((v) => !v)} aria-expanded={extending} data-testid="run-extend-open">Extend program</Button>
           <Button variant="secondary" disabled={busy} onClick={() => act({ action: "ongoing" })} data-testid="run-ongoing">Continue as ongoing</Button>
         </div>
-        <p className="text-xs text-muted">If you continue as ongoing, this period&apos;s report is kept in Workouts, under Program reports.</p>
+        <p className="text-xs text-muted">The report is kept either way</p>
         {extendPanel}
         {error && <ErrorText>{error}</ErrorText>}
       </div>

@@ -50,7 +50,7 @@ function difference(kg: number, units: UnitSystem, from: string): string {
 export function goalCardCopy(progress: GoalProgress, units: UnitSystem): GoalCardCopy {
   switch (progress.kind) {
     case "choose-goal":
-      return { title: "Your goal", detail: "Choosing a goal is optional, and shows your progress here.", link: { href: "/profile", label: "Choose a goal" } };
+      return { title: "Your goal", detail: "Choosing a goal is optional", link: { href: "/profile", label: "Choose a goal" } };
     case "strength":
       return {
         title: GOAL_NAMES.STRENGTH,

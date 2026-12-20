@@ -19,9 +19,9 @@ export default async function GroupPlansPage() {
   });
   return (
     <Page>
-      <PageHeader wrapTitle title="Group plans into a program" subtitle="Tick the plans that are days of one program, in order." back="/workouts/programs/new" />
+      <PageHeader wrapTitle title="Group plans into a program" subtitle="Tick its days, in order" back="/workouts/programs/new" />
       {plans.length === 0
-        ? <EmptyState title="No individual plans" body="Every plan is already in a program." action={<ButtonLink href="/workouts">Back to workouts</ButtonLink>} />
+        ? <EmptyState title="No individual plans" action={<ButtonLink href="/workouts">Back to workouts</ButtonLink>} />
         : <ProgramGrouper plans={plans.map((p) => ({ id: p.id, name: p.name, exercises: p._count.exercises }))} />}
     </Page>
   );

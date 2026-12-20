@@ -120,7 +120,7 @@ async function fullImport(browser) {
   assert.equal(await r.nth(3).getByTestId("import-weight").count(), 0);
   for (const n of [1, 2, 4]) await openMore(r.nth(n));
   assert.match(await r.nth(1).getByTestId("import-notes").inputValue(), /Reps as written: AMRAP/);
-  assert.match(await r.nth(2).innerText(), /Not matched for certain/);
+  assert.match(await r.nth(2).innerText(), /Could be more than one exercise|Not in the library/);
   assert.equal(await r.nth(2).getByTestId("import-weight").inputValue(), "225");
   assert.equal(await r.nth(2).getByTestId("import-unit").inputValue(), "lb");
   assert.match(await r.nth(2).innerText(), /Saved as 102\.06 kg/);
@@ -342,7 +342,7 @@ async function threeColumns(browser, engine) {
     for (const line of got.flatMap(([, x]) => x)) assert.doesNotMatch(line, /Press.*Deadlift|Deadlift.*Squat|Pushdowns.*Curls/, "no neighbouring columns joined");
     const plank = days.nth(2).getByTestId("import-row").nth(4);
     assert.deepEqual([await plank.getByTestId("import-sets").inputValue(), await plank.getByTestId("import-reps-min").inputValue(), await plank.getByTestId("import-reps-max").inputValue()], ["3", "", ""], `${engine} ${name}: the plank's time isn't turned into repetitions`);
-    assert.match(await plank.getByTestId("import-timed").innerText(), /30 sec\).*counts repetitions only/s);
+    assert.match(await plank.getByTestId("import-timed").innerText(), /30 sec\).*counts as reps/s);
     assert.equal(await page.getByTestId("import-timed-hold").count(), 0, "no repetitions are offered for a time");
     assert.match(await page.getByTestId("import-read-summary").innerText(), /^Read 15 exercises in 3 days/);
     await openMore(plank); // open by itself: the plan's time is kept in the notes
@@ -659,7 +659,7 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
     // An ambiguous name is answered in one tap on a chip; nothing was chosen for the person, and the plan's words stay.
     const shoulder = row(0, 2);
     assert.deepEqual([await shoulder.getAttribute("data-status"), await shoulder.getAttribute("data-match-class"), await shoulder.getByTestId("import-exercise").innerText()], ["needs", "ambiguous", "Choose…"]);
-    assert.match(await shoulder.innerText(), /Not matched for certain/);
+    assert.match(await shoulder.innerText(), /Could be more than one exercise|Not in the library/);
     assert.deepEqual((await shoulder.getByTestId("import-suggestion").allInnerTexts()).map(tidy), ["Seated Dumbbell Shoulder Press", "Standing Dumbbell Shoulder Press"]);
     assert.deepEqual([await shoulder.getByTestId("import-other").count(), await shoulder.getByTestId("import-skip").count()], [1, 1]);
     await shoulder.getByTestId("import-suggestion").first().click();
@@ -675,7 +675,7 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
     assert.deepEqual(await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("aria-selected"))), ["false", "true", "false"]);
     assert.equal(await days.nth(0).isVisible(), false, "Monday is hidden while Wednesday is shown");
     assert.equal(await page.locator('[data-testid="import-row"]:visible').count(), 6);
-    assert.match(await row(1, 1).innerText(), /Matched: Barbell Row, which “Barbell Bent Over Row” is another name for/, "a reviewed other name is said in words");
+    assert.match(await row(1, 1).innerText(), /Barbell Bent Over Row[\s\S]*Matched: Barbell Row/, "a reviewed other name is said in words");
     // "Other…" opens the shared picker, which says what it is for and keeps its two buttons inside the screen.
     const pull = row(1, 0);
     await pull.getByTestId("import-other").click();

@@ -56,7 +56,7 @@ export function PrHelp({ className = "" }: { className?: string }) {
         {(Object.keys(RECORD_LABELS) as RecordKind[]).map((k) => (
           <div key={k}><dt className="font-semibold">{RECORD_LABELS[k]}</dt><dd className="text-muted">{RECORD_HELP[k]}</dd></div>
         ))}
-        <div><dt className="font-semibold">How records are compared</dt><dd className="text-muted">Only working sets with a recorded weight and reps count. A specific machine is compared only with itself. Your first workout of an exercise sets the starting point.</dd></div>
+        <div><dt className="font-semibold">How records are compared</dt><dd className="text-muted">Working sets only. Each machine is compared with itself.</dd></div>
       </dl>
     </details>
   );

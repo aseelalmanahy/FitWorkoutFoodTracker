@@ -95,8 +95,8 @@ export default async function SessionDetailPage({ params, searchParams }: { para
                 <span className="num text-xs text-muted" data-testid="history-sets">{recordedSetsText(st)}</span>
               </p>
               {e.plannedExercise && <p className="text-xs font-medium text-accent-ink" data-testid="history-swapped-in">Swapped in for {e.plannedExercise.name}</p>}
-              {e.substitutedBy.length > 0 && e.sets.length > 0 && <p className="text-xs font-medium text-muted" data-testid="history-swapped-out">Swapped out partway; these sets are kept</p>}
-              {e.machine?.name && <p className="text-xs text-muted" data-testid="history-machine">On {e.machine.name}: compared with this machine only</p>}
+              {e.substitutedBy.length > 0 && e.sets.length > 0 && <p className="text-xs font-medium text-muted" data-testid="history-swapped-out">Swapped out partway</p>}
+              {e.machine?.name && <p className="text-xs text-muted" data-testid="history-machine">On {e.machine.name}</p>}
               {compared && <p className="mt-0.5 text-xs text-muted">{cmp.headline}{p && <> · vs {formatLocalDate(p.date, profile.timezone)}</>}</p>}
               {prs.length > 0 && (
                 <PrDetails details={prs} units={units} />
@@ -129,7 +129,6 @@ export default async function SessionDetailPage({ params, searchParams }: { para
 
       <div className="mx-auto mt-5 max-w-xl space-y-2">
         <StartWorkoutButton source={{ fromSessionId: session.id }} gyms={startGyms} activeId={active?.id} size="lg" className="w-full">Repeat this workout</StartWorkoutButton>
-        <p className="text-center text-xs text-muted">Starts a new workout with the same exercises. Your sets from this session show as “previous”.</p>
         <DeleteSessionButton sessionId={session.id} />
       </div>
       <p className="mt-2 text-center text-xs text-muted">Total volume = Σ weight × reps for working sets. {formatVolume(sum.volumeKg, units)}.</p>

@@ -102,7 +102,7 @@ async function inBrowser(name) {
   await page.waitForTimeout(300);
   await page.getByLabel("Calories (kcal/day)").fill("2000");
   await page.getByRole("button", { name: "Save targets" }).click();
-  await page.getByText("Saved. New targets apply from today.").waitFor();
+  await page.getByText("Saved, from today.").waitFor();
   await collect();
   step("client navigation and saving work");
   await settled(); // CR-0036: the refresh after that save, before leaving

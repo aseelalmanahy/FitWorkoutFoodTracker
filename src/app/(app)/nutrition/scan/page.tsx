@@ -3,7 +3,7 @@ import { LabelScanner } from "@/components/nutrition/label-scanner";
 import { labelProcessing } from "@/lib/server/labels/extractor";
 import { requireProfile } from "@/lib/server/profile";
 import { localToday } from "@/lib/server/nutrition/targets";
-import { addDays, isIsoDate, MEAL_LABELS, MEAL_TYPES, type MealType } from "@/lib/nutrition";
+import { addDays, isIsoDate, MEAL_TYPES, type MealType } from "@/lib/nutrition";
 import { parseCarriedQuantity, recordKey } from "@/lib/food/correction-draft";
 import { providerName } from "@/lib/food/correction";
 import { staleNotice } from "@/lib/food-provenance";
@@ -31,11 +31,11 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
     const processing = labelProcessing();
     return (
       <>
-        <PageHeader title="Create a food from its label" subtitle="The app reads what it can from your photo. You fill in and check the rest." back={addHref} wrapTitle />
+        <PageHeader title="Create a food from its label" subtitle="Check every value" back={addHref} wrapTitle />
         <Card className="mb-4 space-y-1 p-4" data-testid="new-food-product">
           <p className="text-xs text-muted">No product with this barcode was found</p>
           <p className="num font-semibold" data-testid="new-food-barcode">Barcode {barcode}</p>
-          <p className="pt-1 text-xs text-muted">Saving makes your own private food with this barcode, for {MEAL_LABELS[meal]}. Nothing is added to your diary until you press Add.</p>
+          <p className="pt-1 text-xs text-muted">Not in your diary until you press Add</p>
         </Card>
         {processing ? (
           <LabelScanner processing={processing} newFood={{ barcode, date, meal, addHref, manualHref }} />
@@ -58,7 +58,7 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
       ? { date: sp.date, meal: sp.meal as MealType } : null;
     return (
       <>
-        <PageHeader title="Scan a label" subtitle="The app reads what's printed. You check every value." back={destination ? `/nutrition/add?${new URLSearchParams(destination)}` : "/nutrition"} />
+        <PageHeader title="Scan a label" subtitle="Check every value" back={destination ? `/nutrition/add?${new URLSearchParams(destination)}` : "/nutrition"} />
         <LabelScanner processing={labelProcessing()} destination={destination} />
       </>
     );
@@ -81,7 +81,7 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
         <PageHeader title="Correct this product from its label" back={addHref} wrapTitle />
         <Card className="space-y-3 p-4" data-testid="correction-not-found">
           <p className="font-medium" role="status">That product couldn&apos;t be found to correct from its label.</p>
-          <p className="text-sm text-muted">It may no longer be available, or it isn&apos;t a packaged product. Nothing was changed. Go back to Add food, find the product again, and open “Nutrition incorrect?” from there.</p>
+          <p className="text-sm text-muted">Nothing was changed. Go back and find it again.</p>
           <ButtonLink href={addHref} data-testid="correction-back-to-add">Back to Add food</ButtonLink>
         </Card>
       </>
@@ -93,7 +93,7 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
   const provider = providerName(record.source === "USDA" ? "USDA" : "OPEN_FOOD_FACTS");
   return (
     <>
-      <PageHeader title="Correct this product from its label" subtitle="The app reads what it can from your photo. You fill in and check the rest." back={addHref} wrapTitle />
+      <PageHeader title="Correct this product from its label" subtitle="Check every value" back={addHref} wrapTitle />
       <Card className="mb-4 space-y-1 p-4" data-testid="correction-product">
         <p className="text-xs text-muted">The record you&apos;re correcting</p>
         <p className="font-semibold [overflow-wrap:anywhere]" data-testid="correction-product-name">{record.name}</p>
@@ -101,7 +101,7 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
         <p className="num text-xs text-muted" data-testid="correction-product-source">{provider} · {record.sourceId}</p>
         {/* CR-0014: a record its provider couldn't refresh says so here too, as it's what the label is compared with. */}
         {staleNotice(record) && <p role="note" className="rounded-lg border border-warn/60 p-2.5 text-xs" data-testid="correction-product-stale">{staleNotice(record)}</p>}
-        <p className="pt-1 text-xs text-muted">Saving makes your own private version, for {MEAL_LABELS[meal]}. The {provider} record and anything already in your diary aren&apos;t changed.</p>
+        <p className="pt-1 text-xs text-muted">Saves your own version. The original isn&apos;t changed.</p>
       </Card>
       {processing ? (
         <LabelScanner processing={processing} correction={{ record, date, meal, qty, addHref, manualHref }} />
@@ -109,7 +109,7 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
         // A server with no label reader (reached by its address: no screen links here then): the manual form is the way.
         <Card className="space-y-3 p-4" data-testid="correction-no-reader">
           <p className="font-medium" role="status">Label reading isn&apos;t set up on this server.</p>
-          <p className="text-sm text-muted">You can still correct this product by entering the values from its label yourself.</p>
+          <p className="text-sm text-muted">You can type the values instead.</p>
           <ButtonLink href={manualHref} data-testid="correction-enter-manually">Enter manually</ButtonLink>
         </Card>
       )}

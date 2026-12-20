@@ -71,7 +71,7 @@ export function PortionEditor({ per100, basisUnit, servings, servingId, quantity
           ))}
         </div>
         {n && Object.entries(n).some(([k, v]) => v == null && k !== "fiber") && (
-          <p className="mt-2 text-xs text-down">Some values aren&apos;t reported by the source and are shown as “—”. They are not counted as 0.</p>
+          <p className="mt-2 text-xs text-down">“—” means not reported. Not counted as 0.</p>
         )}
       </div>
     </div>

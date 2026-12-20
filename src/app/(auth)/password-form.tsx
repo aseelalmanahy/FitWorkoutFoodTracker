@@ -80,7 +80,7 @@ export function PasswordForm({ endpoint, doneUrl, heading, button, note, retryHr
         <p className="text-sm text-muted">This link isn&apos;t complete. <Link href={retryHref} className={LINK}>{retryText}</Link></p>
       ) : (
         <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
-          <Field label="Password" hint="At least 8 characters. A passphrase works well.">
+          <Field label="Password" hint="At least 8 characters">
             <Input name="password" type="password" autoComplete="new-password" required minLength={8} />
           </Field>
           {acceptVersion && (
