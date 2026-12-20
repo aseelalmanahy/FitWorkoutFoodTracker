@@ -44,6 +44,7 @@
 | [PHASE_4_EXECUTION_PLAN.md](PHASE_4_EXECUTION_PLAN.md) | Phase 4 execution and the owner authorizations A1–A9 | history |
 | [PHASE_4_INTEGRATION_PLAN.md](PHASE_4_INTEGRATION_PLAN.md), [PHASE_4_MERGE_READINESS.md](PHASE_4_MERGE_READINESS.md) | Building `integration/phase-4`; the merge decision package | the merge to `main` is still unapproved |
 | [MIG_04_RUNBOOK.md](MIG_04_RUNBOOK.md) | How MIG-04 was applied to `fitdb_test` | history; the pattern for later migrations |
+| [MIG_TARGET_APPROVAL_PACKAGE.md](MIG_TARGET_APPROVAL_PACKAGE.md) | The read-only approval package for `20261217120000_session_target_sets` (BH-O1) | evidence for an owner decision; approves nothing |
 | [SESSION_HANDOFF.md](SESSION_HANDOFF.md) | A snapshot of 2026-11-07 | **superseded by PROJECT_STATUS.md**; keep for its rules (for example, BUNNY) |
 | [../PHASE_2_PROGRESS.md](../PHASE_2_PROGRESS.md) | Phase 2 and 2.5 progress and the live check | the final section (15/15 PASSED) |
 

@@ -167,8 +167,8 @@ So "Decision 8" in FD:416 and EP means PD-D8 (link-first registration), not PS-Q
 | RC-01 | USDA "bread" ranking | P3 | Open (F1) | TR:360 | owner accepts (F1) |
 | RC-03 | On-server label reading fills few values (5 of 174 read, 0 wrong) | P2 | Open | TR:336, 361 | D0–D2 evaluation |
 | RC-05 | The meal model names one dish | P3 | Open | TR:362 | — |
-| WK-RSC-1 | WebKit logs Next.js RSC fallbacks in `demo-account-e2e` (retired 2026-12-20); seen again three times in WebKit in the TEXT-1 phone check, after leaving Workouts for Account | Low | Open, cause unknown | RA:1112–1115 | re-check if it recurs |
-| A11Y-DP1 | The nutrition date picker's closed dialog names a title that's only made when it opens (`aria-labelledby` to a missing id). Found 2026-12-20; not from TEXT-1 | Low | Open | QA_TEST_RESULTS, TEXT-1 | render the title while closed, or set the label only when open |
+| WK-RSC-1 | WebKit logs Next.js RSC fallbacks in `demo-account-e2e` (retired 2026-12-20); seen again three times in WebKit in the TEXT-1 phone check, after leaving Workouts for Account | Low | Open, cause unknown | RA:1112–1115 | targeted investigation before beta (TX-D6) |
+| A11Y-DP1 | The nutrition date picker's closed dialog names a title that's only made when it opens (`aria-labelledby` to a missing id). Found 2026-12-20; not from TEXT-1 | Low | Open | QA_TEST_RESULTS, TEXT-1 | render the title while closed, or set the label only when open; needed before accessibility acceptance (TX-D6) |
 | T-25, T-27 | One-off `e2e-smoke` failures, cause unknown | P1 | Open; T-27 accepted for integration only | TR:911, 914 | resolve or accept before the beta |
 | RC-08 | Proxy connection failures in tests | P2 | Test-only, monitored | TR:365, RA:504 | keep monitoring |
 | WT-01 | During a workout, the Add exercise search cleared itself (the picker reset on every re-render) | Medium | **Fixed** in `cb346ff`; e2e in 3 engines | [RA Part 12](RELEASE_ACCEPTANCE.md) | — |
@@ -373,7 +373,7 @@ Build `iF4qKGTX97POGLMn0Xlky`, worktree `claude/cool-hermann-c74964` (QA-1217 + 
 
 | ID | Question | Status |
 |---|---|---|
-| BH-O1 | Record approval of `20261115120000_program_runs` and `20261217120000_session_target_sets` for the disposable staging rehearsal | **NOT AUTHORIZED** (Principal Architect, 2026-12-19). Neither is in `prisma/approved-migrations.json`, nor in the rehearsal's own list |
+| BH-O1 | Record approval of `20261115120000_program_runs` and `20261217120000_session_target_sets` for the disposable staging rehearsal | **NOT AUTHORIZED** (Principal Architect, 2026-12-19). Neither is in `prisma/approved-migrations.json`, nor in the rehearsal's own list A read-only approval package is in [MIG_TARGET_APPROVAL_PACKAGE.md](MIG_TARGET_APPROVAL_PACKAGE.md) (2026-12-20) |
 | BH-O2 | Point the CI push triggers at `main` instead of the retired branch (starts public CI runs) | **PREPARED, NOT PUSHED** (2026-12-19): `staging-rehearsal.yml` and `g1-linux.yml` name `main`. `release-image.yml` runs by hand only and still also accepts the retired branch |
 | BH-O3 | One meaning of "a PR" in Today, reports and the workout page | **DEFERRED** pending product review (Principal Architect, 2026-12-19). The proposal is below; behaviour unchanged |
 | BH-O4 | Commit the integrated build with the BH-1219 fixes | **NOT AUTHORIZED** (2026-12-19): no commit, merge, push or deployment |
@@ -525,3 +525,4 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 | TX-D3 | **Owner:** merge all the uncommitted work, then do this on a new branch from `main` |
 | TX-D4 | **Architect, 2026-12-20:** conditionally approved, if no important wording is lost. The check found two defects and some lost privacy, consequence and method wording. **Owner:** fix them on `feature/simple-text`, with no merge or push. Restored in short form; final architectural review is still open |
 | TX-D5 | **Architect, 2026-12-20, on `5e9d9a4`:** conditionally approved; no merge or push. Restore three lines in its words; retire `demo-account-e2e` after moving what only it checked; no full regression for text corrections. Done on `feature/simple-text`, except that “Nothing is saved until you press Save.” is left off the guided builder and the New program page: there, “Create and add” saves a new exercise at once, so it wouldn't be true |
+| TX-D6 | **Architect, 2026-12-20, on `a3c4f1a`: TEXT-1 ENGINEERING APPROVED.** Accepted: the shorter wording, the duplicate-sentence and screen-reader fixes, the three restored lines, leaving “Nothing is saved” off where it isn't true, the display-code clean-up and retiring `demo-account-e2e`. No more explanatory text unless needed for accuracy, accessibility or safety. A11Y-DP1 and WK-RSC-1 stay open and don't block TEXT-1. Owner acceptance PENDING; integration, staging and push need the owner's approval |
