@@ -187,6 +187,20 @@ async function flow(browser, engine) {
   assert.equal(await row(empty.id), null);
   step(`${engine}: an empty one is discarded, after asking`);
 
+  // From the retired demo-account-e2e: a workout started today, with a set logged on screen, is discarded whole.
+  const today = await prisma.workoutSession.create({ data: { userId: user.id, name: "Lower Body", exercises: { create: { exerciseId: bench.id, position: 0 } } } });
+  await page.goto(`${BASE}/workouts/session/${today.id}`);
+  await page.getByLabel("Weight", { exact: true }).first().fill("225");
+  await page.getByLabel("Reps", { exact: true }).first().fill("6");
+  await page.getByRole("button", { name: "Log set" }).first().click();
+  await page.getByRole("button", { name: /^Delete set / }).first().waitFor({ timeout: 8000 });
+  assert.equal(await prisma.setEntry.count({ where: { sessionExercise: { sessionId: today.id } } }), 1, "the set is saved");
+  await page.getByRole("button", { name: "Discard workout" }).click();
+  await page.waitForURL(/\/workouts$/, { timeout: 15_000 });
+  assert.equal(await row(today.id), null);
+  assert.equal(await prisma.setEntry.count({ where: { sessionExercise: { sessionId: today.id } } }), 0, "and its set goes with it");
+  step(`${engine}: a workout with a logged set is discarded, and leaves nothing`);
+
   // Two phones, one workout. The second is told, and opens the first's.
   const other = await phone(browser, await addSession(prisma, user.id));
   await prisma.workoutTemplate.create({ data: { userId: user.id, name: "Push", exercises: { create: { exerciseId: bench.id, position: 0, targetSets: 3, targetRepsMin: 8, targetRepsMax: 10 } } } });

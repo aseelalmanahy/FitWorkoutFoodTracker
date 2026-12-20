@@ -96,7 +96,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
               </p>
               {e.plannedExercise && <p className="text-xs font-medium text-accent-ink" data-testid="history-swapped-in">Swapped in for {e.plannedExercise.name}</p>}
               {e.substitutedBy.length > 0 && e.sets.length > 0 && <p className="text-xs font-medium text-muted" data-testid="history-swapped-out">Swapped out partway</p>}
-              {e.machine?.name && <p className="text-xs text-muted" data-testid="history-machine">On {e.machine.name}</p>}
+              {e.machine?.name && <p className="text-xs text-muted" data-testid="history-machine">On {e.machine.name}. Results are compared only with this machine.</p>}
               {compared && <p className="mt-0.5 text-xs text-muted">{cmp.headline}{p && <> · vs {formatLocalDate(p.date, profile.timezone)}</>}</p>}
               {prs.length > 0 && (
                 <PrDetails details={prs} units={units} />

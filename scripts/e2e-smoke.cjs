@@ -159,6 +159,7 @@ let describeFailure = async () => {};
   await page.goto(BASE + '/dashboard');
   await page.screenshot({ path: SHOTS + '11-dashboard.png', fullPage: true });
   await page.goto(BASE + '/workouts/history');
+  await page.getByText('2 completed workouts').waitFor(); // from the retired demo-account-e2e
   await page.screenshot({ path: SHOTS + '12-history.png', fullPage: true });
   await page.goto(BASE + '/nutrition');
   await page.screenshot({ path: SHOTS + '13-nutrition.png', fullPage: true });

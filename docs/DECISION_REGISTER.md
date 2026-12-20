@@ -167,7 +167,8 @@ So "Decision 8" in FD:416 and EP means PD-D8 (link-first registration), not PS-Q
 | RC-01 | USDA "bread" ranking | P3 | Open (F1) | TR:360 | owner accepts (F1) |
 | RC-03 | On-server label reading fills few values (5 of 174 read, 0 wrong) | P2 | Open | TR:336, 361 | D0–D2 evaluation |
 | RC-05 | The meal model names one dish | P3 | Open | TR:362 | — |
-| WK-RSC-1 | WebKit logs Next.js RSC fallbacks in `demo-account-e2e` | Low | Open, cause unknown | RA:1112–1115 | re-check if it recurs |
+| WK-RSC-1 | WebKit logs Next.js RSC fallbacks in `demo-account-e2e` (retired 2026-12-20); seen again three times in WebKit in the TEXT-1 phone check, after leaving Workouts for Account | Low | Open, cause unknown | RA:1112–1115 | re-check if it recurs |
+| A11Y-DP1 | The nutrition date picker's closed dialog names a title that's only made when it opens (`aria-labelledby` to a missing id). Found 2026-12-20; not from TEXT-1 | Low | Open | QA_TEST_RESULTS, TEXT-1 | render the title while closed, or set the label only when open |
 | T-25, T-27 | One-off `e2e-smoke` failures, cause unknown | P1 | Open; T-27 accepted for integration only | TR:911, 914 | resolve or accept before the beta |
 | RC-08 | Proxy connection failures in tests | P2 | Test-only, monitored | TR:365, RA:504 | keep monitoring |
 | WT-01 | During a workout, the Add exercise search cleared itself (the picker reset on every re-render) | Medium | **Fixed** in `cb346ff`; e2e in 3 engines | [RA Part 12](RELEASE_ACCEPTANCE.md) | — |
@@ -523,3 +524,4 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 | TX-D2 | **Applied as:** words only, with no layout change, so Phase 4's later stages stay unapproved. Its "never gets hidden" list, and the privacy, processing and legal wording, are meant to be kept. The first version (`6cbd5ed`) had dropped some of it; see TX-D4 |
 | TX-D3 | **Owner:** merge all the uncommitted work, then do this on a new branch from `main` |
 | TX-D4 | **Architect, 2026-12-20:** conditionally approved, if no important wording is lost. The check found two defects and some lost privacy, consequence and method wording. **Owner:** fix them on `feature/simple-text`, with no merge or push. Restored in short form; final architectural review is still open |
+| TX-D5 | **Architect, 2026-12-20, on `5e9d9a4`:** conditionally approved; no merge or push. Restore three lines in its words; retire `demo-account-e2e` after moving what only it checked; no full regression for text corrections. Done on `feature/simple-text`, except that “Nothing is saved until you press Save.” is left off the guided builder and the New program page: there, “Create and add” saves a new exercise at once, so it wouldn't be true |

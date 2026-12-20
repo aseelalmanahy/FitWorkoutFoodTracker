@@ -137,14 +137,12 @@ async function withoutMarkerWrite(run) {
 }
 
 // Only when asked for by name: these bracket applying a migration, which needs the owner's approval.
-const ON_DEMAND = new Set(["migration-snapshot", "migration-verify", "profile-migration-snapshot", "profile-migration-verify", "demo-account-e2e"]);
+const ON_DEMAND = new Set(["migration-snapshot", "migration-verify", "profile-migration-snapshot", "profile-migration-verify"]);
 const SUITES = {
   guard: () => runNode(nodeTest("test-target-guard.test.cjs"), { DATABASE_URL: "" }, 300_000),
   "mig-04-refusals": () => runNode(nodeTest("mig-04.test.cjs"), { DATABASE_URL: "" }, 120_000),
   "account-facts": () => runNode(nodeTest("account-facts.test.cjs"), { DATABASE_URL: "" }, 120_000),
   "demo-account": () => runNode(nodeTest("demo-account.test.cjs"), { DATABASE_URL: "" }, 120_000),
-  // By hand, once the demo account exists. It signs in with the password in demo-account.local.md, which it never prints.
-  "demo-account-e2e": () => withApp("demo-account-e2e", {}, ({ url }) => runNode([script("e2e-demo-account.cjs")], { BASE_URL: url, SHOTS_DIR: LOGS }, 590_000)),
   "guard-browser": () => runNode(nodeTest("test-target-guard.browser.test.cjs"), { DATABASE_URL: "" }, 300_000),
   // RC-02: no database or app; stand-in processes only.
   "server-lifecycle": () => runNode(nodeTest("server-lifecycle.test.cjs"), { DATABASE_URL: "" }, 120_000),
@@ -310,7 +308,6 @@ async function catalogueCheck(name, before, since) {
   const withOther = await companionReady();
   const needsOther = withOther ? [] : asked.filter((n) => NEEDS_OTHER.has(n));
   if (needsOther.length) throw new Error(`${needsOther.join(", ")} compare ${TARGET} with ${OTHER_NAME}, which doesn't exist here with its marker, so they don't run.`);
-  if (TARGET !== "fitdb_test" && asked.includes("demo-account-e2e")) throw new Error("demo-account-e2e needs the demo account, which exists only in fitdb_test.");
   let ok = true;
   const defaults = Object.keys(SUITES).filter((n) => !ON_DEMAND.has(n) && (withOther || !NEEDS_OTHER.has(n)));
   if (!asked.length && !withOther) console.log(`On ${TARGET}: not run here, as they need ${OTHER_NAME}, which isn't prepared: ${[...NEEDS_OTHER].join(", ")}.`);

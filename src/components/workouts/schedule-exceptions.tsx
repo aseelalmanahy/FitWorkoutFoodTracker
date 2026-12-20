@@ -7,7 +7,7 @@ import { WEEKDAYS_SHORT } from "@/lib/time";
  * exceptions: kept on the schedule, never removed or hidden by themselves. Resolving them happens on the active
  * program's page (add it to the program) or the weekly schedule (remove it there).
  */
-export function ScheduleExceptionsNotice({ exceptions, program }: { exceptions: ScheduleException[]; program: { id: string; name: string }; }) {
+export function ScheduleExceptionsNotice({ exceptions, program }: { exceptions: ScheduleException[]; program: { id: string; name: string } }) {
   if (exceptions.length === 0) return null;
   const list = exceptions.map((x) => `${x.name} (${x.weekdays.map((d) => WEEKDAYS_SHORT[d]).join(", ")})`).join(", ");
   return (

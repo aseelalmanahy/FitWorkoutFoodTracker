@@ -131,6 +131,7 @@ async function inBrowser(name, partB) {
     await page.getByRole("button", { name: "Save targets" }).click();
     await page.getByText("Earlier days don't change.").waitFor();
     await page.getByText("P Not set · C Not set · F Not set").first().waitFor();
+    await page.getByText("Current target", { exact: true }).waitFor(); // from the retired demo-account-e2e
     await page.reload();
     await hydrated(page, calories);
     assert.equal(await page.getByLabel("Protein (g)").inputValue(), "", "not set comes back blank, and not as 0");

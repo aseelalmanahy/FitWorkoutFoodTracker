@@ -48,7 +48,7 @@ Seven levels, used everywhere in the canonical documents:
 | Notes (session, exercise, plan) *(main)* | Implemented, tested | `notes` fields; the note saver from UX-01 | `note-saver.test.ts` |
 | Effort rating (RPE) | **Partial** | `SetEntry.rpe` is validated (1–10) and stored through the API and plan import. **There is no input in the workout logger** | set-level unit tests only |
 | Rest timer *(main)* | Implemented, **no test found** | `workout-logger.tsx` (default 90 s, ±15 s, skip) | none |
-| Workout history *(main)* | Implemented, tested | `/workouts/history`, `/[id]` | `e2e-readiness`, `e2e-demo-account` |
+| Workout history *(main)* | Implemented, tested | `/workouts/history`, `/[id]` | `e2e-readiness`, `e2e-smoke` |
 | Progressive overload | **Partial**, by design | `src/lib/overload.ts` compares each session with the previous one (improved, same, mixed). It **doesn't prescribe the next weight** | `overload.test.ts` |
 | Personal records *(main)* | Implemented, tested | `computeRecords`: heaviest, Epley e1RM (1–12 reps), most reps, best volume; computed, not stored | `overload.test.ts` |
 | Exercise progress charts *(main)* | Implemented | `/progress/[exerciseId]`, Recharts | no chart-specific test |
@@ -74,7 +74,7 @@ Seven levels, used everywhere in the canonical documents:
 | Meal types *(main)* | Implemented, tested | the `MealType` enum | `e2e-nutrition` |
 | Calories and macros, daily totals *(main)* | Implemented, tested | `FoodEntry` per-100 snapshots; partial totals are marked (4.0.6) | `nutrition-api` (79), `e2e-nutrition` |
 | Daily targets | Implemented, tested, **entered by the person** | Effective-dated `NutritionTarget`; carbs are the remainder. **The app computes no target**: BMR/TDEE were removed in 4.0.1 (Decision 9; `src/lib/energy.ts`) | `targets.test.ts`, `nutrition-targets` |
-| Nutrition history *(main)* | Implemented, tested | `/nutrition/history`, weekly view | `e2e-nutrition`, `e2e-demo-account` |
+| Nutrition history *(main)* | Implemented, tested | `/nutrition/history`, weekly view | `e2e-nutrition`, `e2e-readiness` |
 | Nutrition label photo *(main, Phase 3 form: AI provider only)* | Implemented, tested. Off unless configured | `labels/extractor.ts`: on-server OCR (`LABEL_OCR=local`), or Anthropic. **Paid AI is refused in production** (`production-config.ts`) | label unit tests, `e2e-label-scan`, `label-local` |
 | Label PDFs *(main, Phase 3 form)* | Implemented, tested | pdf.js **in the browser**; scanned pages go to on-server OCR | `pdf/*` tests, `e2e-label-pdf` |
 | Meal photo identification *(main, Phase 3 form: AI provider only)* | Implemented, tested. Off unless configured | `meals/identifier.ts`: local CLIP model (`MEAL_RECOGNITION=local`, baked into the image) or Anthropic. **Food names only, never amounts or values** | meal unit tests, `e2e-meal`. G1: 1.7 s on Linux |
@@ -87,7 +87,7 @@ Seven levels, used everywhere in the canonical documents:
 |---|---|---|---|
 | Body-weight log | Implemented, tested | `/progress/weight`, `BodyMetric` (WEIGHT only; MIG-04), one entry a day | `weight-progress` (22), `e2e-weight` |
 | Weight trend | Implemented, tested | `weight-trend.ts` (EWMA, 10-day time constant). J-05 (the method) is still an open owner decision | `weight-progress.test.ts` |
-| Dashboard | Implemented, tested | today's plan, the week, recent records, the goal card | `e2e-smoke`, `e2e-demo-account` |
+| Dashboard | Implemented, tested | today's plan, the week, recent records, the goal card | `e2e-smoke`, `e2e-weight` |
 | Goals | **Partial** | `Profile.goal` and `goalWeightKg`, and a qualitative goal card (no predicted date, no percentage). J-04 (is a goal required?) is open | `weight-progress.test.ts` |
 | Weekly summaries | **Partial** | the dashboard's week counts (`getWeekStats`). **No summary page or report** | none |
 | Body measurements | Not implemented | `BodyMetricKind` holds WEIGHT only | — |

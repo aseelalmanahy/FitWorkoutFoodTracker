@@ -784,7 +784,7 @@ function ExerciseCard({ ex, progress, inRow = false, units, onLog, onUpdate, onD
             ? <Button variant="ghost" size="sm" className="-ml-2 mt-0.5 min-h-11 text-accent-ink" onClick={onRevert} disabled={locked} data-testid="swap-back">Switch back to {ex.planned.backTo ?? ex.planned.name}</Button>
             : <p className="text-xs text-muted" data-testid="swap-back-kept">Logged sets stay. {ex.planned.backTo ?? ex.planned.name} has its own card.</p>)}
           {ex.swappedOut && <p className="text-xs font-medium text-muted" data-testid="swapped-out">Swapped out{ex.sets.length ? "; its sets are kept" : ""}</p>}
-          {ex.machine && <p className="text-xs text-muted" data-testid="exercise-machine">On {ex.machine.name}</p>}
+          {ex.machine && <p className="text-xs text-muted" data-testid="exercise-machine">On {ex.machine.name}. Results are compared only with this machine.</p>}
           <p className="mt-0.5 text-xs text-muted">
             {targetLabel && <>Target {targetLabel} · </>}
             {ex.prev ? <>Last: {fmtSets(ex.prev.sets, units) || "—"}</> : "No previous data"}

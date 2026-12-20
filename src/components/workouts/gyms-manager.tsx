@@ -42,7 +42,7 @@ export function GymsManager({ initial }: { initial: ManagedGym[] }) {
     <div className="space-y-4">
       <Card className="p-4">
         <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(); }} className="flex items-end gap-2">
-          <div className="flex-1"><Field label="Add a gym" ><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="gym-name" /></Field></div>
+          <div className="flex-1"><Field label="Add a gym"><Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="gym-name" /></Field></div>
           <Button type="submit" disabled={busy || !name.trim() || gyms.length >= MAX_GYMS} data-testid="gym-add">Add</Button>
         </form>
         <ErrorText>{error}</ErrorText>

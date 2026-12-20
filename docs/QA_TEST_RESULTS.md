@@ -1011,3 +1011,23 @@ Unit tests: 3,489 passed, 27 skipped, 1 timed out under load (`body-figure.test.
 **Phone size (390 x 844, Chromium and WebKit), 47 views each:** both defects are gone, and nothing is wider than the phone. The check still ends as failed on five flags seen before this fix: a closed date dialog's label on the nutrition page (both browsers), and three WebKit page-preload errors, similar to WK-RSC-1.
 
 Both permanent accounts' data was identical before and after. **Not run:** the full unit and guarded runs, `demo-account-e2e` (its account is retired, so the suite is obsolete), and a real phone. Not OWNER ACCEPTED.
+
+## TEXT-1 final review conditions (2026-12-20, build `2026-12-20-89eb26b4ef`)
+
+**Restored, in the architect's words, after checking the code:**
+
+| Line | Where | Checked against the code |
+|---|---|---|
+| Nothing is saved until you press Save. | Import a plan (file chooser); Build a program (by hand) | Their exercise picker adds new exercises only at Save. **Left off the guided builder and New program:** there, “Create and add” saves a new exercise at once |
+| Completed workouts and progress stay unchanged. | Set as active program | Activating changes the schedule, the active program and program periods only; `ux-e2e` now compares completed workouts before and after |
+| Results are compared only with this machine. | A workout's and a finished workout's machine line | Previous results and records are looked up by exercise and machine |
+
+**Display code (not wording) in TEXT-1:** Paragraphs and spans emptied by the cut are no longer rendered; `compact` on the schedule-exceptions notice and the barcode reader's name went with the text that used them; unused imports went. None changes focus, state or what is saved. The cut removed the help paragraphs of both note boxes, and their `aria-describedby` is now the save status only. The notice's sentence on the dashboard and Workouts was shortened. Three leftovers were tidied (blank lines, a stray space, a trailing `;`); nothing else was reverted, as nothing else was outside TEXT-1.
+
+**demo-account-e2e retired** (no longer in the runner; the script stays, marked retired). Its account no longer exists. Checks only it made now live in: `e2e-production-security` (a wrong password is refused in words and stays on the login page), `e2e-weight` (the chart is drawn, with a change), `e2e-nutrition-targets` (Current target), `e2e-smoke` (History counts completed workouts) and `e2e-workout-lifecycle` (a workout with a logged set is discarded whole). Its other checks were already elsewhere (schedule, Improved and Down, sessions of another account, nutrition history, CSP); its Recent PRs heading no longer exists on Today. No account was made.
+
+**Targeted, not full regression.** Guarded: 14 of 14 passed in the end: `guard` (60/60), `demo-account` (39/39), `e2e-smoke`, `ux-e2e`, `workout-lifecycle-e2e`, `gyms-e2e`, `workout-import`, `program-builder-e2e`, `weight-e2e`, `nutrition-targets-e2e`, `production-security-e2e`, `exercise-entry-points-e2e`, and `bug-hunt-e2e`, which first failed waiting for “On Rack 3” alone and passed once updated. Unit tests in `src/lib/workout-import`, `src/components` and the data inventory: 421 passed, 2 skipped. `tsc` clean.
+
+**Phone size, Chromium and WebKit, 11 affected views each:** each restored line shows once; nothing is wider than the phone. **The run is FAILED**, on the same five flags as before, recorded separately: A11Y-DP1 (once in each browser) and WK-RSC-1 (three WebKit RSC fallbacks).
+
+Both permanent accounts' data was identical before and after. **Not run:** full regression, the full unit run (the earlier `body-figure.test.ts` timeout stands), a real phone. Not OWNER ACCEPTED.

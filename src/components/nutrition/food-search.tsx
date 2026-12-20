@@ -358,9 +358,7 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
           {/* Owner, 2026-11-16: a barcode always finds the exact product; a typed name depends on how it was listed. */}
           {data && !data.barcode && data.sources.includes("OPEN_FOOD_FACTS") && (view.state === "results" || (view.state === "empty" && view.kind === "no_match")) && (
             <p className="mb-4 mt-1 text-center text-xs text-muted" data-testid="food-scan-hint">
-              
               <button type="button" className="font-medium text-accent-ink underline underline-offset-2" onClick={() => setScanning(true)} data-testid="food-scan-hint-button">Scan a barcode</button>
-              
             </p>
           )}
         </>

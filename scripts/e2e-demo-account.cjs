@@ -1,5 +1,6 @@
-// The permanent demo account, through the real interface, in each browser. Run it by hand once the account exists:
-// through scripts/run-guarded-suites.cjs demo-account-e2e, or with BASE_URL pointing at a running demo server.
+// RETIRED (TEXT-1 review, 2026-12-20), and no longer run by anything: its account was retired in CR-0036, and is never
+// made again. What only it checked is now in the suites named in docs/QA_TEST_RESULTS.md, "demo-account-e2e retired".
+// Kept for its history. It used to walk the permanent demo account through the real interface, in each browser.
 // It signs in with the password in demo-account.local.md, which it never prints. What it changes on the account, it undoes:
 // a workout it starts is discarded, and sign-in sessions are the only rows it leaves.
 const assert = require("node:assert/strict");

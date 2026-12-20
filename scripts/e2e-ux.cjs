@@ -54,6 +54,9 @@ async function activate(t, engine) {
   const pressed = await page.getByTestId("activate-day").evaluateAll((els) => els.map((e) => [...e.querySelectorAll("[aria-pressed=true]")].map((b) => b.textContent)));
   assert.deepEqual(pressed, [["Mon"], ["Wed"], ["Fri"]], "a spread is suggested");
   assert.equal(await page.getByTestId("activate-help").innerText(), "Tap to add or remove");
+  assert.equal(await page.getByTestId("activate-unchanged").innerText(), "Completed workouts and progress stay unchanged.");
+  const doneWorkouts = () => prisma.workoutSession.findMany({ where: { userId: user.id, status: "COMPLETED" }, orderBy: { id: "asc" }, include: { exercises: { orderBy: { id: "asc" }, include: { sets: { orderBy: { id: "asc" } } } } } });
+  const doneBefore = await doneWorkouts();
   assert.match(await page.getByTestId("activate-removed").innerText(), /Removed from the schedule \(1\)[\s\S]*Sunday: Mobility and recovery/, "the assignment that would go is shown");
   await page.getByTestId("activate-day").nth(2).getByRole("button", { name: /^Friday/ }).click();
   await page.getByTestId("activate-day").nth(2).getByRole("button", { name: /^Saturday/ }).click();
@@ -65,6 +68,8 @@ async function activate(t, engine) {
   assert.match(await page.getByTestId("week-program").innerText(), /Push Pull Legs/);
   assert.deepEqual(await slots(user.id), ["0:Push", "2:Pull", "5:Legs"]);
   assert.ok(await prisma.workoutTemplate.findUnique({ where: { id: t.solo.id } }), "the plan taken off the schedule is kept");
+  assert.ok(doneBefore.length > 0, "there are completed workouts to compare");
+  assert.deepEqual(await doneWorkouts(), doneBefore, "and completed workouts are unchanged, as the page says");
   step(`${engine}: UI-06 the active program is chosen with a preview of exactly what changes; the schedule then comes from it`);
 }
 

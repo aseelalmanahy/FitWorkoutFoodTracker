@@ -531,7 +531,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
     <div className="space-y-4" ref={root}>
       {mode === "hand" ? (
         <Card className="space-y-1 p-5 text-sm" data-testid="import-hand-intro">
-          <p className="text-muted"><Link href="/workouts/import" className="font-medium text-accent-ink underline">Import from a file instead</Link></p>
+          <p className="text-muted">Nothing is saved until you press Save. <Link href="/workouts/import" className="font-medium text-accent-ink underline">Import from a file instead</Link></p>
           {!library && !error && <p role="status" className="text-muted">Loading the exercise library…</p>}
           <ErrorText>{error}</ErrorText>
         </Card>
@@ -546,7 +546,7 @@ export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" 
               <label htmlFor="import-file-input" className="shrink-0 cursor-pointer font-medium text-accent-ink underline" data-testid="import-change-file">Change file</label>
             </p>
           ) : (
-            <p className="text-sm text-muted">PDF, photo, CSV, TXT, Word or Excel, up to 10 MB. Documents are read in your browser and not uploaded. Photos and scans are read on our server and not kept.</p>
+            <p className="text-sm text-muted">PDF, photo, CSV, TXT, Word or Excel, up to 10 MB. Documents are read in your browser and not uploaded. Photos and scans are read on our server and not kept. Nothing is saved until you press Save.</p>
           )}
           <input type="file" accept={PLAN_FILE_ACCEPT}disabled={!library || Boolean(busy)} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} data-testid="import-file" id="import-file-input" aria-label="Choose a plan file" className={draft ? "sr-only" : "max-w-full text-sm"} />
           {busy && <p role="status" data-testid="import-busy">{busy}</p>}

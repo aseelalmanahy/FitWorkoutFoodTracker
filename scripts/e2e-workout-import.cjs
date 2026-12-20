@@ -39,6 +39,7 @@ async function signedIn(browser, label, context = { viewport: { width: 1200, hei
   await page.goto(`${BASE}/workouts/import`);
   await page.getByTestId("import-file").waitFor();
   await page.waitForFunction(() => !document.querySelector("[data-testid=import-file]").disabled, null, { timeout: 15000 });
+  assert.equal(await page.getByText("Nothing is saved until you press Save.").count(), 1, "the file chooser says when it saves");
   return { user, page, sent };
 }
 async function choose(page, name, buffer, mimeType) {
@@ -424,6 +425,7 @@ async function byHand(browser, engine) {
   const days = page.getByTestId("import-day");
   await days.first().getByTestId("import-row").first().waitFor(); // Day 1 is there once the library has loaded
   assert.equal(await page.getByTestId("import-file").count(), 0, "no file is needed");
+  assert.match(await page.getByTestId("import-hand-intro").innerText(), /Nothing is saved until you press Save\./);
   assert.equal(await page.getByTestId("import-read-summary").count(), 0, "nothing was read, and nothing says so");
   const pick = async (row, query, name, why) => {
     await row.getByTestId("import-exercise").click();

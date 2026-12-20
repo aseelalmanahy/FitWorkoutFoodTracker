@@ -120,7 +120,7 @@ async function wholeFlow(browser) {
   await openExercise(page, "Machine Chest Press");
   const press = card(page, "Machine Chest Press");
   assert.match(await press.getByTestId("swapped-in").innerText(), /Swapped in for Barbell Bench Press/);
-  assert.match(await press.getByTestId("exercise-machine").innerText(), /On Hammer press/);
+  assert.match(await press.getByTestId("exercise-machine").innerText(), /On Hammer press\. Results are compared only with this machine\./);
   // WT-04: the replacement keeps the plan's sets and reps, never the bench's 60 kg, on screen and after a reload.
   const targetText = async () => (await card(page, "Machine Chest Press").innerText()).match(/Target [^\n·]*/)?.[0] ?? "";
   assert.match(await targetText(), /Target 3 × 8–10/);
@@ -149,7 +149,7 @@ async function wholeFlow(browser) {
   assert.match(await page.getByTestId("history-gym").innerText(), /At City Gym/);
   assert.match(await page.getByTestId("history-swapped-in").innerText(), /Swapped in for Barbell Bench Press/);
   assert.match(await page.getByTestId("history-swapped-out").innerText(), /Swapped out partway/);
-  assert.match(await page.getByTestId("history-machine").innerText(), /On Hammer press/);
+  assert.match(await page.getByTestId("history-machine").innerText(), /On Hammer press\. Results are compared only with this machine\./);
   await page.goto(`${BASE}/workouts/history`);
   const filter = page.getByTestId("history-gym-filter");
   await filter.getByRole("link", { name: "City Gym" }).click();

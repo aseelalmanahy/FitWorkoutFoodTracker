@@ -260,7 +260,7 @@ async function machineChooser(browser, size, viewport) {
   const c = card(page, "Back Squat"), choose = c.getByTestId("exercise-machine-select");
   await choose.selectOption(machine.id);
   await until("the machine is saved", async () => (await prisma.sessionExercise.findFirst({ where: { sessionId: session.id } })).gymEquipmentId === machine.id);
-  await c.getByText("On Rack 3", { exact: true }).waitFor();
+  await c.getByText("On Rack 3. Results are compared only with this machine.", { exact: true }).waitFor();
   await c.getByTitle("Toggle warm-up").click();
   await c.getByLabel("Weight", { exact: true }).fill("40");
   await c.getByLabel("Reps", { exact: true }).fill("8");

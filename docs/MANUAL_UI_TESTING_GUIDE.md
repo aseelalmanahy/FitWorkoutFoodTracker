@@ -707,3 +707,5 @@ Sign in with either of your accounts. **Each has one old workout still open, lef
 | T1.5 | Open a workout you left unfinished | “Finish or discard this one first” is said once |
 | T1.6 | Open Import a plan, then Gyms | Documents aren't uploaded; no location is used |
 | T1.7 | Delete your active program, then cancel | It says you'll have no active program until you choose one |
+| T1.8 | Workouts → New program → Build the days here, and Import a plan | “Nothing is saved until you press Save.” |
+| T1.9 | Set a program as active; in a workout, choose a machine | “Completed workouts and progress stay unchanged.”; “Results are compared only with this machine.” |

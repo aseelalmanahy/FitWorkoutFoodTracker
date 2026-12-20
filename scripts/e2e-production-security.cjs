@@ -56,6 +56,11 @@ async function inBrowser(name) {
   await page.waitForFunction(() => document.readyState === "complete");
   await page.waitForTimeout(300);
   await page.getByLabel("Email").fill(email);
+  // From the retired demo-account-e2e: a wrong password is refused in words, on the same page.
+  await page.getByLabel("Password").fill(`${PASSWORD} wrong`);
+  await page.getByRole("button", { name: /log in/i }).click();
+  await page.getByText("Incorrect email or password").waitFor({ timeout: 8000 });
+  assert.match(new URL(page.url()).pathname, /^\/login/, "and it stays on the login page");
   await page.getByLabel("Password").fill(PASSWORD);
   const [login] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/auth/login")), page.getByRole("button", { name: /log in/i }).click()]);
   assert.equal(login.status(), 200, "the form hydrated, and the login was accepted");

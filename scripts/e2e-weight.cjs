@@ -100,6 +100,10 @@ async function inBrowser(name) {
   assert.ok(await imperial.page.getByText("176.4 lb").count() > 0, "pounds, in pounds");
   assert.equal(await imperial.page.getByText(/\d kg/).count(), 0);
   step("imperial accounts read pounds");
+  // From the retired demo-account-e2e.
+  await imperial.page.locator(".recharts-surface").first().waitFor({ timeout: 8000 });
+  assert.equal(await count(imperial.page, "About, since"), 1, "two weeks apart gives a change");
+  step("the weight chart is drawn, with a change");
 
   assert.deepEqual([...problems, ...empty.problems, ...imperial.problems], [], "no page error or CSP violation");
   step("no page error or CSP violation");

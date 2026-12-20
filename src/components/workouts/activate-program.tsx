@@ -168,6 +168,7 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
               : <>This ends <strong>{ending.name}</strong> ({longDate(ending.start)} to {longDate(ending.end)}) today. It can&apos;t be resumed. Its report stays.</>}
         </p>
       )}
+      <p className="text-sm text-muted" data-testid="activate-unchanged">Completed workouts and progress stay unchanged.</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-wrap gap-2">
         {stale ? (
