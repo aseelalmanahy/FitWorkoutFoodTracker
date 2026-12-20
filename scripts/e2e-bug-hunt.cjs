@@ -649,8 +649,9 @@ const BEHAVIOUR = {
   }),
   qf11: bug("QF-11", "a date that doesn't exist is refused", async ({ user, page }) => {
     const { period } = await programWithPeriod(user.id, "Program A", -7, 10);
-    const answer = await page.request.patch(`${BASE}/api/program-runs/${period.id}`, { headers: { Origin: new URL(BASE).origin }, data: { action: "extend", end: "2027-02-30" } });
-    assert.equal(answer.status(), 400);
+    await page.goto(`${BASE}/workouts`);
+    const answer = await page.evaluate(async (id) => { const res = await fetch(`/api/program-runs/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "extend", end: "2027-02-30" }) }); return { status: res.status }; }, period.id);
+    assert.equal(answer.status, 400);
     assert.equal((await prisma.programRun.findUnique({ where: { id: period.id } })).endDate.toISOString().slice(0, 10), isoDay(10), "unchanged");
   }),
   qf12: bug("QF-12", "continuing as ongoing keeps the period's report and the active program", async ({ user, page }) => {
