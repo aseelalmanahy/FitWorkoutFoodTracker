@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, parseNum } from "@/lib/client/api";
-import { fromDisplayMass, massUnit, round, toDisplayMass, type UnitSystem } from "@/lib/units";
+import { loadToKg, massUnit, toDisplayLoad, type UnitSystem } from "@/lib/units";
 import { Button, Card, ErrorText, Field, Input, Textarea } from "@/components/ui";
 import { PlusIcon, TrashIcon } from "@/components/icons";
 import { ExercisePicker, type ExerciseOption } from "./exercise-picker";
@@ -27,9 +27,14 @@ interface Row {
   repsMin: string;
   repsMax: string;
   weight: string;
+  /** The target as stored, sent back as it is unless the person changes the weight shown. */
+  storedKg?: number | null;
   rest: string;
   notes: string;
 }
+
+/** A whole number as typed. "8-10" or "1:30" isn't one, rather than its first digits. */
+const whole = (s: string) => (/^\d{1,5}$/.test(s.trim()) ? Number(s) : NaN);
 
 let k = 0;
 const nextKey = () => `r${++k}`;
@@ -46,7 +51,8 @@ export function PlanEditor({ planId, initial, units }: { planId?: string; initia
       sets: String(e.targetSets),
       repsMin: String(e.targetRepsMin),
       repsMax: String(e.targetRepsMax),
-      weight: e.targetWeightKg != null ? String(toDisplayMass(e.targetWeightKg, units)) : "",
+      weight: e.targetWeightKg != null ? String(toDisplayLoad(e.targetWeightKg, units)) : "",
+      storedKg: e.targetWeightKg,
       rest: e.restSeconds != null ? String(e.restSeconds) : "",
       notes: e.notes ?? "",
     })),
@@ -75,18 +81,19 @@ export function PlanEditor({ planId, initial, units }: { planId?: string; initia
     if (!name.trim()) return setError("Give the plan a name.");
     const exercises = [];
     for (const r of rows) {
-      const sets = parseInt(r.sets), min = parseInt(r.repsMin), max = parseInt(r.repsMax || r.repsMin);
+      const sets = whole(r.sets), min = whole(r.repsMin), max = whole(r.repsMax.trim() || r.repsMin);
       if (!(sets >= 1) || !(min >= 1) || !(max >= min)) return setError(`Check sets/reps for ${r.name}.`);
       const w = r.weight.trim() ? parseNum(r.weight) : null;
       if (w != null && !(w >= 0)) return setError(`Check target weight for ${r.name}.`);
-      const rest = r.rest.trim() ? parseInt(r.rest) : null;
+      const rest = r.rest.trim() ? whole(r.rest) : null;
+      if (rest != null && !(rest >= 0)) return setError(`Enter the rest for ${r.name} in whole seconds, such as 90.`);
       exercises.push({
         exerciseId: r.exerciseId,
         targetSets: sets,
         targetRepsMin: min,
         targetRepsMax: max,
-        targetWeightKg: w != null ? round(fromDisplayMass(w, units), 3) : null,
-        restSeconds: rest != null && rest >= 0 ? rest : null,
+        targetWeightKg: w != null ? loadToKg(w, r.storedKg, units) : null,
+        restSeconds: rest,
         notes: r.notes.trim() || null,
       });
     }

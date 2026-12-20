@@ -19,6 +19,9 @@ const isReferenceConflict = (err: unknown) =>
 export async function deleteAccount(userId: string, verifiedHash: string): Promise<boolean> {
   try {
     return await prisma.$transaction(async (tx) => {
+      // The profile first, as every change to plans, programs and the schedule holds it: they and this take turns, where
+      // each could otherwise hold rows the other is waiting for.
+      await tx.$queryRaw`SELECT "userId" FROM "Profile" WHERE "userId" = ${userId} FOR UPDATE`;
       // Waits for a concurrent deletion, and blocks any new row that refers to this user until this ends.
       const locked = await tx.$queryRaw<{ id: string; email: string; passwordHash: string }[]>`SELECT id, email, "passwordHash" FROM "User" WHERE id = ${userId} FOR UPDATE`;
       if (!locked.length) return false;

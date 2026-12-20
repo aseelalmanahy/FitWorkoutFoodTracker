@@ -19,7 +19,7 @@ export interface MealGroup {
   totals: NutrientTotals;
 }
 
-export function MealList({ meals, date }: { meals: MealGroup[]; date: string }) {
+export function MealList({ meals, date, today }: { meals: MealGroup[]; date: string; today: string }) {
   const [editing, setEditing] = useState<EntryDto | null>(null);
   const [deleting, setDeleting] = useState<EntryDto | null>(null);
   // One row open at a time: opening another closes the last, and scrolling the page closes it (product review).
@@ -34,16 +34,20 @@ export function MealList({ meals, date }: { meals: MealGroup[]; date: string }) 
   }, [openRow]);
   return (
     <div className="space-y-3">
-      {meals.map((m) => (
+      {meals.map((m) => {
+        // A total that's missing some foods' values is marked, as in the day's summary, which explains the mark.
+        const mark = (k: "kcal" | "protein" | "carbs" | "fat") => (m.totals.incomplete.includes(k) ? "*" : "");
+        return (
         <Card key={m.mealType} className="overflow-hidden">
           <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
             <div>
               <h3 className="font-bold">{MEAL_LABELS[m.mealType]}</h3>
-              <p className="num text-xs text-muted">
-                {m.entries.length ? <>{fmtKcal(m.totals.kcal)} kcal · P {fmtG(m.totals.protein)} · C {fmtG(m.totals.carbs)} · F {fmtG(m.totals.fat)}</> : "Nothing logged"}
+              <p className="num text-xs text-muted" data-testid={`meal-total-${m.mealType}`}>
+                {m.entries.length ? <>{fmtKcal(m.totals.kcal)}{mark("kcal")} kcal · P {fmtG(m.totals.protein)}{mark("protein")} · C {fmtG(m.totals.carbs)}{mark("carbs")} · F {fmtG(m.totals.fat)}{mark("fat")}</> : "Nothing logged"}
               </p>
             </div>
-            <Link href={`/nutrition/add?date=${date}&meal=${m.mealType}`} aria-label={`Add food to ${MEAL_LABELS[m.mealType]}`}
+            {/* Today isn't put in the address: left open past midnight, Add food would stay on a day nobody chose. */}
+            <Link href={`/nutrition/add?${new URLSearchParams({ ...(date === today ? {} : { date }), meal: m.mealType })}`} aria-label={`Add food to ${MEAL_LABELS[m.mealType]}`}
               className="grid h-9 w-9 place-items-center rounded-full bg-accent text-accent-fg">
               <PlusIcon width={18} height={18} />
             </Link>
@@ -66,8 +70,9 @@ export function MealList({ meals, date }: { meals: MealGroup[]; date: string }) 
             </ul>
           )}
         </Card>
-      ))}
-      {editing && <EntryEditor entry={editing} onClose={() => setEditing(null)} />}
+        );
+      })}
+      {editing && <EntryEditor entry={editing} onClose={() => setEditing(null)} onDelete={(e) => { setEditing(null); setDeleting(e); }} />}
       {deleting && <DeleteEntry entry={deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
@@ -192,17 +197,19 @@ function servingChoices(base: EntryDto, food: FoodDto | null): { list: ServingCh
   const isOz = isOzServing(base.servingLabel, base.servingAmount) || isFlozServing(base.servingLabel, base.servingAmount);
   const current: ServingChoice = { id: isRaw ? null : isOz ? (base.basisUnit === "ML" ? FLOZ_SERVING_ID : OZ_SERVING_ID) : "__current", label: base.servingLabel, amount: base.servingAmount };
   if (!food) return { list: isRaw ? [] : [current], selected: current.id };
-  const match = food.servings.find((s) => s.label === base.servingLabel && s.amount === base.servingAmount);
-  const list: ServingChoice[] = food.servings.map((s) => ({ id: s.id, label: s.label, amount: s.amount }));
+  // A food refreshed into the other unit (g to ml) has no serving that fits what was logged.
+  const servings = food.basisUnit === base.basisUnit ? food.servings : [];
+  const match = servings.find((s) => s.label === base.servingLabel && s.amount === base.servingAmount);
+  const list: ServingChoice[] = servings.map((s) => ({ id: s.id, label: s.label, amount: s.amount }));
   if (!match && !isRaw && !isOz) {
     // CR-0014: a refresh changed this serving's amount. Both are offered, and they must not look the same.
     const u = base.basisUnit === "ML" ? "ml" : "g";
-    list.push(food.servings.some((s) => s.label === base.servingLabel) ? { ...current, label: `${base.servingLabel} (as logged: ${fmtG(base.servingAmount)} ${u})` } : current);
+    list.push(servings.some((s) => s.label === base.servingLabel) ? { ...current, label: `${base.servingLabel} (as logged: ${fmtG(base.servingAmount)} ${u})` } : current);
   }
   return { list, selected: match ? match.id : current.id };
 }
 
-function EntryEditor({ entry, onClose }: { entry: EntryDto; onClose: () => void }) {
+function EntryEditor({ entry, onClose, onDelete }: { entry: EntryDto; onClose: () => void; onDelete: (entry: EntryDto) => void }) {
   const router = useRouter();
   // The entry as last read from the server. A refusal because it changed elsewhere swaps in its current values here
   // (CR-0014: the dialog kept its old version, so every later save was refused too).
@@ -226,6 +233,15 @@ function EntryEditor({ entry, onClose }: { entry: EntryDto; onClose: () => void 
     shownServing.current = selected;
   }
 
+  /** The food's servings arriving. A unit chosen while they loaded stays, as the amount was already turned into it. */
+  function addChoices(b: EntryDto, f: FoodDto | null) {
+    const { list, selected } = servingChoices(b, f);
+    const before = shownServing.current;
+    setServings(list);
+    setServingId((now) => (now === before ? selected : now));
+    shownServing.current = selected;
+  }
+
   // The food's other servings, when the cached food still exists.
   async function loadFood(b: EntryDto): Promise<FoodDto | null> {
     if (!b.foodId) return null;
@@ -237,7 +253,7 @@ function EntryEditor({ entry, onClose }: { entry: EntryDto; onClose: () => void 
   }
   useEffect(() => {
     let alive = true;
-    loadFood(entry).then((f) => { if (alive) { setFood(f); showChoices(entry, f); } });
+    loadFood(entry).then((f) => { if (alive) { setFood(f); addChoices(entry, f); } });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.id]);
@@ -297,22 +313,6 @@ function EntryEditor({ entry, onClose }: { entry: EntryDto; onClose: () => void 
     }
   }
 
-  async function remove() {
-    if (saving.current || !confirm(`Delete ${base.foodName}?`)) return;
-    saving.current = true;
-    setBusy(true);
-    try {
-      // Already gone means an earlier attempt worked and its answer was lost.
-      await api("DELETE", `/api/nutrition/entries/${base.id}`, undefined, { timeoutMs: SAVE_TIMEOUT_MS }).catch((e) => { if (!(e instanceof ApiError && e.status === 404)) throw e; });
-      onClose();
-      router.refresh();
-    } catch (e) {
-      setError((e as Error).message);
-      saving.current = false;
-      setBusy(false);
-    }
-  }
-
   return (
     <Sheet open title={base.foodName} locked={busy} onClose={onClose}>
       <p className="-mt-2 mb-3 text-xs text-muted" data-testid="entry-provenance" data-source={base.foodSource ?? "none"}>
@@ -341,7 +341,8 @@ function EntryEditor({ entry, onClose }: { entry: EntryDto; onClose: () => void 
       </fieldset>
       <div className="mt-4"><ErrorText>{error}</ErrorText></div>
       <div className="mt-3 flex gap-2">
-        <Button variant="danger" onClick={remove} disabled={busy}>Delete</Button>
+        {/* The same confirmation as the row's Delete: it says exactly what will go (the browser's confirm() didn't, and some in-app browsers block it). */}
+        <Button variant="danger" onClick={() => onDelete(base)} disabled={busy}>Delete</Button>
         <Button className="flex-1" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
       </div>
     </Sheet>

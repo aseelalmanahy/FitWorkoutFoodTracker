@@ -184,8 +184,32 @@ const SHOTS = (process.env.SHOTS_DIR || require("os").tmpdir()) + "/";
   step("edited chicken to 100 g → 599 kcal");
   await page.getByRole("button", { name: /Nutella/ }).click();
   await dialog.getByRole("button", { name: "Delete" }).click();
+  await page.getByTestId("entry-delete-confirm").click(); // the editor's Delete asks in the same sheet as the row's
   await page.waitForFunction(() => { const t = document.querySelector("main")?.innerText ?? ""; return !t.includes("Nutella") && t.includes("519 kcal"); });
   step("deleted Nutella → 518.5 kcal shown as 519");
+
+  // QA17-11 / NUT-AUD-1: a unit chosen before the food's servings arrive stays chosen, with the amount turned into it.
+  // The food's own lookup is held back, as on a slow connection; it used to switch the unit back and keep the converted
+  // number, so 1 × 60 g saved as 60 servings (3,600 g, 13,200 kcal).
+  const foodLookup = /\/api\/foods\/[^/?]+$/;
+  const isFoodLookup = (u) => foodLookup.test(new URL(u).pathname);
+  let releaseFood;
+  const foodHeld = new Promise((r) => (releaseFood = r));
+  await page.route(isFoodLookup, async (route) => { if (route.request().method() === "GET") await foodHeld; await route.continue(); });
+  await page.getByRole("button", { name: /Protein bar/ }).first().click();
+  await dialog.getByTestId("portion-unit").selectOption("__raw");
+  assert.equal(await dialog.getByTestId("portion-quantity").inputValue(), "60", "1 serving of 60 g is 60 g");
+  const foodArrived = page.waitForResponse((r) => isFoodLookup(r.url()) && r.request().method() === "GET");
+  releaseFood();
+  await foodArrived;
+  await page.waitForTimeout(300); // the late answer is applied
+  assert.equal(await dialog.getByTestId("portion-unit").inputValue(), "__raw", "the late answer kept grams");
+  assert.equal(await dialog.getByTestId("portion-quantity").inputValue(), "60", "and the amount");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await page.unroute(isFoodLookup);
+  await page.waitForFunction(() => { const t = document.querySelector("main")?.innerText ?? ""; return t.includes("519 kcal") && /\b60 g\b/.test(t); });
+  step("unit changed before the food loaded: still 60 g and 519 kcal after the late answer and Save");
 
   // over-target display
   await page.goto(BASE + "/nutrition/targets");

@@ -38,11 +38,14 @@ function CalendarDialog({ label, title, testId, children }: { label: ReactNode; 
 
 const dateInput = "w-full rounded-xl border border-line-strong bg-surface-2 px-3 py-2 text-[15px] text-fg";
 
-/** UI-07: choose any day up to today for the Nutrition page. */
-export function DateJump({ date, today, label, longLabel }: { date: string; today: string; label: string; longLabel: string }) {
+/**
+ * UI-07: choose any day up to today, on the page DateNav is on (`basePath`, its `param`). DateNav keys it by the day
+ * shown, so after the ‹ › arrows the calendar opens on that day, not on the one first chosen.
+ */
+export function DateJump({ date, today, label, longLabel, basePath = "/nutrition", param = "date" }: { date: string; today: string; label: string; longLabel: string; basePath?: string; param?: string }) {
   const router = useRouter();
   const [value, setValue] = useState(date);
-  const go = (d: string) => router.push(d === today ? "/nutrition" : `/nutrition?date=${d}`);
+  const go = (d: string) => router.push(d === today ? basePath : `${basePath}?${new URLSearchParams({ [param]: d })}`);
   return (
     <CalendarDialog label={label} title={`Choose date, currently ${longLabel}`} testId="nutrition-date-picker">
       {(close) => (

@@ -99,9 +99,9 @@ export function groupProgressByProgram(sessions: ProgressSessionInput[], timeZon
       const summary = summarizeSets(sets);
       const comparison = summary.workingSets > 0 ? compareToPrevious(previous.get(key) ?? null, summary) : null;
       const status = comparison?.status ?? null;
-      // Mirrors compareToPrevious: a previous workout with no working sets is no comparison (Baseline).
-      const prior = (previous.get(key)?.workingSets ?? 0) > 0 ? lastWith.get(key) ?? null : null;
-      previous.set(key, summary);
+      const prior = lastWith.get(key) ?? null;
+      // A workout with only warm-ups isn't a performance: the next one is compared with the last that had working sets.
+      if (summary.workingSets > 0) previous.set(key, summary);
       let history = entries.get(key) ?? [];
       if (status) {
         history = [...history, { sessionId: s.id, date: s.startedAt, summary, status }];

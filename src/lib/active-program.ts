@@ -66,6 +66,16 @@ export function scheduleChanges(slots: SlotLike[], week: string[][]) {
   return { removed, added };
 }
 
+/** A day's scheduled workouts not done yet: each finished workout accounts for one place of the plan it came from. */
+export function remainingSlots<S extends { templateId: string }>(slots: S[], finished: { templateId: string | null }[]): S[] {
+  const done = finished.map((f) => f.templateId);
+  return slots.filter((s) => {
+    const i = done.indexOf(s.templateId);
+    if (i >= 0) done.splice(i, 1);
+    return i < 0;
+  });
+}
+
 export interface ScheduledLike { templateId: string; template: { id: string; name: string; programId: string | null; program?: { name: string } | null } }
 export interface ScheduleException { templateId: string; name: string; programName: string | null; weekdays: number[] }
 

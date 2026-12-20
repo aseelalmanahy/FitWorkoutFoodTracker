@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { matchExercise, normalizeExerciseName, repairOcrName, unclearWords, type LibraryExercise } from "./match";
 import { isPlanHeading, parseExerciseLine, parseWorkoutTable, parseWorkoutText, weekdayOf } from "./parse";
+import { REPO_ROOT } from "@/test/paths";
 
 describe("one exercise line", () => {
   it("sets, a rep range, a weight with its unit, and rest", () => {
@@ -209,7 +210,7 @@ describe("import audit (2026-11-10): defects reproduced with the real parser, fi
 
 describe("image import fixes (2026-11-10, round 2): names read from an image", () => {
   // The app's library, as seeded.
-  const LIBRARY = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
+  const LIBRARY = [...readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
 
   it("a misread name's words that aren't an exercise's are found; real names, short words and numbers aren't questioned", () => {
     expect(unclearWords("SREB A BESS DOWN", LIBRARY)).toEqual(["sreb", "bess"]);
@@ -235,5 +236,58 @@ describe("image import fixes (2026-11-10, round 2): names read from an image", (
   it("a heading read on its own is a day's heading by the usual words, and nothing else", () => {
     for (const h of ["SESSION 2", "Monday", "DAY 3", "Push", "Workout B"]) expect(isPlanHeading(h), h).toBe(true);
     for (const n of ["BENCH PRESS 3 8-12", "3 DA 3 A 4", "EXERCISE SETS REPS", "FULL BODY ROUTINE", "SESSION ¢", ""]) expect(isPlanHeading(n), n).toBe(false);
+  });
+});
+
+describe("QA17-8: a weight after the repetitions", () => {
+  it.each(["Bench Press 3x8 - 60 kg", "Bench Press 3x8 – 60kg", "Bench Press 3 sets of 8 - 60 kg"])("%s", (line) => {
+    expect(parseExerciseLine(line)).toMatchObject({ name: "Bench Press", sets: 3, repsMin: 8, repsMax: 8, weight: { value: 60, unit: "kg" }, notes: [] });
+  });
+  it.each(["Bench Press 3x8-10 - 60 kg", "Bench Press 3 sets of 8-10 – 60kg", "Bench Press 3 x 8 to 10 - 60 kg"])("after a range of repetitions: %s", (line) => {
+    expect(parseExerciseLine(line)).toMatchObject({ name: "Bench Press", sets: 3, repsMin: 8, repsMax: 10, weight: { value: 60, unit: "kg" }, notes: [] });
+  });
+  it("a range of weights after the repetitions is still neither of them", () => {
+    expect(parseExerciseLine("Bench Press 3x8-10 60-70 kg")).toMatchObject({ repsMin: 8, repsMax: 10, weight: null, notes: ["Weight as written: 60-70 kg"] });
+  });
+  it("ranges of repetitions are still ranges", () => {
+    expect(parseExerciseLine("Bench Press 3x8 - 10")).toMatchObject({ repsMin: 8, repsMax: 10, weight: null });
+    expect(parseExerciseLine("Bench Press 3 x 8-10 @ 60 kg")).toMatchObject({ repsMin: 8, repsMax: 10, weight: { value: 60, unit: "kg" } });
+    expect(parseExerciseLine("Bench Press 3 x 8-10 kg")).toMatchObject({ repsMin: 8, repsMax: 10 });
+  });
+  it.each([["Bench Press,3x8,60kg", 3, 8, 60], ["Squat,100kg,5x5", 5, 5, 100], ["Squat 3 x 5,100 kg", 3, 5, 100], ["Squat 3 sets of 5,100 kg", 3, 5, 100]])("a comma between the parts: %s", (line, sets, reps, kg) => {
+    expect(parseExerciseLine(line)).toMatchObject({ sets, repsMin: reps, weight: { value: kg, unit: "kg" } });
+  });
+  it("a comma for thousands isn't a smaller weight, or part of the name", () => {
+    expect(parseExerciseLine("Deadlift 1,200 lb 3x5")).toMatchObject({ name: "Deadlift", weight: { value: 1200, unit: "lb" } });
+    expect(parseExerciseLine("Squat 62,5 kg 3x5")).toMatchObject({ name: "Squat", weight: { value: 62.5, unit: "kg" } });
+  });
+});
+
+describe("BH-1219: nothing is invented from a plan's numbers", () => {
+  it.each([["Squat 3x8 2.5 min rest", 150], ["Squat 3x8 1,5 min rest", 90], ["Squat 3x8 90s rest", 90], ["Squat 3x8 2 min rest", 120], ["Squat 3x8 rest 1.25 min", 75], ["Squat 3x8, 60s rest", 60]])("%s rests %i seconds", (line, seconds) => {
+    expect(parseExerciseLine(line)).toMatchObject({ restSeconds: seconds });
+  });
+  it.each([
+    ["Bench Press 3x8 60kg/65kg/70kg", "60kg/65kg/70kg"], ["Bench Press 3x8 135/155/175 lb", "135/155/175 lb"],
+    ["Bench Press 3x8 60 kg, 65 kg, 70 kg", "60 kg, 65 kg, 70 kg"], ["Bench Press 3x8 60 kg-70 kg", "60-70 kg"], ["DB Press 3x10 2x20kg", "2 x 20kg"],
+  ])("several weights in a line are kept as written, and none is chosen: %s", (line, words) => {
+    expect(parseExerciseLine(line)).toMatchObject({ sets: 3, weight: null, notes: [`Weight as written: ${words}`] });
+  });
+  it.each(["Bench Press 3x8/60kg", "Bench Press 3x8 @ 60kg", "Bench Press 3x8, 60 kg"])("one weight is still read: %s", (line) => {
+    expect(parseExerciseLine(line)).toMatchObject({ repsMin: 8, weight: { value: 60, unit: "kg" } });
+  });
+  const cell = (weight: string) => parseWorkoutTable([["Exercise", "Sets", "Reps", "Weight"], ["Squat", "3", "8", weight]]).days[0].exercises[0];
+  it.each(["60-70 kg", "60 to 70 kg", "60 kg-70 kg", "135/155/175 lb"])("a weight cell with several: %s", (weight) => {
+    expect(cell(weight)).toMatchObject({ weight: null, notes: [`Weight as written: ${weight}`] });
+  });
+  it("a weight cell with one", () => {
+    expect(cell("60 kg").weight).toEqual({ value: 60, unit: "kg" });
+    expect(cell("@ 62.5kg").weight).toEqual({ value: 62.5, unit: "kg" });
+    expect(cell("1,200 lb").weight).toEqual({ value: 1200, unit: "lb" });
+  });
+  it("a table of several weeks says they were joined", () => {
+    const weeks = (second: string) => parseWorkoutTable([["Week", "Day", "Exercise", "Sets", "Reps"], ["1", "Day 1", "Squat", "3", "5"], [second, "Day 1", "Squat", "4", "5"]]).warnings.join(" ");
+    expect(weeks("2")).toMatch(/2 different weeks/);
+    expect(weeks("1")).not.toMatch(/weeks/);
   });
 });

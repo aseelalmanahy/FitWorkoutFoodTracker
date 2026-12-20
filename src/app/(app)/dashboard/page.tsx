@@ -2,16 +2,18 @@ import Link from "next/link";
 import { prisma } from "@/lib/server/db";
 import { requireProfile } from "@/lib/server/profile";
 import { getSchedule, getWeekStats } from "@/lib/server/stats";
-import { scheduleExceptions } from "@/lib/active-program";
+import { remainingSlots, scheduleExceptions } from "@/lib/active-program";
 import { sessionDetailInclude } from "@/lib/server/workouts";
 import { formatLocalDate, localParts, startOfLocalDay, WEEK_ORDER, WEEKDAYS, WEEKDAYS_SHORT, weekPos, zonedMidnight } from "@/lib/time";
-import { formatDuration, formatVolume } from "@/lib/units";
+import { formatVolume } from "@/lib/units";
+import { workoutTimeText } from "@/lib/workout-time";
 import { ButtonLink, Card, SectionTitle, Stat, cx } from "@/components/ui";
 import { CompletedToday } from "@/components/workouts/completed-today";
 import { prsInSessions } from "@/lib/server/prs";
 import { getActiveRun, runProgress } from "@/lib/server/program-runs";
 import { ProgramRunPanel } from "@/components/workouts/program-run-panel";
 import { localToday } from "@/lib/server/nutrition/targets";
+import { NewDayRefresh } from "@/components/new-day-refresh";
 import { ChevronRight } from "@/components/icons";
 import { StartWorkoutButton } from "@/components/workouts/start-workout-button";
 import { gymsForStart } from "@/lib/server/gym-setup";
@@ -68,17 +70,19 @@ export default async function DashboardPage() {
   // CR-0027: once a timed program's end date has passed, Today asks what to do; nothing ends by itself.
   const run = await getActiveRun(user.id, profile.activeProgramId);
   const runInfo = run ? await runProgress(user.id, run, tz) : null;
-  const todaySlots = schedule[today];
-  // Today's plan, exercise by exercise, for the card's list before the workout starts. Read from the saved plan only.
-  const todayPlan = !active && completedToday.length === 0 && todaySlots.length > 0
+  // Today's scheduled workouts still to do: each finished one takes its own plan off the list, and any other workout
+  // (an extra one, or another day's) takes nothing off.
+  const todaySlots = remainingSlots(schedule[today], completedToday);
+  // Their plans, exercise by exercise, for the cards' lists before a workout starts. Read from the saved plans only.
+  const todayPlan = !active && todaySlots.length > 0
     ? await prisma.templateExercise.findMany({
-      where: { templateId: todaySlots[0].template.id, template: { userId: user.id } },
+      where: { templateId: { in: todaySlots.map((s) => s.template.id) }, template: { userId: user.id } },
       orderBy: { position: "asc" },
-      select: { id: true, targetSets: true, targetRepsMin: true, targetRepsMax: true, exercise: { select: { name: true } } },
+      select: { id: true, templateId: true, targetSets: true, targetRepsMin: true, targetRepsMax: true, exercise: { select: { name: true } } },
     })
     : [];
   // UI-06B: today's scheduled workouts that are outside the active program are labelled as exceptions, as on Workouts.
-  const todayExceptions = scheduleExceptions(schedule, activeProgram?.id ?? null).filter((x) => x.weekdays.includes(today));
+  const todayExceptions = scheduleExceptions(schedule, activeProgram?.id ?? null).filter((x) => x.weekdays.includes(today) && todaySlots.some((s) => s.templateId === x.templateId));
   // Weeks start on Sunday: the days so far are Sunday up to today.
   const plannedThroughToday = WEEK_ORDER.slice(0, weekPos(today) + 1).reduce<number>((n, d) => n + schedule[d].length, 0);
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(now));
@@ -86,6 +90,7 @@ export default async function DashboardPage() {
 
   return (
     <Page width="wide">
+      <NewDayRefresh today={localToday(tz)} timeZone={tz} />
       <header className="pt-6 pb-4 lg:pt-10 lg:pb-6">
         <p className="text-sm text-muted">{formatLocalDate(now, tz, { weekday: "long", month: "long", day: "numeric" })}</p>
         <h1 className="text-[28px] font-bold tracking-tight lg:text-[34px]">{greeting}, {profile.name.split(" ")[0]}</h1>
@@ -99,7 +104,7 @@ export default async function DashboardPage() {
       {runInfo?.ended && (
         <Card className="mb-4 rounded-3xl border-2 border-accent bg-accent-soft/40 p-5" data-testid="today-run-ended">
           <p className="mb-1 font-semibold">{activeProgram?.name}</p>
-          <ProgramRunPanel p={runInfo} today={localToday(tz)} compact />
+          <ProgramRunPanel key={runInfo.end} p={runInfo} today={localToday(tz)} compact />
         </Card>
       )}
       {active ? (
@@ -107,24 +112,28 @@ export default async function DashboardPage() {
           <span>
             <span className="block text-xs font-semibold uppercase tracking-wide opacity-70">In progress</span>
             <span className="text-xl font-bold">{active.name}</span>
+            {active.startedAt < startOfLocalDay(now, tz) && <span className="block text-sm opacity-80" data-testid="in-progress-since">Started {formatLocalDate(active.startedAt, tz)}, not finished</span>}
           </span>
           <span className="flex items-center gap-1 font-semibold">Resume workout <ChevronRight width={18} height={18} /></span>
         </Link>
-      ) : completedToday.length > 0 ? (
-        <CompletedToday sessions={completedToday} />
-      ) : todaySlots.length > 0 ? (
-        <Card className="rounded-3xl p-5" data-testid="today-scheduled">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today’s workout</p>
-          <p className="mt-1 text-xl font-bold">{[...new Set(todaySlots.map((s) => s.template.name))].join(" + ")}</p>
-          {todayPlan.length > 0 ? (
+      ) : completedToday.length > 0 || todaySlots.length > 0 ? (
+        <div className="space-y-3">
+        {completedToday.length > 0 && <CompletedToday sessions={completedToday} />}
+        {todaySlots.map((slot, n) => {
+          const plan = todayPlan.filter((e) => e.templateId === slot.template.id);
+          return (
+        <Card key={slot.id} className="rounded-3xl p-5" data-testid="today-scheduled">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{completedToday.length > 0 ? "Still to do today" : "Today’s workout"}</p>
+          <p className="mt-1 text-xl font-bold">{slot.template.name}</p>
+          {plan.length > 0 ? (
             <details className="group" data-testid="today-exercises">
               <summary className="-mx-2 mt-0.5 flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-2 text-sm text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-                <span className="flex-1">{todayPlan.length} exercise{todayPlan.length === 1 ? "" : "s"}</span>
+                <span className="flex-1">{plan.length} exercise{plan.length === 1 ? "" : "s"}</span>
                 <span className="flex items-center gap-1 text-xs font-medium text-accent-ink"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span>
                   <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg></span>
               </summary>
               <ol className="mt-1 divide-y divide-line rounded-xl bg-surface-2 px-3">
-                {todayPlan.map((e, i) => (
+                {plan.map((e, i) => (
                   <li key={e.id} className="flex items-center gap-2 py-2 text-sm" data-testid="today-exercise-planned">
                     <span className="num w-5 shrink-0 text-xs text-muted">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{e.exercise.name}</span>
@@ -134,17 +143,20 @@ export default async function DashboardPage() {
               </ol>
             </details>
           ) : (
-            <p className="text-sm text-muted">{todaySlots[0].template._count.exercises} exercises</p>
+            <p className="text-sm text-muted">{slot.template._count.exercises} exercises</p>
           )}
-          {activeProgram && todayExceptions.length > 0 && (
+          {n === todaySlots.length - 1 && activeProgram && todayExceptions.length > 0 && (
             <p className="mt-2 text-sm text-muted" data-testid="today-exception">
               <span className="rounded bg-surface-2 px-1 py-px text-xs font-medium text-fg">Exception</span>{" "}
               {todayExceptions.map((x) => x.name).join(" and ")} {todayExceptions.length === 1 ? "isn't" : "aren't"} in your active program, {activeProgram.name}.{" "}
               <Link href={`/workouts/programs/${activeProgram.id}#exceptions-title`} className="font-medium text-accent-ink underline-offset-2 hover:underline">Resolve</Link>
             </p>
           )}
-          <StartWorkoutButton source={{ templateId: todaySlots[0].template.id }} gyms={startGyms} size="lg" className="mt-4 w-full">Start workout</StartWorkoutButton>
+          <StartWorkoutButton source={{ templateId: slot.template.id }} gyms={startGyms} size="lg" variant={n === 0 ? "primary" : "secondary"} className="mt-4 w-full">Start workout</StartWorkoutButton>
         </Card>
+          );
+        })}
+        </div>
       ) : (
         <Card className="rounded-3xl p-5" data-testid="today-rest">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today</p>
@@ -200,8 +212,9 @@ export default async function DashboardPage() {
         <div className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
           <Stat label="Sets" value={week.sets} />
           <Stat label="Volume" value={formatVolume(week.volumeKg, profile.unitSystem)} />
-          <Stat label="Time" value={formatDuration(week.seconds)} />
+          <Stat label="Time" value={workoutTimeText(week) ?? "—"} />
         </div>
+        {week.untimed > 0 && <p className="mt-2 text-xs text-muted" data-testid="week-untimed">{week.untimed} workout{week.untimed === 1 ? " has" : "s have"} no recorded duration, so {week.untimed === 1 ? "it isn’t" : "they aren’t"} in the time.</p>}
       </Card>
 
       </div>

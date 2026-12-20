@@ -101,6 +101,8 @@ const clean = (line: string) => line
   .normalize("NFKC")
   .replace(/[‐-―−]/g, "-")
   .replace(/[×✕✖]/g, "x")
+  .replace(/((?:x|\bof)\s*\d{1,3}(?:\s*-\s*\d{1,3})?),(?=\d)/gi, "$1, ") // "3x8,60kg": that comma ends the repetitions
+  .replace(/\b(\d),(\d{3})(?=(?:\.\d+)?\s*(?:kgs?|kilo|lbs?|pound))/gi, "$1$2") // "1,200 lb" is 1200 lb
   .replace(/^\s*(?:[-*•·▪◦>]+|\(?\d{1,2}[.)]\s)\s*/, "")
   .replace(/\s+/g, " ")
   .trim();
@@ -109,20 +111,27 @@ const clean = (line: string) => line
 const SN = String.raw`(\d{1,2})(?:\s*(?:-|to)\s*(\d{1,2}))?`;
 // Sets x reps, optionally a range: "3x8", "3 x 8-10", "4 sets of 12", "3 sets x 10 reps", "3x 8 to 12", "3-4 x 8-10".
 // Groups: 1 sets, 2 sets (upper end of a range), 3 reps, 4 reps (upper end).
-const SETS_REPS = new RegExp(String.raw`\b${SN}\s*(?:x|sets?\s*(?:of|x)?)\s*(\d{1,3})(?:\s*(?:-|to)\s*(\d{1,3}))?(?:\s*reps?)?\b`, "i");
+// Not the upper end when it's a weight set off by spaces: "3x8 - 60 kg" is 8 reps at 60 kg. "3 x 8-10 kg" stays 8 to 10.
+const UNITS = "kg|kgs|kilos?|kilograms?|lb|lbs|pounds?";
+const SETS_REPS = new RegExp(String.raw`\b${SN}\s*(?:x|sets?\s*(?:of|x)?)\s*(\d{1,3})(?:(?!\s+-\s*\d+(?:[.,]\d+)?\s*(?:${UNITS})\b)\s*(?:-|to)\s*(\d{1,3}))?(?:\s*reps?)?\b`, "i");
 const SETS_ONLY = new RegExp(String.raw`\b${SN}\s*sets?\b`, "i");
 // IM-02: a time, or a range of times ("3 sets x 30-60 seconds"), is a timed set, never a number of repetitions.
 const SETS_SPECIAL = new RegExp(String.raw`\b${SN}\s*(?:x|sets?\s*(?:of|x)?)\s*(amrap|max|failure|to failure|\d+(?:\s*(?:-|to)\s*\d+)?\s*(?:s|sec|secs|seconds|min|mins|minutes)\b)`, "i");
-const UNITS = "kg|kgs|kilos?|kilograms?|lb|lbs|pounds?";
-const WEIGHT = /(?:@\s*)?\b(\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|kgs|kilos?|kilograms?|lb|lbs|pounds?)\b/i;
+const WEIGHT = /(?:@\s*)?(?<!\d,|\.)\b(\d{1,4}(?:[.,]\d{1,2})?)\s*(kg|kgs|kilos?|kilograms?|lb|lbs|pounds?)\b/i;
 // A range of weights ("60-70kg") is two weights, so neither is taken. Not after an "x": "3 x 8-10 kg" is reps.
-const WEIGHT_RANGE = new RegExp(String.raw`(?<![xX]\s*)(?:@\s*)?\b(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:-|to)\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*(${UNITS})\b`, "i");
+const WEIGHT_RANGE = new RegExp(String.raw`(?<![xX]\s*)(?:@\s*)?\b(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:(?:${UNITS})\s*)?(?:-|to)\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*(${UNITS})\b`, "i");
+// Several weights ("60kg/65kg/70kg", "135/155/175 lb", "60 kg, 65 kg") are one per set or a choice: none is taken. Not the
+// repetitions before a weight ("3x8/60kg").
+const LOAD = String.raw`\d{1,4}(?:[.,]\d{1,2})?`;
+const WEIGHT_LIST = new RegExp(String.raw`(?<!x\s*|\bof\s*)(?<![\d.,])${LOAD}(?:(?:\s*(?:${UNITS}))?(?:\s*/\s*${LOAD}(?:\s*(?:${UNITS}))?)*\s*/\s*${LOAD}\s*(?:${UNITS})\b|(?:\s*(?:${UNITS})\s*,\s*${LOAD})+\s*(?:${UNITS})\b)`, "i");
+// A number of weights ("2x20kg"): whether that's one load of 20 or of 40 isn't said.
+const WEIGHT_TIMES = new RegExp(String.raw`\b\d{1,2}\s*x\s*${LOAD}\s*(?:${UNITS})\b`, "gi");
 // A weight, a range of weights or a percentage that ends the name part of a line: "Squat 100kg 5x5", "Squat @ 75% 5x5".
 const TRAILING_LOAD = new RegExp(String.raw`\s*(?:@\s*)?\d{1,4}(?:[.,]\d{1,2})?(?:\s*(?:-|to)\s*\d{1,4}(?:[.,]\d{1,2})?)?\s*(?:${UNITS}|%)\s*$|\s*@\s*\d{1,4}(?:[.,]\d{1,2})?\s*$`, "i");
 // The whole number, then not a unit or percent: without the first lookahead, "@ 70%" would backtrack to read "7".
 const BARE_AT = /@\s*(\d{1,4}(?:[.,]\d{1,2})?)(?![\d.,])(?!\s*(?:%|kg|kgs|kilo|lb|lbs|pound|rpe))/i;
-const REST = /\brest(?:\s*period)?\s*[:=]?\s*(\d{1,3}(?:[.,]\d)?)\s*(s|sec|secs|seconds|m|min|mins|minutes)?\b|\b(\d{1,2}):([0-5]\d)\s*(?:min\s*)?rest\b|\b(\d{1,3})\s*(s|sec|secs|seconds|min|mins|minutes)\s*rest\b/i;
-const RT = String.raw`(\d{1,3}(?:[.,]\d)?)`;
+const REST = /\brest(?:\s*period)?\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(s|sec|secs|seconds|m|min|mins|minutes)?\b|\b(\d{1,2}):([0-5]\d)\s*(?:min\s*)?rest\b|(?<!\d[.,]|\d)(\d{1,3}(?:[.,]\d{1,2})?)\s*(s|sec|secs|seconds|min|mins|minutes)\s*rest\b/i;
+const RT = String.raw`(\d{1,3}(?:[.,]\d{1,2})?)`;
 const RU = "(s|sec|secs|seconds|m|min|mins|minutes)";
 const REST_RANGE_A = new RegExp(String.raw`\brest(?:\s*period)?\s*[:=]?\s*${RT}\s*(?:-|to)\s*${RT}\s*${RU}?\b`, "i");
 const REST_RANGE_B = new RegExp(String.raw`\b${RT}\s*(?:-|to)\s*${RT}\s*${RU}\s*rest\b`, "i");
@@ -234,15 +243,24 @@ export function parseExerciseLine(raw: string, { ocr = false }: { ocr?: boolean 
   if (plus) { notes.push(`As written: + ${asWritten(plus[1])}`); consumed.push(plus[0]); }
 
   let weight: DraftExercise["weight"] = null;
-  const wr = WEIGHT_RANGE.exec(line);
+  // A range starting inside the sets phrase is its repetitions and then a weight ("3 sets of 8 - 60 kg").
+  const range = WEIGHT_RANGE.exec(line);
+  const rangeAt = range ? range.index + range[0].search(/\d/) : -1;
+  // So is one starting at the last number of a range of repetitions ("3x8-10 - 60 kg"): 8 to 10 reps, at 60 kg.
+  const repsEndAt = sr && first[4] ? first.index + first[0].lastIndexOf(first[4]) : -1;
+  const wr = sr && (first[4] ? rangeAt === repsEndAt : rangeAt >= first.index && rangeAt < first.index + first[0].length) ? null : range;
   if (wr) notes.push(`Weight as written: ${wr[1]}-${wr[2]} ${unitOf(wr[3])}`);
-  const scan = wr ? line.replace(wr[0], " ") : line;
+  const list = wr ? null : WEIGHT_LIST.exec(line);
+  if (list) notes.push(`Weight as written: ${list[0].trim()}`);
+  const scan = wr ? line.replace(wr[0], " ") : list ? "" : line;
   const w = WEIGHT.exec(scan);
   if (w) {
     weight = { value: num(w[1]), unit: unitOf(w[2]) };
-  } else if (!wr) {
+  } else if (!wr && !list) {
+    const times = [...line.matchAll(WEIGHT_TIMES)].find((m) => !first || m.index >= first.index + first[0].length);
     const bare = BARE_AT.exec(line);
-    if (bare) notes.push(`Weight as written, with no unit: ${bare[1]}`);
+    if (times) notes.push(`Weight as written: ${asWritten(times[0])}`);
+    else if (bare) notes.push(`Weight as written, with no unit: ${bare[1]}`);
   }
 
   let restSeconds: number | null = null;
@@ -728,6 +746,9 @@ export function parseWorkoutTable(rows: string[][], { fallbackName = null }: { f
   const header = rows[headerAt].map(norm);
   const col = (re: RegExp) => header.findIndex((h) => re.test(h));
   const c = { day: col(/^(day|session|workout)\b/), ex: col(EX_HEAD), sets: col(/^sets?$|^sets? (?!x|×)/), combined: col(COMBINED), reps: col(/^(reps?|repetitions)\b/), weight: col(/^(weight|load)\b/), unit: col(/^units?$/), rest: col(/^rest\b/), notes: col(/^(notes?|comments?)$/) };
+  // Weeks aren't kept apart, so a plan with several says so rather than quietly joining them.
+  const weekCol = col(/^weeks?\b/);
+  const weeks = new Set<string>();
   const headerUnit: WeightUnit | null = c.weight >= 0 ? (/\bkg\b/.test(header[c.weight]) ? "kg" : /\blbs?\b/.test(header[c.weight]) ? "lb" : null) : null;
   const restFactor = c.rest >= 0 ? (/\(s\)|sec/.test(header[c.rest]) ? 1 : /\(m\)|min/.test(header[c.rest]) ? 60 : null) : null;
   const preamble = rows.slice(0, headerAt).map((r) => r.join(" ").trim()).filter(Boolean);
@@ -754,6 +775,7 @@ export function parseWorkoutTable(rows: string[][], { fallbackName = null }: { f
     }
     const name = get(c.ex);
     if (!name || !/[A-Za-z]{2}/.test(name)) continue;
+    if (get(weekCol)) weeks.add(get(weekCol).toLowerCase());
     if (day.exercises.length >= IMPORT_LIMITS.maxExercisesPerDay) continue;
     const notes: string[] = [];
     // A combined "3x8-10" cell is split into its sets and reps; anything else in it is kept as written.
@@ -771,7 +793,8 @@ export function parseWorkoutTable(rows: string[][], { fallbackName = null }: { f
     let weight: DraftExercise["weight"] = null;
     const weightCell = get(c.weight);
     if (weightCell) {
-      const w = WEIGHT.exec(weightCell);
+      // One weight only: a range, or one per set ("60-70 kg", "135/155/175 lb"), is kept as written.
+      const w = (weightCell.match(/\d+(?:[.,]\d+)?/g) ?? []).length === 1 ? WEIGHT.exec(weightCell) : null;
       const unitCell = get(c.unit).toLowerCase();
       const unit: WeightUnit | null = w ? (/^k/i.test(w[2]) ? "kg" : "lb") : /^kg|^kilo/.test(unitCell) ? "kg" : /^lb|^pound/.test(unitCell) ? "lb" : headerUnit;
       const value = w ? num(w[1]) : /^\d{1,4}(?:[.,]\d{1,2})?$/.test(weightCell) ? num(weightCell) : null;
@@ -800,6 +823,7 @@ export function parseWorkoutTable(rows: string[][], { fallbackName = null }: { f
   }
   draft.days = draft.days.filter((d) => d.exercises.length > 0);
   if (draft.days.length === 0) draft.warnings.push("No exercises were found in the table.");
+  if (weeks.size > 1) draft.warnings.push(`This table has ${weeks.size} different weeks, and weeks aren't kept apart here: days with the same name that follow each other were joined, and the others are listed one after another. Check each day, and remove the weeks you don't want.`);
   if (unitless) draft.warnings.push(`${unitless} weight or rest value${unitless === 1 ? " has" : "s have"} no unit, so ${unitless === 1 ? "it was" : "they were"} left empty and kept in the notes.`);
   return draft;
 }

@@ -10,7 +10,7 @@ import { customPreview, enteredIssues, formFromCustom, isPackagedRecord, keptFro
 import { describeIssue, hasSevere } from "@/lib/food/consistency";
 import { correctionOf, offProductUrl } from "@/lib/food/correction";
 import {
-  CANT_VERIFY_TEXT, CHECKED_AGAINST_LABEL_TEXT, clearDraft, emptyDraft, FORM_FIELD_IDS, formFromDraft, formMark, formMarkText, hiddenFromForm, loadDraft, parseCarriedQuantity, barcodeDraftKey, PHOTO_OPTION_TEXT, recordKey, saveDraft, typeInForm,
+  CANT_VERIFY_TEXT, CHECKED_AGAINST_LABEL_TEXT, clearDraft, emptyDraft, FORM_FIELD_IDS, formFromDraft, formMark, formMarkText, hiddenFromForm, loadDraft, parseCarriedQuantity, barcodeDraftKey, PHOTO_OPTION_TEXT, recordKey, saveDraft, typeInForm, unitInForm,
   type CorrectionDraft, type FormMark,
 } from "@/lib/food/correction-draft";
 import { Button, buttonClass, Card, ErrorText, Field, Input, Select, Textarea, cx } from "@/components/ui";
@@ -48,8 +48,10 @@ function RecordFacts({ food }: { food: { source: RecordSource; dataType: string 
 const scanHref = (food: Pick<FoodDto, "source" | "sourceId">, date: string, meal: MealType, qty: string | null) =>
   `/nutrition/scan?${new URLSearchParams({ correct: recordKey(food), date, meal, ...(qty ? { qty } : {}) })}`;
 
-export function FoodSearch({ date, today, initialMeal, embedded, labelScanning = false, openFood = null, correctFood = null, carriedQuantity = null, openProblem = null, createBarcode = null }: {
+export function FoodSearch({ date, today, initialMeal, embedded, labelScanning = false, openFood = null, correctFood = null, carriedQuantity = null, openProblem = null, createBarcode = null, photoIdentification = null }: {
   date: string;
+  /** Offer identifying foods in a photo, for this day. Its meal is filled in only if it was asked for, or chosen here. */
+  photoIdentification?: { mealAsked: boolean } | null;
   /** Whether the deferred label reader is set up here (CR-0014: its links are hidden otherwise). */
   labelScanning?: boolean;
   today: string;
@@ -75,6 +77,7 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   // Errors from choosing a food, separate from the search's own state.
   const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [selected, setSelected] = useState<FoodDto | null>(null);
   const [resolving, setResolving] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -90,6 +93,7 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
   // CR-0020 (D3): the person's own food they just deleted, by name.
   const [deleted, setDeleted] = useState<string | null>(null);
   const [meal, setMeal] = useState<MealType>(initialMeal);
+  const [mealChosen, setMealChosen] = useState(photoIdentification?.mealAsked ?? false);
   const [added, setAdded] = useState<{ name: string; kcal: number | null; meal: MealType }[]>([]);
   // CR-0023 (F-c3, owner F-4): the number of servings chosen on a record's sheet before correcting it, and the food whose
   // amount step then opens with it. The person can still change it there; nothing is logged until they press Add.
@@ -99,6 +103,9 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
   const picking = useRef(false);
   // A result is disabled while its record loads, which drops focus before the sheet opens, so it's remembered here.
   const pickedRow = useRef<HTMLElement | null>(null);
+  // Another sheet opened while a chosen result was loading is the person's later choice, so the result doesn't replace it.
+  const sheetOpen = useRef(false);
+  useEffect(() => { sheetOpen.current = Boolean(selected || scanning || creating || editingFood || reporting); });
 
   useEffect(() => {
     api<{ foods: FoodDto[] }>("GET", "/api/foods/recent").then((r) => setRecent(r.foods)).catch(() => setRecent([]));
@@ -173,6 +180,7 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
       const r = item.foodId && item.source === "CUSTOM"
         ? await api<{ food: FoodDto }>("GET", `/api/foods/${item.foodId}`)
         : await api<{ food: FoodDto }>("POST", "/api/foods/resolve", { source: item.source, sourceId: item.sourceId });
+      if (sheetOpen.current) return;
       if (hasNoNutrition(r.food.per100)) setError(`${r.food.name} has no nutrition data to log.`);
       else setSelected(r.food);
     } catch (e) {
@@ -181,6 +189,15 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
       picking.current = false;
       setResolving(null);
     }
+  }
+
+  /** The person's own foods in the results on screen, after making or editing one. No provider is searched. */
+  function refreshOwn() {
+    const shown = data;
+    if (!shown || !shown.sources.includes("CUSTOM")) return;
+    api<SearchResponse>("GET", searchPath(shown.query, "CUSTOM"))
+      .then((r) => setData((d) => (d === shown ? { ...d, results: { ...d.results, CUSTOM: r.results.CUSTOM } } : d)))
+      .catch(() => { /* the results stay as they were */ });
   }
 
   useEffect(() => {
@@ -273,6 +290,11 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
                 : `${SOURCE_LABEL[e.source]} (${SOURCE_NOTE[e.source]}) couldn't be searched: ${e.message}`}
             </p>
           ))}
+          {/* An answer that came back without a source isn't asked again by itself, so it can be asked for here. */}
+          {(view.state === "results" || view.state === "empty") && view.unavailable.some((e) => e.kind !== "user_rate_limited") && (
+            <Button variant="secondary" size="sm" className="mb-3" disabled={retrying} data-testid="food-source-retry"
+              onClick={async () => { setRetrying(true); await search(q, filter); setRetrying(false); }}>{retrying ? "Searching…" : "Search again"}</Button>
+          )}
           {view.state === "empty" && (
             <Card className="p-6 text-center" data-testid="food-empty" data-kind={view.kind}>
               <p className="font-semibold">{view.title}</p>
@@ -345,16 +367,16 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
       )}
 
       {selected && (
-        <AddSheet food={selected} date={date} meal={meal} requireQuantity={Boolean(embedded)} onClose={() => setSelected(null)}
+        <AddSheet key={selected.id} food={selected} date={date} meal={meal} requireQuantity={Boolean(embedded)} onClose={() => setSelected(null)}
           labelScanning={labelScanning && !embedded} initialQuantity={sheetQuantity?.id === selected.id ? sheetQuantity.qty : null}
           onCorrect={(qty) => { setCorrectionQuantity(qty); setCreateFrom(selected); setSelected(null); setCreating(true); }}
           onReport={() => { setReporting(selected); setSelected(null); }}
           onEdit={() => { setEditingFood(selected); setSelected(null); }}
-          onAdded={(name, kcal, m) => { if (embedded) { embedded.onLogged(m, selected); return; } setAdded((a) => [...a, { name, kcal, meal: m }]); setMeal(m); setSelected(null); setRecent((r) => (r && !r.some((x) => x.id === selected.id) ? [selected, ...r] : r)); }} />
+          onAdded={(name, kcal, m) => { if (embedded) { embedded.onLogged(m, selected); return; } setAdded((a) => [...a, { name, kcal, meal: m }]); setMeal(m); setMealChosen(true); setSelected(null); setRecent((r) => (r && !r.some((x) => x.id === selected.id) ? [selected, ...r] : r)); }} />
       )}
       {scanning && (
         <Sheet open title="Scan barcode" onClose={() => setScanning(false)}>
-          <BarcodeScan labelScanning={labelScanning} photoHref={labelScanning && !embedded ? (code) => `/nutrition/scan?${new URLSearchParams({ barcode: code, date, meal })}` : undefined} onClose={() => setScanning(false)} onConfirm={(f) => { setScanning(false); setSelected(f); }} onCreate={(code) => { setScanning(false); setCreateCode(code); setCreating(true); }} onSearch={(query) => { setScanning(false); setQ(query); }} />
+          <BarcodeScan labelScanning={labelScanning} labelHref={`/nutrition/scan?${new URLSearchParams({ date, meal })}`} photoHref={labelScanning && !embedded ? (code) => `/nutrition/scan?${new URLSearchParams({ barcode: code, date, meal })}` : undefined} onClose={() => setScanning(false)} onConfirm={(f) => { setScanning(false); setSelected(f); }} onCreate={(code) => { setScanning(false); setCreateCode(code); setCreating(true); }} onSearch={(query) => { setScanning(false); setQ(query); }} />
         </Sheet>
       )}
       {(creating || editingFood) && (
@@ -367,8 +389,9 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
             setSheetQuantity(log && createFrom && correctionQuantity ? { id: f.id, qty: correctionQuantity } : null);
             setCreateFrom(null); setCorrectionQuantity(null);
             if (log) setSelected(f);
+            refreshOwn();
           }}
-          onEdited={(f) => { setEditingFood(null); setRecent((r) => r?.map((x) => (x.id === f.id ? f : x)) ?? r); setSelected(f); }}
+          onEdited={(f) => { setEditingFood(null); setRecent((r) => r?.map((x) => (x.id === f.id ? f : x)) ?? r); setSelected(f); refreshOwn(); }}
           onDeleted={(f) => {
             setEditingFood(null);
             setRecent((r) => r?.filter((x) => x.id !== f.id) ?? r);
@@ -385,9 +408,10 @@ export function FoodSearch({ date, today, initialMeal, embedded, labelScanning =
           <div className="fixed inset-x-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur-xl lg:static lg:mt-4 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none" data-testid="add-food-actions">
             <div className="mx-auto flex max-w-xl gap-2 md:max-w-3xl">
               <Button size="lg" className="flex-1" onClick={() => setScanning(true)} data-testid="scan-barcode"><BarcodeIcon width={20} height={20} aria-hidden />Scan barcode</Button>
-              {labelScanning && <Link href="/nutrition/scan" className={buttonClass("secondary", "lg", "flex-1")} data-testid="scan-label"><LabelIcon width={20} height={20} aria-hidden />Scan label</Link>}
+              {labelScanning && <Link href={`/nutrition/scan?${new URLSearchParams({ date, meal })}`} className={buttonClass("secondary", "lg", "flex-1")} data-testid="scan-label"><LabelIcon width={20} height={20} aria-hidden />Scan label</Link>}
             </div>
           </div>
+          {photoIdentification && <div className="mt-2 text-center"><Link href={`/nutrition/meal?${new URLSearchParams({ date, ...(mealChosen ? { meal } : {}) })}`} className={buttonClass("secondary")} data-testid="identify-photo">Identify foods in a photo</Link></div>}
         </>
       )}
     </div>
@@ -447,7 +471,11 @@ function AddSheet({ food: opened, date, meal, requireQuantity, onClose, onAdded,
         // Nothing was saved. Show the food as it is now, say what changed, keep the meal and amount, and wait for Add.
         const { changes, servingGone } = describeFoodChange(food, current, servingId);
         setFood(current);
-        if (servingGone) {
+        if (current.basisUnit !== food.basisUnit && (servingGone || servingId === null)) {
+          // Grams are never read as millilitres, so the amount is asked for again.
+          setServingId(null);
+          setQuantity("");
+        } else if (servingGone) {
           // The amount they chose stays the same, now in grams (or ml), rather than the number becoming grams.
           const was = food.servings.find((x) => x.id === servingId);
           setServingId(null);
@@ -549,6 +577,8 @@ function AddSheet({ food: opened, date, meal, requireQuantity, onClose, onAdded,
 type FoodFormMode = { kind: "new"; initialName: string } | { kind: "correct"; from: FoodDto } | { kind: "edit"; food: FoodDto };
 
 const blankForm = (initialName: string): OwnVersionForm => ({ name: /^\d+$/.test(initialName) ? "" : initialName, brand: "", barcode: /^\d{6,14}$/.test(initialName) ? initialName : "", basisUnit: "G", servingLabel: "1 serving", servingAmount: "", kcal: "", protein: "", carbs: "", fat: "", fiber: "", perContainer: "" });
+/** A new food's form opens in the unit its draft's serving size has: a label read as 250 ml opens as millilitres. */
+const blankForNewCode = (code: string, draft: CorrectionDraft | null): OwnVersionForm => ({ ...blankForm(code), basisUnit: draft?.fields.servingUnit?.value === "ML" ? "ML" : "G" });
 const sourceTitle = (f: Pick<FoodDto, "source" | "sourceId">) => (f.source === "USDA" ? `USDA FoodData Central #${f.sourceId}` : f.source === "OPEN_FOOD_FACTS" ? `Open Food Facts · ${f.sourceId}` : "your food");
 
 /** The fields of the food form that carry a mark saying where their value came from (CR-0023, F-c12). */
@@ -574,7 +604,7 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
   const draftKey = from ? recordKey(from) : newCode ? barcodeDraftKey(newCode) : null;
   const [draft, setDraft] = useState<CorrectionDraft | null>(() => (draftKey ? loadDraft(draftKey) ?? emptyDraft(draftKey) : null));
   const [opened] = useState(() => (prefilled ? formFromDraft(prefilled, draft) : null));
-  const [v, setV] = useState<OwnVersionForm>(() => (mode.kind === "correct" ? opened?.form ?? prefillFrom(mode.from) : mode.kind === "edit" ? formFromCustom(mode.food) : newCode ? formFromDraft(blankForm(newCode), draft).form : blankForm(mode.initialName)));
+  const [v, setV] = useState<OwnVersionForm>(() => (mode.kind === "correct" ? opened?.form ?? prefillFrom(mode.from) : mode.kind === "edit" ? formFromCustom(mode.food) : newCode ? formFromDraft(blankForNewCode(newCode, draft), draft).form : blankForm(mode.initialName)));
   // CR-0020 (D2): editing, the values shown are the food's, for its own serving size. A new size makes them not apply,
   // as for a corrected version: each one the person hasn't typed is cleared, and comes back if the size is changed back.
   const editBaseline = useMemo(() => (mode.kind === "edit" && base ? formFromCustom(base) : null), [mode.kind, base]);
@@ -587,7 +617,7 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
   const saving = useRef(false);
   // The nutrients the person has typed themselves (product review): only those survive a change of serving size.
   // CR-0023: a correction's draft values (typed earlier, or read from a photo) count too: they aren't the record's.
-  const [typed, setTyped] = useState<ReadonlySet<NutrientField>>(() => opened?.typed ?? (newCode ? formFromDraft(blankForm(newCode), draft).typed : new Set()));
+  const [typed, setTyped] = useState<ReadonlySet<NutrientField>>(() => opened?.typed ?? (newCode ? formFromDraft(blankForNewCode(newCode, draft), draft).typed : new Set()));
   // CR-0023 (F-c12): the fields changed in this form, so an untouched value never passes as the person's.
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   // A severe contradiction in what's entered needs the person's say-so (it's flagged, never refused): bound to the values.
@@ -602,6 +632,13 @@ function CustomFoodSheet({ mode, context, onClose, onCreated, onEdited, onDelete
       setDraft((d) => {
         const next = typeInForm(d ?? emptyDraft(draftKey), k, value, v.basisUnit);
         saveDraft(next); // kept for the photo review of the same record; fails soft
+        return next;
+      });
+    }
+    if (draftKey && k === "basisUnit") {
+      setDraft((d) => {
+        const next = unitInForm(d ?? emptyDraft(draftKey), value as "G" | "ML");
+        saveDraft(next);
         return next;
       });
     }
@@ -876,8 +913,12 @@ function ReportSheet({ food, onClose }: { food: FoodDto; onClose: () => void }) 
   const shown = `per 100 ${u}: ${fmtKcal(p.kcal)} kcal, protein ${fmtG(p.protein)} g, carbs ${fmtG(p.carbs)} g, fat ${fmtG(p.fat)} g, fiber ${fmtG(p.fiber)} g`;
   const context = `${food.name}${food.brand ? ` (${food.brand})` : ""}, ${sourceTitle(food)}. Shown ${shown}.${issues.length ? ` App's check: ${describeIssue(issues[0], `per 100 ${u}`)}` : ""}`;
   const offPage = offProductUrl(food);
+  // Two quick taps can both land before the button is disabled: only the first sends a report.
+  const sending = useRef(false);
   async function send() {
     if (text.trim().length < 10) return setError("Say what's wrong in a few words (at least 10 characters), for example what the label says.");
+    if (sending.current || sent) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -886,6 +927,7 @@ function ReportSheet({ food, onClose }: { food: FoodDto; onClose: () => void }) 
     } catch (e) {
       setError(saveFailureMessage(e));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }

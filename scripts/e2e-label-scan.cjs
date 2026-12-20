@@ -446,11 +446,42 @@ async function reviewFlows({ name, page, scanPage, pick, toReview, useThis, file
   assert.deepEqual(entryWrites, [], "saving a food never tries to log it");
   await page.getByRole("link", { name: "Add to diary" }).click();
   await page.waitForURL("**/nutrition/add**");
+  // It opens the amount step for the saved food, on the day and meal the scan came from. Nothing is logged by opening it.
+  assert.match(page.url(), /[?&]open=[A-Za-z0-9_-]+/, "Add to diary opens the saved food");
+  await page.getByRole("dialog").getByText(/Rolled Oats/).first().waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(await diaryCount(), 0, "opening the amount step logs nothing");
   await page.getByLabel("Search foods").fill("Rolled");
   await page.getByRole("button", { name: /Rolled Oats/ }).first().waitFor();
   // The label scan is in the Add food action bar, next to Scan barcode.
-  assert.equal(await page.getByTestId("scan-label").getAttribute("href"), "/nutrition/scan");
   await page.getByRole("link", { name: "Scan label", exact: true }).waitFor();
+  // QA17-13: it keeps the day and meal being added to, through the scan and back.
+  const dinner = { date: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10), meal: "DINNER" };
+  const keeps = (href) => { const q = new URL(href, BASE).searchParams; return { date: q.get("date"), meal: q.get("meal") }; };
+  await page.goto(`${BASE}/nutrition/add?${new URLSearchParams(dinner)}`);
+  const scanHref = await page.getByTestId("scan-label").getAttribute("href");
+  assert.ok(scanHref.startsWith("/nutrition/scan?"));
+  assert.deepEqual(keeps(scanHref), dinner);
+  await page.goto(`${BASE}${scanHref}`);
+  assert.deepEqual(keeps(await page.locator("a[href^='/nutrition/add?']").first().getAttribute("href")), dinner);
+  // NUT-AUD-3: saved from there, "Add to diary" opens that food's amount step on that day and meal. Opening logs nothing.
+  await stub.scenario("good");
+  await pick(files.smallUpright);
+  await toReview();
+  await useThis();
+  await page.getByTestId("scan-result").waitFor();
+  await confirmAndSave();
+  expectedFoods++;
+  await page.getByTestId("saved-add").click();
+  await page.waitForURL("**/nutrition/add**");
+  const opened = new URL(page.url()).searchParams;
+  assert.deepEqual({ date: opened.get("date"), meal: opened.get("meal") }, dinner, "the day and meal it was scanned for");
+  assert.match(opened.get("open") ?? "", /^[A-Za-z0-9_-]+$/, "and the saved food, open");
+  await page.getByRole("dialog").getByText(/Rolled Oats/).first().waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.deepEqual(entryWrites, [], "opening the amount step logs nothing");
   step("food appears in the food workflow, with no diary entry");
 
   // 14. Required values can't be skipped, and an explicit 0 is allowed.

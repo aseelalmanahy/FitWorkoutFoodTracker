@@ -8,7 +8,11 @@ export const DURATION_WEEKS = [4, 6, 8, 12] as const;
 /** The longest period that can be set, so a typo can't make one that never ends. */
 export const MAX_RUN_DAYS = 52 * 7;
 
-export type PlanDay = { templateId: string; name: string; weekdays: number[] };
+/**
+ * `sessionIds`: set only when the workout plan is deleted (QA17-3). Deleting a plan clears its workouts' link to it, so
+ * the period keeps which workouts were done from it, and the report still counts them.
+ */
+export type PlanDay = { templateId: string; name: string; weekdays: number[]; sessionIds?: string[] };
 export type RunStatus = "ACTIVE" | "COMPLETED" | "EARLY" | "ONGOING" | "SWITCHED";
 
 export const STATUS_TEXT: Record<RunStatus, string> = {
@@ -18,6 +22,32 @@ export const STATUS_TEXT: Record<RunStatus, string> = {
   ONGOING: "Changed to ongoing",
   SWITCHED: "Stopped: a program was set as active again",
 };
+
+/**
+ * The status of a period continued as ongoing. Only the program goes on: a period that had reached its end date, by
+ * `until`, was completed, and its report stays (QF-12). One stopped before it is "changed to ongoing".
+ */
+export const continuedStatus = (until: string, end: string): RunStatus => (until < end ? "ONGOING" : "COMPLETED");
+
+/** Which of the period's plan days a workout was done from: its plan, or, once that's deleted, what was kept of it. */
+export const planDayOf = (plan: PlanDay[], s: { id: string; templateId: string | null }) =>
+  (s.templateId ? plan.find((p) => p.templateId === s.templateId) : plan.find((p) => p.sessionIds?.includes(s.id)))?.templateId ?? null;
+
+/**
+ * One entry per workout and context (an exercise, on a machine or not): the same exercise twice in a workout, as after
+ * a swap and back, is one performance, so a workout is never compared with itself.
+ */
+export function bestByWorkout<E extends { exerciseId: string; sets: { reps: number; weightKg: number; isWarmup: boolean }[] }>(exercises: E[], keyOf: (e: E) => string) {
+  const merged = new Map<string, { exercise: E; sets: E["sets"] }>();
+  for (const e of exercises) {
+    const k = keyOf(e), m = merged.get(k);
+    merged.set(k, m ? { ...m, sets: [...m.sets, ...e.sets] } : { exercise: e, sets: e.sets });
+  }
+  return [...merged].flatMap(([key, m]) => { const best = bestSet(m.sets); return best ? [{ key, exercise: m.exercise, best }] : []; });
+}
+
+/** An extension counts from today once the end date has passed, as a new end date can't be in the past. */
+export const extendedEnd = (end: string, today: string, weeks: number) => addDays(end > today ? end : today, weeks * 7);
 
 /** Days from a to b (b − a). */
 export const daysBetween = (a: string, b: string) => Math.round((fromIsoDate(b).getTime() - fromIsoDate(a).getTime()) / 86400000);

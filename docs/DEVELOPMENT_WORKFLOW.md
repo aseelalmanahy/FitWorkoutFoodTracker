@@ -64,6 +64,8 @@ Each phase's report has a section titled **UI DEMONSTRATION AND USER ACCEPTANCE*
 
 **A phase is never marked OWNER ACCEPTED until the owner explicitly approves it.** Don't say the application is running unless it's been checked, and say so if its server has stopped.
 
+**Since CR-0036 (2026-12-16), the demo account is retired.** Demonstrations use the two permanent accounts on `fitdb_test`, `me@fit.test` and `wife@fit.test`. Their data is the owner's: a phase never adds to it or changes it without the owner's approval. No script makes a third. What follows is how it worked before.
+
 **The demo account is reused, and never replaced.** Each phase extends `scripts/lib/demo-account-data.cjs` and `docs/MANUAL_UI_TESTING_GUIDE.md` for what it adds, keeps earlier data and the same password, and creates no duplicates. Populating is idempotent, adds only that account's rows, and runs on `fitdb_test` only. The password stays in the Git-ignored `demo-account.local.md`.
 
 ## When this applies
@@ -86,3 +88,13 @@ Each phase's report has a section titled **UI DEMONSTRATION AND USER ACCEPTANCE*
 - No paid AI requests or live third-party calls in tests, unless explicitly approved.
 - No migrations, or work on personal databases, without explicit approval.
 - Testing never relaxes a safety rule to get a result.
+
+## Testing policy (owner, 2026-12-19)
+
+**Targeted testing during development. Full regression at the merge or release gate.** This wins over anything earlier here that asks for more.
+
+- **Bug fix:** the unit tests directly related to the change, the relevant integration and E2E tests, and the type check when TypeScript changed. Not the entire suite.
+- **Feature:** tests of the feature and of directly affected dependencies or shared components, and targeted browser tests when the UI changes.
+- **Full regression** only for an approved merge into `main`, a release candidate, or when the owner asks.
+- **Broader testing** is justified for authentication or authorization, schema or migrations, infrastructure shared by several features, critical financial, workout or nutrition data, and security. Explain the extra scope before running it, and choose the smallest set of suites that covers the risk.
+- **Report** for every change: the tests selected and why; passed, failed and skipped counts; tests not run; remaining risks. Targeted testing is never described as full regression.

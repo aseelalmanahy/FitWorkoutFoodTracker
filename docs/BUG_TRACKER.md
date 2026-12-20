@@ -691,3 +691,302 @@ The Improved/Down/Matched/Baseline badges and the Exercise progress cards are un
 | CR22-R2 | Low (independent review, pre-existing) | `ABBREVIATIONS["constructor"]` read the object prototype, so a plan or search word "constructor" would throw | **FIXED.** Own keys only (`expansionOf`); unit test |
 | CR22-R3 | Low (found by the expanded library) | Picker search "RDL" also listed Forward Lunge ("fo-rdl-unge"), and listed Dumbbell RDL before Romanian Deadlift | **FIXED.** Abbreviations never match inside words; an alias's exercises keep its own order; unit tests |
 | CR22-T1 | Test only | e2e-gyms clicked the dialog's "Close" by partial name, which now also matched "Close-Grip Bench Press" | **FIXED.** Exact name, in e2e-gyms and e2e-hardening |
+
+## CR-0036 (2026-12-16): QA defects on main `c2ac637`
+
+Not committed, and not owner-accepted, when this was written. Steps to try them: [MANUAL_UI_TESTING_GUIDE.md](MANUAL_UI_TESTING_GUIDE.md), CR-0036.
+
+| ID | Severity | Finding and root cause | Status |
+|---|---|---|---|
+| CR36-1 | High (wrong data saved) | **A workout left open was saved as "576h 0m".** `finishSession` always saved "now" as the end, and the week's total added it | **FIXED / PENDING REVIEW.** A workout open over 12 hours, or with nothing logged for over 4, isn't finished until the person says when it ended, or that they don't know (saved with no end). The start never changes. One rule, `src/lib/workout-time.ts`, for the server and every screen; a saved length over 24 hours shows as not recorded |
+| CR36-2 | High | **Two devices could start two workouts.** `POST /api/sessions` looked for an open workout outside any transaction, and none of its three ways of creating one held a lock | **FIXED / PENDING REVIEW.** `src/lib/server/start-workout.ts` is the only place one is created: it locks the person's row and looks again in the same transaction. 30 requests at once, every way of starting: one workout |
+| CR36-3 | Medium | Packaged foods showed "xx:Topco". Open Food Facts' search now puts a language code before every brand | **FIXED / PENDING REVIEW.** Only the code is removed. A brand the provider gives as a slug ("xx:lay-s") shows as "lay-s", as its real spelling isn't in the answer |
+| CR36-4 | Medium (tooling) | `npm run local` refused to start without the retired demo account. `demo-account.cjs --populate` and `qa-phone-preview.cjs --create-account` could leave a third account | **FIXED / PENDING REVIEW.** The launcher checks for the two permanent accounts, and neither script makes one |
+| CR36-5 | Dependencies | 5 advisories (4 high, 1 moderate): `next`, `effect` with the two Prisma packages above it, `tar` | **4 FIXED**: next 15.5.31, effect 3.22.6. **`tar` REMAINS**: every full fix is in its next major version. Only onnxruntime-node's install script uses it, for a GPU download the image skips; the running app never loads it |
+| CR36-6 | Medium (data integrity) | **A finished workout can still be changed.** Logging a set, gyms, machines and swaps check that the workout is in progress. These don't: adding, changing, reordering or removing an exercise (`POST /api/sessions/[id]/exercises`, `PATCH` and `DELETE .../[seId]`), and changing or deleting a set (`PATCH` and `DELETE .../sets/[setId]`). The workout screen calls these, so a second device left open on a workout finished elsewhere can change its history and records. Only the person's own workouts. First reported as "exercises can be added", Low; found wider on 2026-12-16 by reading the code | **OPEN. The next data-integrity fix (owner).** Not started. Likely fix: the same lock and status check that logging a set uses, in all five |
+| CR36-7 | Dependencies (development only) | `vite` 8.3.5, through `vitest`: a **critical** advisory that first appeared in `npm audit` later on 2026-12-16 (GHSA-p4f5-76q4-ffq7, a development server open to the network can be made to run code). Not in `npm audit --omit=dev`. This project starts no Vite server: the app runs on Next.js, and the tests use `vitest run` | **FIXED (owner approved, 2026-12-16).** 8.3.7, with the `rolldown` 1.2.19 it needs; nothing else changed. `npm audit` and `npm audit --omit=dev` now list only `tar` |
+| CR36-8 | Info (test data) | The guarded suites left 6 more shared foods in `fitdb_test` than the backup from before this work has (174 → 180): three named "Shared food ...", three "Generated ...". Each complete guarded run adds two. They also deleted and recreated their own copies of three others (Nutella, Cola Zero, chicken breast). All come from the tests' fake food service, belong to no account, and are in no diary. Food search leaves out rows from that service | **KEPT.** Nothing was deleted |
+| CR36-9 | Low (tests only) | **`profile-minimization-e2e` and `production-security-e2e` failed now and then**, on the original code too (5 of 8 and 1 of 8 rounds). The tests didn't wait: for their own record of a save; for the app's refresh after a save, before leaving or reloading (Firefox: "NS_BINDING_ABORTED", "Error in input stream"); or for Add food's recent foods (WebKit) | **FIXED / PENDING REVIEW.** They wait now (`scripts/lib/e2e-settled.cjs`), and no error is ignored. "Error in input stream", leaving straight after a save, on the original app: 12 of 300 without the wait, 0 of 450 with it. Final rounds: 12 of 12 and 40 of 40. A first version of the wait was itself faulty and timed out in 17 of 21 runs; corrected |
+
+## QA-1217 (2026-12-17): whole-app bug hunt on `c2ac637`
+
+Nothing was fixed. **Live** = reproduced in the running app (production build, stubbed food services, a throwaway account since deleted). **Run** = the real function was run. **Read** = found by reading the code, not reproduced. The uncommitted CR-0036 work doesn't touch these, except that its own items (CR36-1 to CR36-9) are left out here.
+
+| ID | Severity | Finding | Where | Evidence |
+|---|---|---|---|---|
+| QA17-1 | High | Changing the weekdays of an active timed program ends its period, with no warning: the form starts on "Ongoing", and every activation marks the running period SWITCHED | `activate-program.tsx:32`, `program-runs.ts:34` | Live |
+| QA17-2 | High | Deleting the active program strands its running period: still ACTIVE, absent from the reports list, and its report is a 404 | `programs.ts:66`, `program-runs.ts:47,135` | Live |
+| QA17-3 | High | Deleting a plan removes its finished workouts from period reports (2 done, 100% became 1 done, 0%) | `program-runs.ts:57`, `schema.prisma` (SetNull) | Live |
+| QA17-4 | High | A weight with two decimals is rounded when the suggestion is accepted: 61.25 kg is logged as 61.3, "Improved", with 3 false PRs ("61.3 kg → 61.3 kg"). 46.25 lb reads as a decrease (Run) | `workout-logger.tsx:623`, `units.ts:18` | Live |
+| QA17-5 | High | The sign-in form has no `method`, so submitting before the scripts load puts the email and password in the URL. The change-password form has the same markup | `auth-form.tsx:36`, `password-controls.tsx:39` | Live (sign-in), Read (change) |
+| QA17-6 | Medium | Any workout finished today hides all of today's scheduled workouts, with no Start. With two scheduled, only the first is ever offered | `dashboard/page.tsx:112` | Live |
+| QA17-7 | Medium | Real labels are refused as "not physically possible": 11 g serving with 11 g carbs (floating point), 13.6 g oil with 14 g fat, 1.9 g gum with 2 g carbs, 1 g fish oil with 1 g fat and 10 kcal (label rounding) | `validation.ts:209`, `nutrition.ts:240` | Live |
+| QA17-8 | Medium | Plan import reads "3x8 - 60 kg" as 8 to 60 reps, with no warning. "1,200 lb" becomes an exercise named "Deadlift 1" at 200 lb | `workout-import/parse.ts:112` | Run |
+| QA17-9 | Medium | Editing a plan rewrites finished workouts: 3/3 "Completed" became 3/4 "In progress" | `exercise-progress.ts:33` | Live |
+| QA17-10 | Medium | Repeating a workout gives a swapped-in exercise the replaced one's weight (Chin-Up @ 45 kg, from Lat Pulldown). WT-04 again by another route. The machine isn't copied either (Read) | `sessions/route.ts:63`; also `start-workout.ts` in CR-0036 | Live |
+| QA17-11 | Medium | Changing the unit of a diary entry before its food has loaded turns 80 g into 80 servings (3,200 g, 16,000 kcal in the preview) | `meal-list.tsx:238` | Live (delayed response) |
+| QA17-12 | Medium | Simultaneous schedule saves can duplicate the week | `api/schedule/route.ts:30` | Live (2 copies) |
+| QA17-13 | Medium | "Scan label" and "Identify foods in a photo" drop the chosen day and meal | `food-search.tsx:388`, `nutrition/add/page.tsx:58`, `label-review.tsx:373` | Read |
+| QA17-14 | Medium | After a password reset, sign-in can stay locked for up to 15 minutes (only with trusted proxies set) | `account/access.ts:141`, `login-throttle.ts:145` | Run (throttle), Read |
+| QA17-15 | Medium | A report counts an exercise done twice in a workout as two sessions, so its strength change is wrong | `program-runs.ts:143` | Run (simulated) |
+| QA17-16 | Medium | Add food left open past midnight logs to the day before | `nutrition/add/page.tsx:42` | Read |
+| QA17-17 | Low | A red "Down" badge shows until the last set of a workout equal to the previous one | `workout-logger.tsx:618` | Live |
+| QA17-18 | Low | Renaming a food's serving to "100 g" always fails with "Already exists" | `foods/custom.ts:138` | Live |
+| QA17-19 | Low | A failed log out goes to the dashboard with no message; still signed in | `account-actions.tsx:35`, `logout-button.tsx:10` | Live |
+| QA17-20 | Low | Amounts under 0.0005 are saved as a 0 g, 0 kcal entry | `nutrition/entries.ts:57` | Live |
+| QA17-21 | Low | A 0-rep set counts towards "7/2 sets" and "Completed", but not in the total (6) | `exercise-progress.ts` | Live |
+| QA17-22 | Low | Null characters in names and notes answer 500 (J-07 is wider than IDs); `GET /api/sessions?limit=-5` answers 500 | `validation.ts`, `api/sessions/route.ts` | Live |
+| QA17-23 | Low | Weeks are a day off in Santiago, Havana and the Azores, in the week the clocks change | `time.ts:51` | Run |
+| QA17-24 | Low | Plain-language gaps: "weightKg: Too big: expected number to be <=1000" for a pound user; "password: Password must be at least 8 characters" at sign-in (Read) | `client/api.ts:44` | Live |
+| QA17-25 | Low | A provider search that failed can't be retried for the same words | `food-search.tsx:127` | Run (check), Read |
+| QA17-26 | Low | Changing unit rounds too coarsely: 3 g becomes 0.01 of a 500 g container, which is 5 g | `portion-editor.tsx` | Run |
+| QA17-27 | Low | "Save and start" with a new gym sticks on "already have a gym" if the start failed | `start-workout-button.tsx:50` | Read |
+| QA17-28 | Low | A set edit that failed still shows the typed value | `workout-logger.tsx:764` | Read |
+| QA17-29 | Low | Heights can show as "5 ft 12 in" | `profile-form.tsx:117` | Run |
+| QA17-30 | Low | An ended program's "+1 wk" can be refused, as it counts from the old end date | `program-run-panel.tsx:46` | Run (dates), Read |
+| QA17-31 | Low | The sets chart says "12 reps or fewer"; the code uses 10 | `exercise-chart.tsx:56`, `overload.ts:35` | Read |
+| QA17-32 | Low | A weight typed in lb is kept as kg if the units change on another device | `weight-log.tsx:31` | Read |
+
+Checks on the same code: type check clean; 3,288 unit tests passed, 26 skipped, 0 failed; 24 pages at two sizes with no browser error or sideways scrolling. The guarded suites weren't run.
+
+### QA-1217 fixes (2026-12-17, uncommitted, branch `claude/strange-blackburn-636b7c`)
+
+**31 of 32 are fixed. QA17-9 is OPEN**: it needs a database change, which needs the owner's approval. Not OWNER ACCEPTED. The evidence is in [QA_TEST_RESULTS.md](QA_TEST_RESULTS.md), QA-1217 fixes.
+
+| ID | Status | What changed |
+|---|---|---|
+| QA17-1 | FIXED | Confirming an active program again keeps its running period by default; ending it is a choice, and says so |
+| QA17-2 | FIXED | Deleting a program ends its running period, with its report kept |
+| QA17-3 | FIXED for plans deleted from now on | The period keeps which workouts were done from a plan when the plan is deleted. Plans deleted before this can't be recovered |
+| QA17-4 | FIXED | An accepted suggestion is saved exactly as stored; quarter-plate weights show both decimals |
+| QA17-5 | FIXED | Every form posts, so nothing typed can reach the address |
+| QA17-6 | FIXED | Today shows each scheduled workout still to do, each with Start |
+| QA17-7 | FIXED | Label rounding is allowed for at the label's own serving size only; impossible values are still refused |
+| QA17-8 | FIXED | "3x8 - 60 kg" is 8 reps at 60 kg; "1,200 lb" is 1200 lb. "3 x 8-10 kg" stays 8 to 10 reps |
+| QA17-9 | **OPEN** | Finished workouts don't store their target sets, so editing the plan still changes them. Proposed: a nullable target-sets column on a workout's exercise |
+| QA17-10 | FIXED here | A repeat keeps what an exercise was swapped in for, and its machine at the same gym. **The uncommitted CR-0036 `start-workout.ts` has the same bug and needs `repeatRows` when the two are combined** |
+| QA17-11 | FIXED | A unit chosen before the food loads stays chosen |
+| QA17-12 | FIXED | One schedule save at a time per person |
+| QA17-13 | FIXED | The day and meal are kept through label and photo scanning |
+| QA17-14 | FIXED | A password reset clears the failed tries |
+| QA17-15 | FIXED | One performance per exercise and machine in a workout |
+| QA17-16 | FIXED | Add food, Nutrition and the photo page refresh once the day changes |
+| QA17-17 to QA17-32 | FIXED | As each finding describes |
+
+### QA-1217 final scope (2026-12-17): Principal Architect decisions A to E
+
+Uncommitted, on `claude/strange-blackburn-636b7c`; decision C only in the combined QA-1217 + CR-0036 copy, as its code exists only in CR-0036. Not OWNER ACCEPTED. This supersedes the "QA17-9 OPEN" line above, which was true when written.
+
+| ID | Status | What changed |
+|---|---|---|
+| QA17-9 | **FIXED** (migration on `fitdb_test` only, approved) | `SessionExercise.targetSets` (nullable) is recorded when a workout starts from a plan, and only that is read afterwards. 8 rows were filled from the workout's own plan link; 300 older ones stay null |
+| A (QA17-9 follow-up) | **FIXED** | An exercise with no recorded target is never "Completed": it shows **Target not recorded**, and isn't counted in "X of Y exercises completed"; the summary counts it apart ("1 of 1 performed, target not recorded"). In a workout in progress it reads "Logged, no target" |
+| CR36-6 | **FIXED** | Adding, removing, reordering exercises, their notes and rest, changing or deleting sets, renaming and the workout's notes all hold the workout's row from the status check to the commit, like logging a set and finishing. A finished workout answers 409 with `{ finished: true }`; someone else's stays 404. The workout screen then says it's already finished and links to it. Discard from the workout screen is refused once it's finished; Delete in History is unchanged |
+| C1 (CR-0036) | **FIXED** in the combined copy | The time offered as "when I logged the last set" comes from the sets there are, on the server's clock; a deleted set never counts. The server refuses that choice (409, asked again) if the last set changed meanwhile, e.g. deleted on another device |
+| C2 (CR-0036) | **FIXED** in the combined copy | Finishing has a 20 s deadline (also on browsers without `AbortSignal.timeout`), then a 10 s check of what the server has. The dialog is always usable again, says whether the workout was finished, and a retry after an unclear answer checks first, so nothing is sent twice |
+| QA17-7 | **FIXED again** (the first fix allowed 1.4 g of fat in a 1 g serving) | A printed value is refused when even the least amount that rounds to it can't fit in the serving: the FDA's steps (5 kcal to 50, then 10; fat by 0.5 g under 5 g; other grams by 1 g), plus 1 kcal, 0.1 and 0.01 for other labels and converted sizes. The macros' sum the same way |
+| Repeat targets | **FIXED** | Repeating a workout copies the target sets it recorded (null stays null). Starting from a plan uses the plan as it is now. The workout screen shows reps and weight to aim for only while the plan still has the very entry the row came from |
+| D1 to D4 | **BACKLOG** (no schema change in QA-1217) | Goal weight, program membership, time zone, and gym and machine names are read as they are now in history and reports. One item each in [DECISION_REGISTER.md](DECISION_REGISTER.md) §7 |
+| QA17F-1 | FIXED while testing | The first version of C1 cleared an old "last set" choice in a deferred effect, which could also clear a new choice made right after. Caught by the WebKit browser test; nothing wrong was ever saved, as the server check refused it. Now the choice is tied to the set time it was made for |
+
+## Nutrition tab audit (2026-12-18)
+
+The whole Nutrition tab was reviewed: its pages, components, nutrition APIs and the food lookup layer. Every finding below was traced in the code; the ones marked FIXED were fixed on `claude/quizzical-ishizaka-c7dce3`. Not owner-accepted.
+
+| ID | Severity | Problem | Status |
+|---|---|---|---|
+| NUT-AUD-1 | **High** | Entry editor: switching the unit before the food's servings had loaded (a slow network) converted the quantity, then the late answer switched the unit back and kept the converted number. Saving turned 2 × 30 g into 60 servings (1,800 g) | **FIXED.** A late answer keeps the unit the person chose; it only refreshes the list |
+| NUT-AUD-2 | Medium | "Identify foods in a photo" from the Add page of an earlier day logged the foods on today | **FIXED.** The day goes with the link and is checked on the server (the Add page's rule); the page says which day when it isn't today |
+| NUT-AUD-3 | Medium | Plain label scan (from Add food, or the barcode scanner's "Scan the nutrition label"): "Add to diary" opened today's Breakfast with an empty search, so the saved food had to be found again and could land on the wrong day | **FIXED.** The scan keeps the day and meal; "Add to diary" opens the saved food's amount step there (opening it logs nothing) |
+| NUT-AUD-4 | Medium | History: the averages included days whose totals were partial (some foods don't report a value) with no mark, so they read as complete and too low | **FIXED.** Such averages are marked "*", with a note that the real average may be higher; unit test |
+| NUT-AUD-5 | Medium | A barcode valid both as EAN-8 and as UPC-E (about half of UPC-E codes, e.g. 01234565) was read only as EAN-8, so its UPC-A / EAN-13 records and the person's own food saved under the 12 digits were never matched, and every scan asked the provider again | **FIXED.** Such a code is looked up under both readings; `sameGtin` agrees; unit tests |
+| NUT-AUD-6 | Medium | A positive quantity below 0.001 (e.g. 0.0004) passed validation, was stored as 0, and made an entry of nothing that counted as a logged day | **FIXED.** Refused with 400 |
+| NUT-AUD-7 | Low | The entry editor's Delete used the browser's `confirm()` (no amount or kcal; blocked in some in-app browsers), unlike the row's Delete, despite the comment promising the same confirmation | **FIXED.** It opens the same confirmation sheet; e2e-nutrition updated |
+| NUT-AUD-8 | Low | The calendar on the Nutrition date bar kept the first day chosen after the ‹ › arrows, and ignored DateNav's base path | **FIXED** |
+| NUT-AUD-9 | Low | "Report incorrect nutrition": a quick double tap could send two reports | **FIXED.** One send at a time |
+| NUT-AUD-10 | Low | Macro progress bars had no `aria-valuemin`, and the value could exceed `aria-valuemax` when over target | **FIXED.** A valid range and a spoken value ("120 of 170 g, …") |
+| NUT-AUD-11 | Low | History's arrows were announced as "Previous/Next week" on a custom range | **FIXED** |
+| NUT-AUD-12 | Low | The history API allowed 90 days, the history page 92 | **FIXED.** Both use `MAX_RANGE_DAYS` |
+| NUT-AUD-13 | Low | Barcode resolver (flag on): an unexpected error (e.g. the database) put its own text, which can name hosts and files, into a 200 response | **FIXED.** A fixed message |
+| NUT-AUD-14 | Low | A junk Open Food Facts id refused before any request was still added to the shared "not found" cache, so many could push out real entries | **FIXED.** Only codes the provider could have been asked about are remembered |
+| NUT-AUD-15 | Low | A barcode typed in search was sent to Open Food Facts without its check digit being checked | **FIXED.** A mistyped code isn't sent (the barcode route's rule) |
+| NUT-AUD-O1 | Low | Retrying a create with an old idempotency key after deleting the entry brings it back | **OPEN.** Depends on client retry timing; not reproduced |
+| NUT-AUD-O2 | Low | Target Set and Stop arriving at the same moment can compute from a stale row (no transaction) | **OPEN.** Rare; needs a transaction or row lock |
+| NUT-AUD-O3 | Low | Stop doesn't end today's target when the latest row is dated tomorrow after a time-zone change | **OPEN.** Rare |
+| NUT-AUD-O4 | Low | A 409 "food changed" can list no change (brand, barcode or serving-label edits) | **OPEN** |
+| NUT-AUD-O5 | Low | Open Food Facts may store one product under two code forms, so the older row is refetched on each lookup | **OPEN.** Needs the canonical GTIN column (Food V2.6.1 Stage 2) |
+| NUT-AUD-O6 | Low | Meal and label photo pickers: a second photo chosen while the first is decoding can be replaced by the first | **OPEN** |
+| NUT-AUD-O7 | Low | `GET /api/foods` lists seeded demo foods that edit and delete refuse. API only; no screen uses the list | **OPEN** |
+### Nutrition audit integration (2026-12-18): on the final QA-1217 + CR-0036 build
+
+The 15 NUT-AUD fixes were combined with the final QA-1217 + CR-0036 build (the saved patch, sha256 `88ce8410…a35a`, reproduced byte for byte) in worktree `claude/cool-hermann-c74964`. Uncommitted, not merged, not deployed, not OWNER ACCEPTED. The audit's rows above are left as written; this section updates them.
+
+**Overlaps with QA-1217, resolved by keeping the QA-1217 version (already browser-tested on the combined build):**
+
+| Audit fix | Same defect in QA-1217 | Resolution |
+|---|---|---|
+| NUT-AUD-1 (unit switched before the servings loaded) | QA17-11 | QA-1217's `addChoices` kept. Both fixes keep a unit chosen before the food loads; the audit's `servingTouched` ref was dropped as unused. Its Delete-sheet change (NUT-AUD-7) in the same file is kept |
+| NUT-AUD-2 (photo identification from an earlier day logs on today) | QA17-13 | QA-1217's version kept: the link carries the day and the meal, and the photo page says which day |
+| NUT-AUD-3 (plain label scan loses the day and meal) | QA17-13 | QA-1217's `destination` kept, **plus** the audit's addition: "Add to diary" now opens the saved food's amount step (`open=`) on that day and meal. Without a destination, it opens on today, as the Add page does |
+
+**The open findings, reviewed:**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| NUT-AUD-O7 | Low (not a security defect) | `GET /api/foods` is filtered by the signed-in user's id, so it never returned another person's foods (`src/app/api/foods/route.ts`). It did return that user's **seeded demo foods** (`sourceId` "demo-food-…", made-up values), which search, Recent, the barcode lookup, edit and delete already leave out. Both permanent accounts own 17 such foods, used by 189 entries each; neither owns any other custom food | **FIXED.** The list uses `ownCustomFoodsWhere` (own rows, `CUSTOM`, no demo food), the rule search uses. The rows stay, and an entry that uses one can still open it by id (`GET /api/foods/[id]`). Unit test in `custom-search.test.ts` |
+| NUT-AUD-O6 | Low (could send and suggest foods for the wrong photo) | Meal photo and label scan: a photo chosen while an earlier, larger one was still opening could be replaced by the earlier one when it finished (and be the one sent), or show "couldn't be opened" over the newer one; a slow PDF could switch the page back to its page list | **FIXED.** Each choice gets a number; a late step of an earlier choice changes nothing. Browser step added to `e2e-meal.cjs` (the meal photo's window is its slow preparation; the label scanner's is only the image's opening, too short to hit reliably from a test, so it is fixed by reading) |
+| NUT-AUD-O2 | Low | Target Set and Stop at the same moment. Each reads the latest row and upserts one row keyed on (user, date); both compute the same date from the same read, so the later write wins. Every interleaving ends in a state one of the two orders would give. Food entries aren't read or written. Worst case: Stop answers "no target to stop" while a Set lands | **OPEN, not a data-integrity defect.** No change |
+| NUT-AUD-O3 | Low | After moving to an earlier time zone, the latest target row can be dated tomorrow; Stop then writes its empty row on that date (by design, so tomorrow's row can't undo it), and today keeps the earlier target for the rest of the day. **Steps:** with a target set on an earlier day, and the profile on UTC+10: after midnight in UTC+10 (still the day before in UTC−5) change the target, so its row is dated the new day; switch the profile to UTC−5; press Stop. Today, in UTC−5, still compares with the earlier target until midnight | **OPEN.** One day's comparison only; entries unaffected. Changing it changes the target rules, so not done here |
+| NUT-AUD-O1 | Low | An entry's id comes from its idempotency key. If the entry is deleted (for example on another device) while the first device is still retrying the same save after a lost answer, the retry creates it again. **Steps:** `POST /api/nutrition/entries` with `Idempotency-Key: K`; `DELETE` the entry; repeat the POST with K and the same body: 200, and the entry is back | **OPEN.** Needs a lost answer plus a delete within the retry window. **Impact:** a deleted entry can reappear once |
+| NUT-AUD-O4 | Low | A save refused with 409 "food_changed" after only the brand, barcode, or another serving's label changed lists no specific change. Add food shows "Its details were updated."; nothing is saved. **Steps:** open a custom food's amount step; on another device rename its brand; press Add | **OPEN.** Message only; no data effect |
+| NUT-AUD-O5 | Low | Open Food Facts can hold one product under two code forms (12 and 13 digits), cached as two rows; a lookup by one form refetches the older row each time. **Steps:** scan a UPC-A product, then look up its 13-digit form | **OPEN.** Extra provider requests only. Needs the canonical GTIN column (Food V2.6.1 Stage 2) |
+
+**Test-path defect (QA-1218-T1, test only):** OCR, image and import unit tests read `node_modules`, `.cache` and `prisma/seed.ts` from the folder the tests were started in. Started anywhere else, or from a worktree that borrows its packages from a parent folder, the OCR tests found no language data and hung (0 tests run after 25 minutes). **FIXED in the tests only:** `src/test/paths.ts` gives the project folder from the file's own place, the test files use it, and `src/test/working-folder-setup.ts` (Vitest `setupFiles`) runs each test file from the project folder (or the folder above it whose `node_modules` holds the data). No production code, OCR algorithm, model or test expectation changed. The fourth file reported, `images/validate.test.ts`, never read a path: it failed in the audit worktree because that worktree used Next 15.5.31 (from CR-0036) with the test from before CR-0036 updated it for TIFF. The combined build has the updated test.
+**Architect decision (2026-12-18, DECISION_REGISTER NA-D1 to NA-D9):** O7 accepted, Low, resolved. O2 provisionally not a data-integrity defect; a focused concurrency regression (both orders, simultaneous requests, one target row, accurate responses) is **still required**, not yet written. **O3 is a Low date/state correctness defect, OPEN** (not working as intended), for a separate reviewed change. Test-path fix accepted: the forks pool is now pinned in `vitest.config.ts`, the setup refuses to run in a worker thread, and the full unit suite gives the same result from the repository root and from `src/` (3,353 passed, 0 failed, 26 skipped each).
+### Scanning investigation (owner report, 2026-12-18: barcode and label photo "don't work")
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| NUT-SCAN-1 | High | The camera asked for no picture size, so Safari on iPhone gave 640x480. Measured with the app's own zxing-wasm on synthetic EAN-13 frames: at 640x480 a barcode is read only when it fills about 25% of the frame width (held ~10 cm away), closer than a Pro iPhone's back camera can focus (~15 cm, WebKit bug 247737); at 1920x1080 it's read at 10% (25-30 cm away), 5/5 codes, ~15 ms a frame. | FIXED: the camera asks for 1920x1080 ("ideal", never refuses a camera); the on-screen hint says to hold it about 25 cm away. `e2e-barcode` PASS |
+| NUT-SCAN-2 | Medium | The stable read (two matching reads) started over on every frame where nothing was found, so a barcode at the edge of focus, found in some frames only, could never be accepted. | FIXED: empty frames don't count either way; a misread or another code still starts over; one read alone is never accepted. Unit tests updated and added |
+| NUT-SCAN-3 | High | The label photo reader (LABEL_OCR=local, Tesseract) on 21 real Open Food Facts packet photos: 10 not recognized as a label, 8 of about 105 values read (6 agree with the reference, 0 disagree, 2 with no reference), ~14.5 s a photo. It never invented a value, but it rarely reads one. The pipeline is already heavily tuned; the limit is the text recognition itself. | OPEN: needs an owner decision on the reading engine (a vision provider, already built and off; or a stronger on-device recognizer, a model download). Not changed |
+**NUT-SCAN-3 update (2026-12-18):** local PaddleOCR benchmarked (QA_TEST_RESULTS, "NUT-SCAN-3"): 34/129 verified values correct against Tesseract's 6/129, but 1 incorrect value and 1 incorrect serving size, so **not adopted**. Still OPEN. The remaining limit is the parser and row layout, not recognition.
+**NUT-SCAN-3 (2026-12-18, architect):** PaddleOCR evaluated, **not accepted** (DECISION_REGISTER NS3-D2); Tesseract unchanged. Next: the parser design and the Claude Vision benchmark proposal, both PROPOSED and awaiting approval. Still OPEN.
+**NUT-SCAN-3 (2026-12-18, parser prototype):** the position-aware parser was prototyped in isolation and benchmarked on the 21-photo set and a 29-photo held-out set (QA_TEST_RESULTS, "NUT-SCAN-3: position-aware parser prototype benchmark"). On Tesseract, the app's engine, it lowers coverage (held-out 23/162 against 29/162, 0 incorrect for both). Its gains appear only on PaddleOCR text, which is not accepted. **Recommendation: REJECT** (awaiting the architect). The app is not changed. Still OPEN.
+
+### Page-by-page review at phone width (owner request, 2026-12-18: "review each page, find each bug, fix them")
+
+Every page of the app reviewed at 375x812, signed in as me@fit.test (view only: nothing submitted or saved), and the signed-out pages in a separate cookie-less browser. Bug fixes only; nothing changes what the product does.
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| PR-1218-1 | Medium | Workouts, program reports: a stopped program showed its planned end ("Nov 21 – Jan 1, 2027 · Stopped"), not the day it stopped, which the report itself uses. | FIXED: the list uses `reportEnd` (the earlier of the planned end and the day it finished) |
+| PR-1218-2 | Low | Program report: "Covers 1 days". | FIXED: "1 day" / "N days" |
+| PR-1218-3 | Medium | Plan import, label scan and meal photo showed the browser's raw "Choose File / No file chosen" control: small tap target, unlike the rest of the app. | FIXED: one global style makes a visible file picker's button the app's secondary button, 44 px tall (hidden pickers unaffected) |
+| PR-1218-4 | Low | Build a program / import review: each day tab showed a bare number ("Day 1 1"). | FIXED: "1 ex.", as in the program wizard (screen readers still hear "1 exercise") |
+| PR-1218-5 | Medium | Build a program and plan import: a weight typed or read without a unit defaulted to kg, even for an account in lb (the New plan editor already used the account's units). | FIXED: the default unit is the account's (Profile); a unit printed in the file still wins |
+| PR-1218-6 | Low | Long page titles were cut off on a phone ("Group plans into a progr…", "Set as active program", long exercise names on Progress). | FIXED: those headers wrap (the existing `wrapTitle` option) |
+| PR-1218-7 | Medium | Workout screen: a workout started earlier today and left idle for 4+ hours said "This workout from Friday, December 18 is still open … Training today? Discard this one first … so today's sets count today", although it is today's. | FIXED: same-day wording ("from earlier today … Still training? Keep logging below. Starting a different workout? Discard this one first."); other days unchanged |
+| PR-1218-8 | Low | Nutrition targets: raw ISO dates ("since 2026-10-24") and no thousands separator in the history ("2150 kcal"). | FIXED: "Oct 24, 2026", "2,150 kcal" |
+| PR-1218-9 | Low | Feedback: the sent date in the device's numeric format ("11/9/2026"), set by the browser's locale. | FIXED: "Nov 9, 2026" in the account's time zone, from the server |
+| PR-1218-10 | Low | Exercise progress: the repetition-PR card wrote "Achieved: October 29, 2026" while the other record cards write "Thu, Oct 29". Workouts: "New program" had no plus sign next to "+ New plan". | FIXED: same date style; plus icon added |
+| PR-1218-11 | Medium | Register, when sign-up isn't open on the server: the email form and "Send sign-up link" were offered (the server refuses with 403), with only a faint "Sign-up isn't open yet." at the bottom. | FIXED: the notice replaces the form; the form is unchanged when sign-up is open |
+
+Reviewed with no defect found: Today, Workouts history and workout detail, weekly schedule, gyms, New plan, New program and the 6-step wizard (not saved), program manage and activate, plan edit, Nutrition day, history, Add food, Progress overview, exercise, compare gyms, weight, Profile, Account, admin (404 for a non-admin, by design), login, forgot and reset password, terms, privacy, account deleted. Console: only the in-app browser's refusal of the service worker, not an app error.
+
+**PR-1218 (2026-12-18, architect):** PR-1218-1 to 11 are **ENGINEERING VERIFIED** and the item is closed (DECISION_REGISTER PR18-D1). Not OWNER ACCEPTED. Recorded observation PR18-O1: in one automated run, Enter after a Space test didn't open the file chooser; on a fresh page it does. Test order, not the app; not investigated further.
+
+### Full E2E inspection (owner request, 2026-12-18; DECISION_REGISTER PR18-D5)
+
+All guarded integration and E2E suites run on fitdb_test (temporary users, cleaned up), then a view-only dark-mode pass on the owner's real data at 375 px.
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| E2E-1218-1 | Low (test) | `e2e-workout-import` failed after PR-1218-4: it read each day tab with `innerText`, which includes the screen-reader-only word, so the new label read "6 ex. exercises". The app is right: "6 ex." is shown and "6 exercises" is announced. PR-1218 final verification had run the unit suite only, not the guarded suites. | FIXED (test only): the suite checks the shown text ("6 ex.") and the accessible name ("6 exercises") separately; suite PASS |
+| E2E-1218-2 | Info (environment) | `mig-04-refusals`: 6 of 103 failed with "STOP: prisma/ has uncommitted changes". The MIG-04 preflight correctly refuses while the approved CR-0036 migration and schema change are uncommitted in this worktree. | NOT A DEFECT: clears once the integrated build is committed; nothing changed |
+| E2E-1218-3 | Low (test hygiene, pre-existing) | Guarded runs leave synthetic rows in the shared food catalogue: `account-data.test.cjs` ("Shared food <run>", USDA) and `provider-malformed.test.cjs` (generated 77… barcode products) don't delete what they create. 109 have accumulated in fitdb_test, with no user and not returned by typed food search. | OPEN: fix the two suites' cleanup, and remove the existing rows, only with the owner's approval (a database change) |
+
+Results: 61 suites run; 59 PASS first time, `workout-import` PASS after E2E-1218-1, `mig-04-refusals` as E2E-1218-2. Not run here (need fitdb_test_other): safety-no-marker, db-guard-scoped. Dark mode on Today, Workouts, the workout screen, a program report, exercise progress, weight and Nutrition: no defect. Accounts unchanged (still 2 users); the only database difference is the test residue above (+2 Food, +2 FoodServing). No app code changed, so the preview build `IC_x7atlXJ6VG9czPDEVy` stays.
+
+### E2E-1218-3 fix (architect decision E2E18-D2, 2026-12-18)
+
+**Cause.** Both suites made a shared food (no owner) and never removed it. The runner's cleanup removes only accounts, and a shared food belongs to nobody, so nothing ever reached it. `account-data` created `Shared food <run>` in `before()` and its `after()` deleted only sign-up links. `provider-malformed` had the app cache a generated Open Food Facts product for a barcode made from the run's time, and had no `after()` at all.
+
+**Fix (tests and runner only; no app code):**
+- `scripts/lib/catalogue-cleanup.cjs` (new): each suite's exact signature, and `removeRunFoods`, which removes only unowned foods matching a narrowed filter and **keeps** any food that someone outside the run has logged.
+- `account-data.test.cjs`: `after()` removes this run's food by its id and its `acct-shared-<run>` sourceId, in a `finally`, so it runs even if the token cleanup throws.
+- `provider-malformed.test.cjs`: the run's two barcodes are named once (`CODE_OK`, `CODE_OPEN`), and a new `after()` removes the foods for exactly those two codes.
+- `run-guarded-suites.cjs`, after each of these suites, whatever its outcome:
+  - **Gate:** counts shared foods and their servings before and after, and fails the suite if they grew (its own cleanup left something).
+  - **Backstop:** then removes rows matching that suite's signature made since the suite started (for a killed or timed-out run). Nothing older is ever touched.
+- `catalogue-cleanup.test.cjs` (new, in the runner as `catalogue-cleanup`, no database): removes only this run's rows; keeps a food logged by a permanent account; never touches an older run's row, a real food, an owned food or e2e-barcode's fixed fixture.
+- `FIT_CLEANUP_PROBE=fail|hang` (off by default) adds one failing or hanging test, to prove the failure and interruption paths.
+
+**Status:** FIXED; the regression passes (QA_TEST_RESULTS "E2E-1218-3 cleanup"). The 108 historical rows are inventoried in `docs/E2E_1218_3_CATALOGUE_DRY_RUN.md` and are **not deleted** (E2E18-D3, needs owner approval).
+
+## Bug hunt BH-1219 (2026-12-19, worktree `claude/exciting-einstein-9e90f8`)
+
+**Base:** `c2ac637` plus the uncommitted integrated build of `claude/cool-hermann-c74964`. No migration, schema change or paid request. Not committed, not owner-accepted. "Tested" names a regression written for it; the others were checked by reading, type check and the existing suites only.
+
+| ID | Area | Defect | Status |
+|---|---|---|---|
+| BH-1 | Logger | Reps typed while a weight was saving were lost; two edits of one set could land out of order; Finish didn't wait for an edit on its way | FIXED |
+| BH-2 | Locks | Saving or deleting a plan, starting, repeating or resetting a workout, changing a program and deleting the account took locks in different orders and could refuse each other | FIXED, tested (`plan-concurrency`). Not proven that the suite fails on the old code |
+| BH-3 | Time | A workout's end typed around a clock change could resolve to the wrong hour; programs not started yet were shown as running | FIXED, time rule tested |
+| BH-4 | Plan import | "2.5 min rest" was read as 5 minutes; a range or list of weights ("60-70 kg", "135/155/175 lb", "2x20kg") became one number | FIXED, tested: kept as "Weight as written" |
+| BH-5 | Plan import | Notes over 1000 characters left the review "ready" and the save refused; "12abc" lb showed "NaN kg"; a table of several weeks was joined without saying so | FIXED, tested |
+| BH-6 | Workouts | With two plans today, finishing one marked the day Done and offered no Start for the other | FIXED, tested |
+| BH-7 | Comparisons | An exercise done twice in a workout was compared with the wrong earlier sets, and its records shown twice | FIXED, tested |
+| BH-8 | Comparisons | A warm-up-only workout made the next one a Baseline; a 0-rep set could be the best set in Compare gyms | FIXED, tested |
+| BH-9 | Swaps | A swap of a swap, or one in a repeated workout, wasn't restored at that gym; "Switch back to" named the wrong exercise; a machine of another exercise could be sent | FIXED, the first two tested |
+| BH-10 | Logger | "Use plan as written" removed added exercises and notes without asking; the machine chooser stayed after a warm-up set was logged, when it could only be refused | FIXED |
+| BH-11 | Plan editor, builder | "8-10", "3x" and "1:30" were cut to their first digits; an unreadable or over-limit weight was dropped or capped silently | FIXED, editor tested |
+| BH-12 | History | `?page=1.5` or a page past the end; a gym filter dropped the day; an empty day said "No workouts yet"; a machine exercise linked to the wrong history; a tap after a swipe could be ignored | FIXED, the first three tested |
+| BH-13 | Food | Ounces were dropped when a food was refreshed; small quantities were rounded ("0.3 ×" for 0.25); late search and photo answers could land on another food; UPC-E codes missed the person's own food | FIXED, rules tested |
+| BH-14 | Phone app | Every release's files stayed on the phone for good; a changed offline page or icon was never fetched again | FIXED, limit tested |
+| BH-15 | Deployment | The image left out `public` (no icons, offline page or service worker); a changed Caddyfile wasn't applied; the rehearsal expected 47 exercises, not 128 | FIXED in the files; nothing was deployed, and the image wasn't built |
+| BH-16 | Account, dialogs | The gym chosen for the next workout stayed on the device after log out or account deletion; a dialog could close while busy; profile unit switches lost exact values | FIXED |
+
+**Verification, 2026-12-19 (later the same day):** BH-10, BH-11 (builder), BH-12 (machine link, tap after a swipe) and BH-16 (gym) are now browser-tested, and each test fails on the code from before the hunt. The plan and account locking is proven the same way: `plan-concurrency` fails 4 of 4 there, in 3 of 3 runs.
+
+**Correction to BH-16:** it overstated the gym problem. No page offers the "gym for the next workout" picker any more (CR-0035 asks at the start), and logging out from Profile already forgot the gym. What was left was a gym saved by an earlier version, which account deletion didn't clear. `gym-picker.tsx` is now unused code; it was left in place.
+
+**Left for the owner:** BH-O1 the staging rehearsal's approval list lacks `20261115120000_program_runs` and `20261217120000_session_target_sets`. BH-O2 the CI push triggers watch the retired branch `feature/multi-gym-exercise-alternatives`. BH-O3 Today and reports count a "PR" differently from the workout page.
+
+## Phase 2 inspection (2026-12-19, worktree `claude/exciting-einstein-9e90f8`)
+
+A focused look at areas BH-1219 didn't cover. Nothing closed was reopened. **QF-1 to QF-11 are fixed in this worktree only**: uncommitted, and not in the phone preview. Each has a browser or unit test; results are in [QA_TEST_RESULTS.md](QA_TEST_RESULTS.md).
+
+| ID | Severity | Page and files | Reproduce | Cause | Effect | Fix |
+|---|---|---|---|---|---|---|
+| QF-1 | Medium | Activate a program; `active-program.ts`, `activate-program.tsx` | Have program A running, activate B | The preview didn't look for another running program | A's period ended with no warning | The page names the program that will end |
+| QF-2 | Medium | Today, Workouts; `dashboard/page.tsx`, `workouts/page.tsx` | Leave the page open past midnight, come back | Only Nutrition refreshed on a new day | Yesterday's plan offered as today's | Both refresh on a new day |
+| QF-3 | Medium | Nutrition, program report; `meal-list.tsx`, `nutrition/page.tsx`, `programs/reports/[id]/page.tsx` | Log a food with no calories reported | Meal totals, daily totals and report averages dropped the "incomplete" mark | A partial total read as the full one | `*`, with its explanation, wherever the total is shown |
+| QF-4 | Medium | Program history; `program-runs.ts` | Let a period reach its end, then activate another program | Every running period was marked switched | A finished program was recorded as abandoned | Ended by its end date: COMPLETED; otherwise SWITCHED |
+| QF-5 | Low | Exercise progress; `progress/[exerciseId]/page.tsx` | Go from a weighted to a bodyweight exercise | The chart kept its old measure | The wrong measure chosen | The chart resets |
+| QF-6 | Low | Program panel; `program-run-panel.tsx` callers | Change the end date, open the panel again | Old value kept in the form | An old date could be saved back | The panel resets when the date changes |
+| QF-7 | Low | Program panel | Open it on the last day | Wording assumed days were left | Confusing "Finish" text | Last-day wording |
+| QF-8 | Medium | All forms on iPhone; `globals.css` | Tap a field | Text under 16px makes iPhone Safari zoom in | The page jumps on every field | 16px on touch devices |
+| QF-9 | Low | Program report | Finish exactly at the goal | No case for "equal" | "0 above" the goal | "level with it" |
+| QF-10 | Low | Program report, weekly chart | Open a long program on a phone | All weeks squeezed into the width | Labels unreadable | The chart scrolls inside its card; print is unchanged |
+| QF-11 | Low | Date checks; `validation.ts` | Send 2026-02-30 to an API | Only the shape was checked | An impossible date got through | Refused as invalid |
+| **QF-12** | Medium | Program panel, "Continue as ongoing" | Let a period end, then continue | Continuing clears the period | **The finished period's report is lost, with no warning** | **FIXED** 2026-12-19, after the architect's decision: see "QF-12 fixed" below. Found open, as it needed a decision |
+
+**Seen, not fixed:** in the gym comparison, an exercise done twice in a workout numbers its sets twice (cosmetic). The nutrition history chart has two vertical axes ([phase2/DESIGN_REVIEW.md](phase2/DESIGN_REVIEW.md)).
+
+## QF-12 fixed (2026-12-19)
+
+**Root cause.** Nothing was overwritten, deleted or moved to another program. "Continue as ongoing" relabelled the finished period `ONGOING`, and the report list and the report page both left that label out. The period and its workouts were still stored, but the report couldn't be opened.
+
+**Fix** (no migration, no data rewritten):
+- A period that has reached its end is now recorded `COMPLETED`, with its dates unchanged. The program stays active, with no end date.
+- Only a running period is left out of the reports. A period hidden by the old version is readable again, and its stored row isn't changed.
+- The panel says the report is kept, and where.
+
+**Files:** `src/lib/program-run.ts`, `src/lib/server/program-runs.ts`, `src/app/api/program-runs/[id]/route.ts`, `src/app/(app)/workouts/page.tsx`, `src/components/workouts/program-run-panel.tsx`.
+
+**Affected data:** none in either permanent account.
+
+**Still true, by design:** a report is worked out from the records when it's opened; it isn't a saved copy. Its dates and planned workouts are fixed, and later workouts don't change it. Editing food, a weigh-in or the goal weight from inside the period does. A saved copy would need a migration.
+
+## PICK-MAP-01: no body map where exercises are added (owner, 2026-12-19)
+
+**Found by the owner.** The body map was only on the Exercises page. **Fixed in the shared picker:** a **Body muscles** button beside the count, closed at first. Choosing a muscle offers **See N exercises**, which goes back to the filtered list.
+
+In every place an exercise is added or chosen: adding and swapping in a workout, a new or existing plan, adding and replacing in the program builder, plan import, and a gym's machine. `exercise-explorer-e2e` goes through each, and fails if a new place opens the picker without being added to the test.
+
+Build `B_P9OZaks1po-WOrpZNYh`. Not owner-accepted.
+
+## PICK-MAP-02: the body map was still missing for a person (reopened, 2026-12-19)
+
+PICK-MAP-01 put the map in the shared picker, and was reported as complete. It wasn't:
+
+| Cause | Fix |
+|---|---|
+| **Swap** (workout) and **Replace** (program builder) open on a short list of their own, with no map. It took a faint button under the list, then another | **All exercises** and **Body muscles** at the top of both; Body muscles opens on the body |
+| In the picker, the map's button was a small pill beside the count | A full-width **Body muscles** row with an icon |
+| An app left open on a phone kept its old version, and nothing said so | On reopening it offers **Update** when its version is gone. Profile shows the version running |
+
+The list of places is `scripts/lib/exercise-entry-points.cjs`. A unit test fails when the code has a place that isn't in it, and `exercise-entry-points-e2e` fails when a listed place isn't walked. Build `2026-12-20-942abc54c1`. Not owner-accepted.
+
+**Open, not from this change:** `test-target-guard.test.cjs` fails for `e2e-bug-hunt.cjs` (one request outside the guarded client). Two Exercise Explorer scripts had also been left out of that check's list; they're in it now.

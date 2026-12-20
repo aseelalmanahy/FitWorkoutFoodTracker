@@ -593,7 +593,12 @@ async function phoneReview(page, { program = "Phone review", note = () => {} } =
     await noSideScroll("as read");
 
     // One day at a time; every day stays on the page, hidden, with its tab.
-    assert.deepEqual((await tabs.allInnerTexts()).map(tidy), ["MONDAY · PUSH 6 exercises 5 to check", "WEDNESDAY · PULL 6 exercises 1 to check", "FRIDAY · LEGS 6 exercises 3 to check"], "each tab: the day, how many exercises, and in words how many need the person");
+    // PR-1218-4: the count is shown as "6 ex." (as in the program wizard) and said in full to a screen reader.
+    const tabTexts = await tabs.evaluateAll((els) => els.map((e) => [...e.children].map((c) => { const k = c.cloneNode(true); k.querySelectorAll(".sr-only").forEach((x) => x.remove()); return k.textContent.trim(); }).filter(Boolean).join(" ")));
+    assert.deepEqual(tabTexts.map(tidy), ["MONDAY · PUSH 6 ex. 5 to check", "WEDNESDAY · PULL 6 ex. 1 to check", "FRIDAY · LEGS 6 ex. 3 to check"], "each tab: the day, how many exercises, and in words how many need the person");
+    for (const [day, n] of [["MONDAY · PUSH", 5], ["WEDNESDAY · PULL", 1], ["FRIDAY · LEGS", 3]]) {
+      assert.equal(await page.getByRole("tab", { name: new RegExp(`^${day.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*6 exercises\\s*${n} to check$`) }).count(), 1, `a screen reader hears "${day} 6 exercises ${n} to check"`);
+    }
     assert.deepEqual(await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("aria-selected"))), ["true", "false", "false"]);
     assert.equal(await days.count(), 3, "every day is mounted");
     assert.deepEqual(await shownDays(), [0], "only the selected day is shown");

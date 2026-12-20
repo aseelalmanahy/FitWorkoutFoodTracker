@@ -8,12 +8,14 @@ import { api, ApiError, newIdempotencyKey, SAVE_TIMEOUT_MS, saveFailureMessage }
 import { WEEK_ORDER, WEEKDAYS, WEEKDAYS_SHORT } from "@/lib/time";
 import { findAlternatives } from "@/lib/movement-patterns";
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from "@/lib/labels";
-import { LB_TO_KG, poundsToKg } from "@/lib/workout-import/save-schema";
+import { poundsToKg } from "@/lib/workout-import/save-schema";
+import { formatLoad, toDisplayLoad } from "@/lib/units";
+import { parseNum } from "@/lib/client/api";
 import { adjacentSimilar, assignWeek, BUILDER_LIMITS, encodeWeekdays, shiftReps, templatesFor, type ProgramTemplate } from "@/lib/program-templates";
 import { Button, ErrorText, Input, Select, cx } from "@/components/ui";
 import { CheckIcon, PlusIcon } from "@/components/icons";
 import { Sheet } from "@/components/nutrition/sheet";
-import { ExercisePicker, type ExerciseOption } from "./exercise-picker";
+import { ExercisePicker, PickerEntry, type ExerciseOption } from "./exercise-picker";
 
 type Equipment = PrismaEquipment;
 type Gym = { id: string; name: string; kinds: string[] };
@@ -415,7 +417,8 @@ export function ProgramBuilder({ library, resolved, gyms, currentDays, hasActive
   );
 }
 
-const fmtWeight = (kg: number, unit: "lb" | "kg") => (unit === "kg" ? `${Math.round(kg * 10) / 10} kg` : `${Math.round((kg / LB_TO_KG) * 10) / 10} lb`);
+const systemOf = (unit: "lb" | "kg") => (unit === "kg" ? "METRIC" : "IMPERIAL");
+const fmtWeight = (kg: number, unit: "lb" | "kg") => formatLoad(kg, systemOf(unit));
 
 function Footer({ label, sub, action, onClick, disabled, testId = "builder-continue" }: { label: string; sub?: string; action: string; onClick: () => void; disabled?: boolean; testId?: string }) {
   return (
@@ -444,12 +447,14 @@ function EditSheet({ row, unit: initialUnit, index, count, workout, onClose, onS
   onSets: (v: number) => void; onReps: (min: number, max: number) => void; onChange: (f: (r: Row) => Row) => void; onMove: (by: -1 | 1) => void; onReplace: () => void; onRemove: () => void;
 }) {
   const [unit, setUnit] = useState(initialUnit);
-  const shown = row.weightKg === null ? "" : `${unit === "kg" ? Math.round(row.weightKg * 10) / 10 : Math.round((row.weightKg / LB_TO_KG) * 10) / 10}`;
+  const shown = row.weightKg === null ? "" : String(toDisplayLoad(row.weightKg, systemOf(unit)));
   const [text, setText] = useState(shown);
+  const typedKg = unit === "kg" ? parseNum(text) : poundsToKg(parseNum(text));
+  const badWeight = text.trim() !== "" && !(typedKg >= 0 && typedKg <= 1000);
   const setWeight = (v: string, u = unit) => {
     setText(v);
-    const num = Number(v.replace(",", "."));
-    onChange((r) => ({ ...r, weightKg: v.trim() === "" || !Number.isFinite(num) || num < 0 ? null : Math.min(1000, u === "kg" ? Math.round(num * 100) / 100 : poundsToKg(num)) }));
+    const num = parseNum(v);
+    onChange((r) => ({ ...r, weightKg: v.trim() === "" || !Number.isFinite(num) || num < 0 || (u === "kg" ? num : poundsToKg(num)) > 1000 ? null : u === "kg" ? Math.round(num * 100) / 100 : poundsToKg(num) }));
   };
   return (
     <Sheet open title={row.name} onClose={onClose}>
@@ -471,6 +476,7 @@ function EditSheet({ row, unit: initialUnit, index, count, workout, onClose, onS
               ))}
             </div>
           </div>
+          {badWeight && <p role="alert" className="mt-1 text-sm text-down" data-testid="sheet-weight-error">Enter a number up to 1000 kg, or leave it empty. Until then no target weight is saved.</p>}
         </div>
         <div>
           <p className="mb-2 text-sm font-semibold text-muted">Rest between sets</p>
@@ -495,7 +501,7 @@ function EditSheet({ row, unit: initialUnit, index, count, workout, onClose, onS
 
 function ReplaceSheet({ row, library, gyms, onClose, onPick }: { row: Row; library: ExerciseOption[]; gyms: Gym[]; onClose: () => void; onPick: (e: ExerciseOption) => void }) {
   const [gymId, setGymId] = useState(gyms[0]?.id ?? "");
-  const [own, setOwn] = useState(false);
+  const [own, setOwn] = useState<"search" | "map" | null>(null);
   const gym = gyms.find((g) => g.id === gymId) ?? null;
   const planned = row.exerciseId ? library.find((e) => e.id === row.exerciseId) : undefined;
   // The same reviewed movement-pattern alternatives the workout swap uses; never "unavailable" when the gym's equipment isn't set up.
@@ -504,6 +510,7 @@ function ReplaceSheet({ row, library, gyms, onClose, onPick }: { row: Row; libra
     <>
       <Sheet open={!own} title={`Replace ${row.name}`} onClose={onClose}>
         <div className="space-y-3" data-testid="builder-replace">
+          <PickerEntry onOpen={setOwn} searchTestId="replace-choose-own" />
           {gyms.length > 0 && (
             <label className="block text-sm">
               <span className="mb-1 block font-semibold text-muted">Gym</span>
@@ -514,7 +521,7 @@ function ReplaceSheet({ row, library, gyms, onClose, onPick }: { row: Row; libra
             </label>
           )}
           <p className="text-sm text-muted">Same movement first.{gym ? (gym.kinds.length ? ` Marked by what ${gym.name} has.` : ` ${gym.name}'s equipment isn't set up, so availability isn't known.`) : ""} Sets and reps stay.</p>
-          {alts.length === 0 && <p className="text-sm">No reviewed alternative for this exercise. Choose one yourself.</p>}
+          {alts.length === 0 && <p className="text-sm">No reviewed alternative for this exercise. Choose one yourself, above.</p>}
           <ul className="space-y-1.5">
             {alts.map((a) => (
               <li key={a.id}>
@@ -526,10 +533,9 @@ function ReplaceSheet({ row, library, gyms, onClose, onPick }: { row: Row; libra
               </li>
             ))}
           </ul>
-          <Button variant="secondary" className="w-full" onClick={() => setOwn(true)} data-testid="replace-choose-own">Choose another exercise</Button>
         </div>
       </Sheet>
-      <ExercisePicker open={own} exercises={library} onClose={() => setOwn(false)} onPick={onPick} />
+      <ExercisePicker open={own !== null} startOn={own ?? "search"} exercises={library} onClose={() => setOwn(null)} onPick={onPick} />
     </>
   );
 }

@@ -2,6 +2,47 @@
 
 **Canonical: the current state.** Last verified on 2026-11-09, by a documentation audit, against the code and git. Overview: [PROJECT_MASTER.md](PROJECT_MASTER.md). Every record: [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md).
 
+## Newest: Phase 4, Stage 1: in the private preview for owner testing (2026-12-19)
+
+The design is approved with modifications, for **Stage 1 only**: shared parts, the Exercises page and the exercise picker. **Engineering approved for private owner testing.** Port 3410 serves build `2026-12-20-942abc54c1` from `out/p4s1e`, uncommitted: don't move that folder. For going back: `B_P9OZaks1po-WOrpZNYh` in `out/p4s1d`, `1Pfq6H3m4gssXd8_VH8TD` in `out/p4s1c`, then `nB4npceafChitSfmhYr6Q` in `out/p3e5`. Tester sheet: [phase4/OWNER_TEST_STAGE1.md](phase4/OWNER_TEST_STAGE1.md). Comparison, trade-offs and tests: [phase4/STAGE1_REPORT.md](phase4/STAGE1_REPORT.md). Stage 2 isn't approved. Not owner-accepted.
+
+**Stage 1 reopened and corrected (2026-12-19), in the preview as `2026-12-20-942abc54c1`:** the earlier claim that the body map was everywhere was wrong in practice. All 13 places are now walked in a browser; see [STAGE1_REPORT](phase4/STAGE1_REPORT.md). Owner acceptance: PENDING.
+
+**Earlier correction:** the owner reported as a bug that the body map was missing where exercises are added. It's now in the exercise picker, so in every place that uses it.
+
+## Phase 3, Exercise Explorer steps 1 and 2 (2026-12-19)
+
+Worktree `claude/exciting-einstein-9e90f8`, uncommitted. No schema, migration or seed change. Not owner-accepted.
+
+- **Steps 1 and 2 are conditionally approved:** the picker's filters, the Exercises page and the body map. Build `nB4npceafChitSfmhYr6Q` in `out/p3e5` was the preview until Phase 4, Stage 1 replaced it, and is kept for going back. Details: [phase2/BODY_MAP.md](phase2/BODY_MAP.md).
+- **For going back:** step 1's build `k5RFBa0gvKFUMi2HmBfoh` in `out/p3s1`, and Phase 2's `5834w5_u6YsajWgGuOLOt` in `out/p2r1`.
+- **Still needed:** a qualified review of the muscle mapping before any release (P2-D5), and a real iPhone with VoiceOver.
+
+## Phase 2 (2026-12-19)
+
+Worktree `claude/exciting-einstein-9e90f8`, uncommitted. **Principal Architect: ENGINEERING VERIFIED**, QF-1 to QF-12 accepted. Not owner-accepted.
+
+- **In the app's code, in this worktree only:** fixes QF-1 to QF-12 ([BUG_TRACKER.md](BUG_TRACKER.md)), with no migration.
+- **Its build,** `5834w5_u6YsajWgGuOLOt`, was in the private preview until step 1 replaced it. The one before, `z_Qy1oudbbeSR0we1jVDZ`, is untouched in `.next`.
+- **Proposals, not features:** three design directions, an exercise catalogue with a shortlist of 15, a Muscle Explorer prototype with its plan, and a measurement model ([phase2/README.md](phase2/README.md)). No app page, database or migration was changed for them.
+- **Open decisions:** P2-D5, P2-D9 and P2-D10 in [DECISION_REGISTER.md](DECISION_REGISTER.md).
+
+## Earlier the same day: bug hunt BH-1219 (2026-12-19)
+
+Worktree `claude/exciting-einstein-9e90f8`, uncommitted: the integrated build of `claude/cool-hermann-c74964` plus the fixes BH-1 to BH-16 in [BUG_TRACKER.md](BUG_TRACKER.md). No migration was added. Results: [QA_TEST_RESULTS.md](QA_TEST_RESULTS.md). **Verdict: ENGINEERING VERIFIED** (Principal Architect, 2026-12-19), on build `z_Qy1oudbbeSR0we1jVDZ`, which the private phone preview (port 3410) served until Phase 2 replaced it the same day. BH-O1 and BH-O4 are not authorized, BH-O2 is prepared but not pushed, and BH-O3 is deferred to product review: [DECISION_REGISTER.md](DECISION_REGISTER.md). Not committed, not deployed, not owner-accepted.
+
+## Latest: CR-0036 (2026-12-16)
+
+This is newer than the rest of this page, which was last audited on 2026-11-09, and wins where they differ.
+
+- **Code:** one folder, `FitWorkoutFoodTracker`, on `main` at `c2ac637` (pushed), which has everything merged. The other folders are gone.
+- **CR-0036:** conditionally approved by the owner for **private testing**, not final release acceptance. The fixes ([BUG_TRACKER.md](BUG_TRACKER.md)) are in the working tree, not committed.
+- **CR36-6** (a finished workout could be changed through the API): fixed in the working tree ([BUG_TRACKER.md](BUG_TRACKER.md)).
+- **Databases:** `fitdb_test` is the only one in use, with two permanent accounts, `me@fit.test` and `wife@fit.test`. `fitdb` is kept, unused. The demo account is retired.
+- **Local app:** `npm run local`, http://localhost:3400. Phone: `scripts/qa-phone-preview.cjs` through Tailscale.
+- **Open dependency advisory:** `tar` (high, kept for now, reviewed before any public release: CR36-D2 and D3 in [DECISION_REGISTER.md](DECISION_REGISTER.md)).
+- Nothing is deployed, and nothing has final owner acceptance.
+
 ## Where the code is
 
 | | Commit | Notes |
@@ -153,3 +194,53 @@ Two permanent environments only. Temporary databases are for automated tests, ne
 - **One working folder:** `FitWorkoutFoodTracker`. Earlier mentions of the `-programs`, `-review` and `-ux2` folders are history.
 - **QA evidence stays on the owner's PC,** not in git: the repository is public. Links to `docs/qa-evidence/` don't resolve on GitHub.
 - Merging isn't acceptance: nothing here is marked OWNER ACCEPTED, and nothing is deployed.
+
+## Update 2026-12-17: whole-app bug hunt and fixes (QA-1217)
+
+- 32 findings ([BUG_TRACKER.md](BUG_TRACKER.md), QA-1217). **31 fixed, 1 open:** QA17-9 needs a migration and the owner's approval.
+- The fixes are **uncommitted** on `claude/strange-blackburn-636b7c`, from `c2ac637`. They overlap with the uncommitted CR-0036 work in the main folder, so the two have to be combined by hand.
+- Not OWNER ACCEPTED, not deployed.
+
+## Update 2026-12-17: QA-1217 final scope (decisions A to E)
+
+- **QA17-9 fixed** with an approved migration on `fitdb_test` only (`20261217120000_session_target_sets`, one nullable column; backed up, verified, both permanent accounts unchanged). Not applied to `fitdb` or anywhere else.
+- **Decisions A, B, E and the repeat-target rule** are in this worktree; **decision C** is in the combined QA-1217 + CR-0036 copy, saved as a patch in `FitWorkoutFoodTracker-backups`, as its code exists only in the uncommitted CR-0036 work. **D** is four backlog items.
+- **Rollout:** the running previews (3400, 3410) run older code, which records no target sets until they're rebuilt. The main folder's `demo-server.cjs` refuses to restart against `fitdb_test` until the main folder has this migration.
+- Uncommitted, not merged, not deployed, not OWNER ACCEPTED.
+## Update 2026-12-18: Nutrition audit integrated with the final QA-1217 + CR-0036 build
+
+- **Where:** worktree `claude/cool-hermann-c74964`, uncommitted, from `c2ac637`: the final combined patch (sha256 `88ce8410…a35a`, reproduced byte for byte) plus the 15 NUT-AUD fixes, merged by hand. Build ID `iF4qKGTX97POGLMn0Xlky`. The three source folders (main, `strange-blackburn`, `quizzical-ishizaka`) were only read.
+- **Migration:** `20261217120000_session_target_sets` unchanged (same file, applied and finished on fitdb_test; the 14 folders match the applied list). Nothing migrated, reset or created.
+- **Open findings:** O6 and O7 fixed; O7 was not a cross-user exposure. O1 to O5 recorded, all Low ([BUG_TRACKER.md](BUG_TRACKER.md), "Nutrition audit integration"). Test-path defect fixed in tests only.
+- **Results:** type check clean; unit 3,353 passed, 0 failed, 26 skipped; guarded 61 run, 60 pass, 1 expected refusal (mig-04-refusals, 97 of 103: "prisma/ has uncommitted changes"). me@fit.test and wife@fit.test identical row for row before and after; 2 users; databases fitdb, fitdb_test, postgres.
+- **Previews:** 3400 and 3410 still run older code; neither was restarted. Not committed, merged, pushed or deployed. Not OWNER ACCEPTED.
+## Update 2026-12-18: phone preview on the integrated build
+
+Per the architect's decision (DECISION_REGISTER NA-D7), the 3410 preview now serves the integrated QA-1217 + CR-0036 + Nutrition build, **`iF4qKGTX97POGLMn0Xlky`**, from worktree `claude/cool-hermann-c74964`, at https://<your-pc>.<your-tailnet>.ts.net (Tailscale Serve, tailnet only, no Funnel setting). Preflight: fitdb_test, 14 of 14 migrations applied, exactly the two permanent accounts, both with password hashes; nothing migrated, seeded or created. Two workouts were in progress (one per account) and still are. Both accounts are identical, row for row in 21 tables, before the restart and after it. localhost:3400 unchanged. Sign-up closed. Owner testing: MANUAL_UI_TESTING_GUIDE N.1 to N.10. **Private testing only, not OWNER ACCEPTED, nothing committed.**
+
+## Update 2026-12-18: NUT-SCAN-3 label reading (benchmarks only)
+
+- **PaddleOCR v4:** benchmarked and **not accepted** (DECISION_REGISTER NS3-D2). Tesseract stays the app's reader.
+- **Position-aware parser:** prototyped in isolation and benchmarked on the 21-photo set and a 29-photo held-out set (NS3-D9; QA_TEST_RESULTS). On Tesseract it lowers coverage (held-out 23/162 against 29/162, 0 incorrect for both). **Recommendation: REJECT for adoption, awaiting the architect.**
+- **Claude Vision benchmark:** a proposal only. No paid calls; no photos sent anywhere.
+- **Status:** NUT-SCAN-3 stays OPEN. The app is not changed by any of this. `text-parse.ts` and `local-ocr.ts` are unchanged from c2ac637. Unit 3,388 passed, 0 failed, 17 skipped; type check clean.
+- **Preview:** 3410 serves build `SMu6vYNRsCj8BSKWyA-Wd` (the conditionally accepted NUT-SCAN-1/2 camera fixes, NS3-D1), not `iF4qKGTX97POGLMn0Xlky` as above.
+- Nothing is committed, merged, pushed or deployed, and nothing is OWNER ACCEPTED.
+
+## Update 2026-12-18: page-by-page review, 11 small fixes
+
+Every page reviewed at phone width; 11 defects fixed (BUG_TRACKER PR-1218-1 to 11, QA_TEST_RESULTS "Page-by-page review"). Tests pass, fitdb_test unchanged. The phone preview (port 3410, tailnet only) now serves build `IC_x7atlXJ6VG9czPDEVy`, replacing `SMu6vYNRsCj8BSKWyA-Wd`. Not committed; not owner accepted.
+**PR-1218 (2026-12-18):** architect APPROVED WITH CONDITIONS for private owner testing; the final verification passed (QA_TEST_RESULTS, "PR-1218 final verification"). Owner acceptance pending.
+**PR-1218 closed (2026-12-18):** ENGINEERING VERIFIED, not owner accepted (DECISION_REGISTER PR18-D1 to D4, O1). Preview build `IC_x7atlXJ6VG9czPDEVy` retained on the private Tailscale URL. UI audits and feature work are frozen. **Next milestone: owner testing with me@fit.test and wife@fit.test.**
+
+## Update 2026-12-18: E2E-1218 inspection and test-data cleanup fix
+
+**E2E-1218: CONDITIONAL PASS for continued owner testing** (DECISION_REGISTER E2E18-D1 to D4).
+- E2E-1218-3 is fixed: `account-data` and `provider-malformed` now remove their own shared foods, the runner backstops killed runs, and a gate fails any run that grows the shared catalogue. Proven on success, a failing test and a forced kill (QA_TEST_RESULTS "E2E-1218-3 cleanup").
+- The 108 historical synthetic rows are inventoried with a dry run in `docs/E2E_1218_3_CATALOGUE_DRY_RUN.md`; **not deleted**, pending the owner's approval.
+
+Open gates:
+- mig-04-refusals must be rerun after an owner-approved commit, in a clean worktree.
+- safety-no-marker and db-guard-scoped stay NOT RUN (one test database).
+
+The preview stays on `IC_x7atlXJ6VG9czPDEVy`. Nothing is committed.

@@ -53,6 +53,7 @@ Seven levels, used everywhere in the canonical documents:
 | Personal records *(main)* | Implemented, tested | `computeRecords`: heaviest, Epley e1RM (1–12 reps), most reps, best volume; computed, not stored | `overload.test.ts` |
 | Exercise progress charts *(main)* | Implemented | `/progress/[exerciseId]`, Recharts | no chart-specific test |
 | Gyms | Implemented, tested | `/workouts/gyms`, `GymLocation` (MIG-GYM), `WorkoutSession.gymLocationId` | `gyms.test.ts`, `gyms-api.test.cjs` (23), `e2e-gyms` |
+| Exercise Explorer: picker filters, Exercises page, body map *(worktree and private preview)* | Implemented, tested | `/workouts/exercises`, `exercise-filters.tsx`, `body-map.tsx`, `muscles.ts`, `exercise-targets.ts` | `exercise-filter.test.ts`, `body-figure.test.ts`, `e2e-exercise-explorer`, `e2e-exercises-page` |
 | Gym equipment and named machines | Implemented, tested | `GymEquipment`, machine routes | as for gyms |
 | Machine-specific history | Implemented, tested | `SessionExercise.gymEquipmentId`; the progress page keeps machines apart | as for gyms |
 | Exercise alternatives and swaps | Implemented, tested | `movement-patterns.ts` (a reviewed table, nothing generated), the `/alternatives` and `/substitute` routes, `swap-sheet.tsx`. Completed sets are kept, and the plan is updated only when asked | `movement-patterns.test.ts`, `gyms-api`, `e2e-gyms`; demo round trip 12/12 |
@@ -127,3 +128,21 @@ Seven levels, used everywhere in the canonical documents:
 | Deployment (Docker, Compose, Caddy, deploy/rollback) | Implemented, tested in CI. **Not deployed** | `Dockerfile`, `deploy/**` | G1 17/17; staging rehearsal 108/108 |
 | Encrypted backups and verified restore | Implemented, tested in CI. **Not deployed** | `deploy/backup.sh`, `restore.sh` (age); `scripts/restore-check.cjs` | rehearsal; B2 on the real review backup |
 | Monitoring | **Partial** | `/api/health` (with a database query), the Docker health check and Caddy's. **No external monitoring or alerting** (G6) | `smoke.sh` |
+
+## Places to choose an exercise (2026-12-19)
+
+The list the tests use is `scripts/lib/exercise-entry-points.cjs`. All lead to the shared picker, with search, muscle, equipment and gym filters, and the body map:
+
+- Empty workout: Add exercise (`workout-logger.tsx`)
+- Workout from a plan: Add exercise (`workout-logger.tsx`)
+- Workout: Swap exercise (`swap-sheet.tsx`)
+- New plan: Add exercise (`plan-editor.tsx`)
+- Edit plan: Add exercise (`plan-editor.tsx`)
+- Program, Edit a workout: Add exercise (`plan-editor.tsx`)
+- Build my program: Add exercise (`program-builder.tsx`)
+- Build my program: Replace (`program-builder.tsx`)
+- Import: a matched exercise's name (`plan-import.tsx`)
+- Import: Search the library / Other (`plan-import.tsx`)
+- Import: Add an exercise (`plan-import.tsx`)
+- Build the days here: Add an exercise (`plan-import.tsx`)
+- Gyms: a machine's exercise (`gyms-manager.tsx`)

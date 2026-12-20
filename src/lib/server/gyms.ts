@@ -3,7 +3,7 @@ import type { Equipment, Prisma } from "@prisma/client";
 import { HttpError, notFound } from "./api";
 import { prisma } from "./db";
 import { limitLockWait } from "./auth";
-import { visibleExercises } from "./workouts";
+import { visibleExercises, workoutFinished } from "./workouts";
 import { findAlternatives } from "@/lib/movement-patterns";
 import { MAX_GYMS, MAX_MACHINES_PER_GYM, nameKey } from "@/lib/gyms";
 
@@ -121,7 +121,7 @@ async function lockInProgress(tx: Prisma.TransactionClient, userId: string, sess
   await limitLockWait(tx);
   const rows = await tx.$queryRaw<{ status: string; gymLocationId: string | null }[]>`SELECT status::text AS status, "gymLocationId" FROM "WorkoutSession" WHERE id = ${sessionId} AND "userId" = ${userId} FOR UPDATE`;
   if (!rows.length) throw notFound("Workout");
-  if (rows[0].status !== "IN_PROGRESS") throw new HttpError(409, "This workout is finished.");
+  if (rows[0].status !== "IN_PROGRESS") throw workoutFinished();
   return { gymLocationId: rows[0].gymLocationId };
 }
 
@@ -138,7 +138,7 @@ async function usableMachine(tx: Prisma.TransactionClient, userId: string, machi
 async function ownedInProgress(userId: string, sessionId: string) {
   const s = await prisma.workoutSession.findFirst({ where: { id: sessionId, userId } });
   if (!s) throw notFound("Workout");
-  if (s.status !== "IN_PROGRESS") throw new HttpError(409, "This workout is finished.");
+  if (s.status !== "IN_PROGRESS") throw workoutFinished();
   return s;
 }
 
@@ -251,7 +251,7 @@ export async function substitute(userId: string, sessionId: string, seId: string
     const replacement = earlier ?? await (async () => {
       await tx.sessionExercise.updateMany({ where: { sessionId, position: { gt: se.position } }, data: { position: { increment: 1 } } });
       return tx.sessionExercise.create({
-        data: { sessionId, exerciseId: input.exerciseId, position: se.position + 1, restSeconds: se.restSeconds, notes: se.notes, gymEquipmentId, substitutesId: se.id, plannedExerciseId: se.plannedExerciseId ?? se.exerciseId, templateExerciseId: se.templateExerciseId },
+        data: { sessionId, exerciseId: input.exerciseId, position: se.position + 1, restSeconds: se.restSeconds, notes: se.notes, gymEquipmentId, substitutesId: se.id, plannedExerciseId: se.plannedExerciseId ?? se.exerciseId, templateExerciseId: se.templateExerciseId, targetSets: se.targetSets },
         include: { exercise: true, sets: true },
       });
     })();

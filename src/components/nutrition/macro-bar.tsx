@@ -19,7 +19,8 @@ export function MacroBar({ label, consumed, target, unit = "g", incomplete, colo
         </span>
       </div>
       {target != null && consumed !== null && (
-        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={label} aria-valuenow={Math.round(consumed)} aria-valuemax={target}>
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={Math.max(target, Math.round(consumed))} aria-valuenow={Math.round(consumed)}
+          aria-valuetext={`${fmt(consumed)} of ${fmt(target)} ${unit}${over ? `, ${fmt(consumed - target)} ${unit} over target` : ""}${incomplete ? ", some foods don't report it" : ""}`}>
           <div className={cx("h-full rounded-full transition-[width]", color)} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
         </div>
       )}

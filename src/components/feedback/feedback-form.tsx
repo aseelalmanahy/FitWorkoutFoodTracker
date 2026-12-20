@@ -5,7 +5,10 @@ import { api, ApiError, SAVE_TIMEOUT_MS } from "@/lib/client/api";
 import { CATEGORY_LABELS, FEEDBACK_CATEGORIES, MAX_FEEDBACK_CHARS, MIN_FEEDBACK_CHARS, STATUS_LABELS } from "@/lib/feedback";
 import { Button, Card, ErrorText, Field, SectionTitle, Select, Textarea } from "@/components/ui";
 
-type Own = { id: string; category: keyof typeof CATEGORY_LABELS; description: string; status: keyof typeof STATUS_LABELS; createdAt: string };
+type Own = { id: string; category: keyof typeof CATEGORY_LABELS; description: string; status: keyof typeof STATUS_LABELS; createdAt: string; when?: string };
+
+/** The day it was sent, as the rest of the app writes dates. The page gives it in the person's own time zone. */
+const sentOn = (f: Own) => f.when ?? new Date(f.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export function FeedbackForm({ from, initial }: { from: string | null; initial: Own[] }) {
   const [category, setCategory] = useState<keyof typeof CATEGORY_LABELS>("BUG");
@@ -36,7 +39,7 @@ export function FeedbackForm({ from, initial }: { from: string | null; initial: 
   return (
     <>
       <Card className="p-5">
-        <form onSubmit={submit} className="space-y-4" data-testid="feedback-form">
+        <form method="post" onSubmit={submit} className="space-y-4" data-testid="feedback-form">
           <Field label="What is it about?">
             <Select value={category} onChange={(e) => setCategory(e.target.value as keyof typeof CATEGORY_LABELS)} data-testid="feedback-category">
               {FEEDBACK_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
@@ -63,7 +66,7 @@ export function FeedbackForm({ from, initial }: { from: string | null; initial: 
               <Card className="p-4">
                 <div className="flex justify-between gap-3 text-sm text-muted"><span>{CATEGORY_LABELS[f.category]}</span><span>{STATUS_LABELS[f.status]}</span></div>
                 <p className="mt-1 whitespace-pre-wrap break-words">{f.description}</p>
-                <p className="mt-1 text-xs text-muted">{new Date(f.createdAt).toLocaleDateString()}</p>
+                <p className="mt-1 text-xs text-muted">{sentOn(f)}</p>
               </Card>
             </li>
           ))}

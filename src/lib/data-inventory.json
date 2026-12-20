@@ -44,6 +44,7 @@
       "src/lib/client/api.ts": "Same origin, by CSP",
       "src/lib/client/pdf-browser.ts": "Same origin, by CSP",
       "src/components/account/data-controls.tsx": "Same origin, by CSP",
+      "src/components/pwa/new-version.tsx": "Same origin, by CSP: a HEAD request for this build's own file, to see whether a newer version is served; it sends nothing about the person",
       "src/components/nutrition/label-scanner.tsx": "Same origin, by CSP",
       "src/components/nutrition/barcode-scan.tsx": "Same origin, by CSP: a package photo with no barcode, to be read for its words (phase 4), which are then searched once with the app's own food search, never sent to a provider by the browser; camera frames never",
       "src/components/nutrition/meal-photo.tsx": "Same origin, by CSP",

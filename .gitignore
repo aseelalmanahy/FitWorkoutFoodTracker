@@ -27,6 +27,7 @@ qa-test-accounts.local.md
 deploy/production.env
 deploy/single-server.env
 deploy/.deployed-tag
+deploy/.deployed-proxy
 
 # The demo account password, from scripts/demo-account.cjs
 demo-account.local.md

@@ -1,22 +1,22 @@
 # Manual UI testing guide
 
-**How to try FitWorkoutFoodTracker yourself, through its real screens, with the permanent demo account.** The sign-in details are in `demo-account.local.md`, on this machine only. This guide holds no passwords.
+**How to try FitWorkoutFoodTracker yourself, through its real screens.** Sign in with one of the two permanent accounts, `me@fit.test` or `wife@fit.test`. The earlier demo account is retired (CR-0036): where an older section says "the demo account", use one of these, and expect your own data rather than the figures it gives. This guide holds no passwords.
 
 Phones get a bottom bar. From 768 px a wider column, and from 1024 px a side bar with content up to 1200 px. Try it at more than one width.
 
 ## Starting the application
 
-**There is one local application: http://localhost:3400** (ENV-01, 2026-11-09). It runs the newest verified build from `FitWorkoutFoodTracker-programs`, on `fitdb_test`, with the demo account and the live USDA and Open Food Facts services. Paid AI is off. Earlier ports (3000–3003, 3401, 3402) are retired; their folders and databases are kept.
+**There is one local application: http://localhost:3400** (ENV-01, 2026-11-09). It runs the build in the one project folder, `FitWorkoutFoodTracker`, on `fitdb_test`, with the two permanent accounts and the live USDA and Open Food Facts services. Paid AI is off. Earlier ports (3000–3003, 3401, 3402) are retired; their folders and databases are kept.
 
 To start it, in PowerShell. Leave the window open; Ctrl+C stops it:
 
 ```powershell
-cd $HOME\Desktop\FitWorkoutFoodTracker-programs
+cd $HOME\Desktop\FitWorkoutFoodTracker
 Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
 npm run local
 ```
 
-Before starting, it checks, only reading: the build is newer than the code; `fitdb_test` has exactly this code's migrations; the demo account exists; the USDA key is in `.env.test`; and USDA and Open Food Facts answer. It never migrates, creates an account or adds data: if a migration is missing, it refuses and says which. It prints no password or key. **If the window was closed without stopping it,** this stops whatever is on port 3400:
+Before starting, it checks, only reading: the build is newer than the code; `fitdb_test` has exactly this code's migrations; both permanent accounts exist; the USDA key is in `.env.test`; and USDA and Open Food Facts answer. It never migrates, creates an account or adds data: if a migration is missing, it refuses and says which. It prints no password or key. **If the window was closed without stopping it,** this stops whatever is on port 3400:
 
 ```powershell
 Get-NetTCPConnection -State Listen -LocalPort 3400 | ForEach-Object { Stop-Process -Id $_.OwningProcess }
@@ -24,7 +24,7 @@ Get-NetTCPConnection -State Listen -LocalPort 3400 | ForEach-Object { Stop-Proce
 
 **After new code arrives in that folder,** stop it, run the build in step 1 below, and start it again. The steps below are the same thing written out (`npm run local` runs step 2).
 
-In PowerShell, from the repository root. **Don't run `npm run dev` at the same time:** it overwrites the production build these steps need. It also reads `.env` rather than `fitdb_test`, so the demo account doesn't exist there.
+In PowerShell, from the repository root. **Don't run `npm run dev` at the same time:** it overwrites the production build these steps need. It also reads `.env` rather than `fitdb_test`, so your accounts aren't there.
 
 **1. Once, and again after changing branches or code. Stop the app first with Ctrl+C,** as Windows won't let Prisma replace a file the running app is using:
 
@@ -51,16 +51,11 @@ Wait for `Running at http://localhost:3400, verified on fitdb_test`, and use the
 
 ## Signing in
 
-Enter the email and password from `demo-account.local.md`, and choose **Log in**. You go straight to the dashboard, as onboarding is already complete.
+Enter the email and password of either permanent account, and choose **Log in**. You go straight to the dashboard, as onboarding is already complete.
 
-To add days since the demo data was last filled in, run this. It only adds what's missing, keeps your password, and brings back any demo row you deleted:
+Nothing adds sample data to these accounts: what's in them is yours. `demo-account.cjs --populate` refuses to make the retired demo account again.
 
-```powershell
-Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
-node --env-file=.env.test scripts/demo-account.cjs --populate --confirm=fitdb_test
-```
-
-## What's in the demo account
+## What was in the demo account (retired)
 
 | Area | Demo data |
 |---|---|
@@ -561,3 +556,142 @@ On the phone, signed in as yourself. Why a typed name and a scan could disagree:
 | S.3 | Type `market basket shaved steak` before scanning anything (or another brand + product). | Products matching the product words (shaved steaks) come before the brand's unrelated products (pasta, seltzer). |
 | S.4 | Type fast and retype several times within a minute. | Searching waits until you pause. If Packaged foods says "too many searches this minute", its results appear by themselves after the wait, with no retyping. USDA keeps answering. |
 | S.5 | Search something packaged that isn't found. | Under the results: "Not finding a packaged food? **Scan its barcode**." The link opens the scanner. |
+
+### CR-0036: workouts left open, one workout at a time, brands (2026-12-16)
+
+Sign in with either of your accounts. **Each has one old workout still open, left untouched for you.** Finishing or discarding it is permanent, so look first.
+
+| # | Do | Expect |
+|---|---|---|
+| L.1 | Open **Today**, then **Workouts** | The blue card says when the workout was started, "not finished" |
+| L.2 | Tap it | "This workout from … is still open", with what you can do. The top says when it started, not hundreds of hours |
+| L.3 | Tap **Finish** (with at least one set in it) | "When did this workout end?" Nothing is chosen for you. **Close** changes nothing |
+| L.4 | Choose the last set's time, another time, or **I don't know**, then **Finish workout** | The report keeps the original day and every set. The time is what you chose, or "—, Not recorded" |
+| L.5 | Look at **Today → This week** | An old workout isn't added to this week |
+| L.6 | Or tap **Discard it** | It asks first, then deletes the workout and its sets |
+| L.7 | With no workout open, press **Start** on two devices at about the same time | One starts it. The other offers to resume the same one |
+| L.8 | Start a workout, log a set, tap **Finish** | It finishes as before, with no new question |
+| L.9 | **Add food**, search `potato chips` | No brand starts with "xx:" |
+
+### QA-1217 fixes (2026-12-17): what to try by hand
+
+| # | Do | Expect |
+|---|---|---|
+| Q.1 | Log an exercise at 61.25 kg (or 46.25 lb). Next workout, leave the weight empty and tap **Log set** with the same reps | The same weight is saved, "Matched" from the first set, no false PR |
+| Q.2 | With a timed program running, open it → change its weekdays → confirm | **Keep the current period** is already selected, and the period carries on. Choosing another length says it ends the current one |
+| Q.3 | Schedule two workouts for today, finish one, open **Today** | The finished one, then **Still to do today** with the other and its **Start workout** |
+| Q.4 | Delete a plan whose workouts were part of a finished period; open the period's report | The same counts as before |
+| Q.5 | Delete the active program while its period is running | The period ends and its report is in Workouts |
+| Q.6 | Swap an exercise, finish, then **Repeat this workout** | The swapped-in exercise has no target weight from the one it replaced |
+| Q.7 | Add food for yesterday's dinner → **Scan label** or **Identify foods in a photo** | Back, and the food you add, are still for yesterday's dinner |
+| Q.8 | Make a food: serving 13.6 g, 120 kcal, 14 g fat | Saved. 40 g with 100 g protein is still refused |
+| Q.9 | Turn off the connection, then **Log out** | You stay on Profile, with a message that you may still be signed in |
+| Q.10 | Import a plan with the line "Bench Press 3x8 - 60 kg" | 3 sets of 8 at 60 kg |
+
+### QA-1217 final scope (2026-12-17): what to try by hand
+
+| # | Do | Expect |
+|---|---|---|
+| Q.11 | Open a workout from before 2026-12-17 in History | Its exercises with sets say **Target not recorded**, not Completed; the summary says how many were performed |
+| Q.12 | Start a workout on two phones; finish it on one; on the other, change a set, rename it, or reorder exercises | "This workout is already finished", with **See the finished workout**; the finished workout is unchanged |
+| Q.13 | Finish a workout, change its plan's sets, then **Repeat this workout** | The repeat counts against the sets the first one had |
+| Q.14 | Make a food: serving 1 g, fat 1.4 g | Refused. 1 g of fat in 1 g, and 14 g of fat in 13.6 g, are saved |
+| Q.15 | (Combined build) Open a workout left open for days, delete its last set, then **Finish it** | "When I logged the last set" shows the set before it |
+| Q.16 | (Combined build) Turn the connection off, choose an end, **Finish workout**; wait | Within about 30 s the dialog can be used again and says it can't tell; turn the connection on and try again: the report opens, finished once |
+
+### Nutrition tab audit (2026-12-18, branch `claude/quizzical-ishizaka-c7dce3`)
+
+**Status:** not owner-accepted. What was found and fixed: `docs/BUG_TRACKER.md`, "Nutrition tab audit" and "Nutrition audit integration". **Run on the integrated build** (worktree `claude/cool-hermann-c74964`: QA-1217 + CR-0036 + this audit), signed in as `me@fit.test` or `wife@fit.test`. Any account of yours works; steps N.1, N.4 and N.6 add entries, which you can delete afterwards.
+
+| # | Do | Expect |
+|---|---|---|
+| N.1 | Log a food as **2 servings**. Open it, change **Serving size** to **grams** at once, then **Save changes** | The amount stays what you set in grams. It never jumps to dozens of servings, even on a slow connection |
+| N.2 | In an entry, press **Delete** | The same sheet as swiping: "Delete this entry?", with the food, amount, kcal and meal. **Cancel** keeps it |
+| N.3 | Go to yesterday (‹), then open the calendar on the date | The calendar opens on yesterday, not on the day first chosen |
+| N.4 | On yesterday, **+** on Dinner → **Scan label** → read a label → **Save** → **Add to diary** | The amount step for the saved food opens, for **yesterday's Dinner**. Nothing is logged until you press Add |
+| N.5 | On yesterday's Add page, **Identify foods in a photo** (where it's set up) | "Foods you add here go to Yesterday." Foods you add go to yesterday |
+| N.6 | Log a food with no calories listed, plus one with calories, on a day this week. Open **History** | The day says "incomplete". **Avg calories** has a **\***, with the note that the real average may be higher |
+| N.7 | History → choose a custom range → with a screen reader, the arrows | "Previous period" / "Next period" (on a week: "Previous week" / "Next week") |
+| N.8 | **Report incorrect nutrition** on a food, write a reason, double-tap **Send** | One report is sent |
+| N.9 | **Scan label** → choose a very large photo, then at once a small one | The small photo is the one shown and sent. No "couldn't be opened" message |
+| N.10 | Search for one of your foods named "(demo)" | Not offered. Your diary's existing entries that use them still open |
+
+### Bug hunt BH-1219 (2026-12-19, branch `claude/exciting-einstein-9e90f8`)
+
+**Status:** not owner-accepted. These fixes are **not in the phone preview or on localhost:3400 yet**; they need this build.
+
+| # | Do | Expect |
+|---|---|---|
+| B.1 | Schedule two plans today, finish one, open **Workouts** | The day isn't Done; **Start** begins the other |
+| B.2 | Edit a plan: reps "8-10" in **Reps min**, or rest "1:30", then **Save plan** | A message; nothing is saved |
+| B.3 | Import a plan with "Bench 3x8 60-70 kg" and "Squat 3x8 2.5 min rest" | No weight chosen, with "Weight as written: 60-70 kg"; rest 150 seconds |
+| B.4 | In a workout, swap an exercise, then swap the new one | **Switch back to** names the one just before |
+| B.5 | Add an exercise to a workout started with a gym setup, then **Use plan as written** | It asks before removing it |
+| B.6 | History → a day → a gym | The day stays chosen |
+| B.7 | Log 0.25 of a serving | The diary shows 0.25, not 0.3 |
+
+### Phase 2 (2026-12-19, branch `claude/exciting-einstein-9e90f8`)
+
+**Status:** not owner-accepted. P.1 to P.3 are files to open in a browser, not part of the app. P.4 to P.9 are **in the private phone preview now** (build `5834w5_u6YsajWgGuOLOt`). Sign in with your own account; nothing needs to be reset.
+
+| # | Do | Expect |
+|---|---|---|
+| P.1 | Open `prototypes/body-map/dist/muscle-explorer.html`. Choose Female, Back, and tap a muscle | It's highlighted, and its exercises are listed once each |
+| P.2 | There, open an exercise, then an alternative; filter by equipment; search "RDL" | Details, then the alternative's; only that equipment; Romanian deadlifts |
+| P.3 | Open `prototypes/design-concepts/dist/a.html`, `b.html` and `c.html` | Three directions in the same colours. Buttons don't work |
+| P.4 | With a program running, start activating another | It names the program that will end |
+| P.5 | Log a food with no calories, open **Nutrition** | `*` on the meal and the day, with the reason |
+| P.6 | Leave **Today** open overnight, then return | Today's plan, not yesterday's |
+| P.7 | On an iPhone, tap any field | The page doesn't zoom |
+| P.8 | Open a long program's report on a phone | The weekly chart scrolls inside its card |
+| P.9 | When a program's period has ended, open **Workouts** and tap **Continue as ongoing** | The program stays active, and the period's report is under **Program reports**, marked Completed. Only possible once a period has really ended |
+
+### Exercise Explorer, step 1 (2026-12-19, branch `claude/exciting-einstein-9e90f8`)
+
+**Status:** not owner-accepted. On this PC only, at http://localhost:3402 (build `k5RFBa0gvKFUMi2HmBfoh`); the phone preview doesn't have it. Open **Workouts**, a plan, then **Add exercise**. Close without saving, and nothing changes.
+
+| # | Do | Expect |
+|---|---|---|
+| X.1 | Tap **Shoulders**, then **Rear delts** | "Mainly works" and "Also works", with counts |
+| X.2 | Choose an equipment, then one of your gyms | Fewer each time. A Smith machine exercise says what it needs |
+| X.3 | Tap **Clear filters**, and search "lower back" | Deadlifts first, then exercises that "also" work it |
+| X.4 | With **Chest** chosen, search "Plank" | It says your filters hide it, and doesn't offer to create it |
+| X.5 | Use only Tab, the arrow keys and Escape | Every filter and result can be reached; Escape closes |
+
+### Exercise Explorer, step 2 (2026-12-19)
+
+**Status:** not owner-accepted. All of X.1 to X.12 are on the phone preview (build `nB4npceafChitSfmhYr6Q`); http://localhost:3402 is no longer used. The page only reads, so nothing can be changed.
+
+| # | Do | Expect |
+|---|---|---|
+| X.6 | Open **Workouts**, then **Exercises** | Filters and all exercises. On a phone the body map is closed: press **Body map** to open it |
+| X.7 | Choose **Back**, and press a shoulder | The muscle is marked, its button is chosen, and its exercises are listed |
+| X.8 | Change **Female** to **Male** | The same muscle and the same exercises |
+| X.9 | Press a small muscle | "Did you mean" offers its neighbours |
+| X.10 | Choose **Calves**, then **Shins** | "The library has no exercise for Shins yet." |
+| X.11 | Open an exercise | Main and other muscles, similar movements, and your progress if you've logged it |
+| X.12 | Press **Body map** again to close it | The buttons still do everything |
+
+## Phase 4, Stage 1: Exercises and the exercise picker (2026-12-19)
+
+**In the preview now.** Both testers fill in [phase4/OWNER_TEST_STAGE1.md](phase4/OWNER_TEST_STAGE1.md). It replaces X.6's "Body map" button with **Explore body muscles**.
+
+| ID | Do this | Expect |
+|---|---|---|
+| S1.1 | Workouts → Exercises | Search, muscle buttons, Filters, Explore body muscles, and several exercises, without scrolling |
+| S1.2 | **Filters** → Cable → **Show** | Only cable exercises. "Cable ×" is on the page, and Filters shows 1 |
+| S1.3 | Tap "Cable ×" | Every exercise is back |
+| S1.4 | **Explore body muscles**, then tap a muscle | The map opens, and the muscle's exercises are listed |
+| S1.5 | In a workout, **Add exercise** | Equipment and gym are in view. Choosing an exercise takes the same taps as before |
+| S1.6 | Time yourself: find Face Pull by equipment, before and after the change | Write down both times. This is the part a script can't measure |
+
+| ID | Do this | Expect |
+|---|---|---|
+| S1.7 | In a workout: **Add exercise** → **Body muscles** → tap a muscle → **See … exercises** | The list shows that muscle's exercises. Choose one, and it's added |
+| S1.8 | The same from **Swap**, a plan, the program builder (add and replace), plan import, and a gym's machine | The body map is in all of them |
+
+| ID | Do this | Expect |
+|---|---|---|
+| S1.9 | Close the app fully and reopen it. Profile, at the bottom | Version 2026-12-20-942abc54c1 |
+| S1.10 | In a workout, **Swap exercise** | **Body muscles** is at the top, and opens on the body |
+| S1.11 | Each place in FEATURE_INVENTORY, "Places to choose an exercise" | **Body muscles** is in sight at once |

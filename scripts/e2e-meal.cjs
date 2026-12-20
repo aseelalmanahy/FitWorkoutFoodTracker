@@ -112,6 +112,34 @@ async function runBrowser(name, buffer) {
   assert.equal(scanRequests(), 0);
   step("a photo chosen before the page is interactive isn't lost");
 
+  // NUT-AUD-O6: a photo chosen while an earlier one is still being prepared is the one kept (and the one that would be
+  // sent). The earlier one, finishing later, used to replace it. The earlier one is landscape, the suite's photo portrait.
+  // As on a slow phone, the first (large, so resized) photo's preparation is held back: the browser's encoder answers it 3 s late (in this
+  // page only; the next page load undoes it).
+  const otherPhoto = { name: "landscape.jpg", mimeType: "image/jpeg", buffer: await sharp({ create: { width: 8000, height: 6000, channels: 3, background: { r: 30, g: 140, b: 60 } } }).jpeg({ quality: 80 }).toBuffer() };
+  await page.goto(`${BASE}/nutrition/meal`);
+  await page.locator("#meal-photo").waitFor();
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    let held = false;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      if (held) return real.call(this, done, ...rest);
+      held = true;
+      return real.call(this, (blob) => setTimeout(() => done(blob), 3000), ...rest);
+    };
+  });
+  await page.locator("#meal-photo").setInputFiles(otherPhoto);
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByTestId("meal-preview").count(), 0, "the first photo is still being prepared when the next is chosen");
+  await page.locator("#meal-photo").setInputFiles(file);
+  await page.getByTestId("meal-identify").waitFor();
+  await page.waitForTimeout(4000); // the first photo's preparation has finished by now
+  const kept = await page.getByTestId("meal-preview").evaluate(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; });
+  assert.ok(kept[0] < kept[1], `the photo chosen last (portrait) is shown, not the earlier landscape one: ${kept}`);
+  assert.equal(await page.getByText(/couldn.t be opened|too large for this device|can.t open HEIC/).count(), 0, "no error from the earlier photo");
+  assert.equal(scanRequests(), 0, "choosing photos sends nothing");
+  step("a second photo chosen while the first is being prepared is kept; the first is dropped");
+
   // 1. Choosing a photo sends nothing.
   await stub.scenario("mealGood");
   await open();

@@ -7,6 +7,7 @@ const playwright = require("playwright");
 const { PrismaClient } = require("@prisma/client");
 const { createSignedInUser, profileMigrationApplied } = require("./lib/test-users.cjs");
 const { fillProfile } = require("./lib/e2e-onboarding.cjs");
+const { trackRefreshes } = require("./lib/e2e-settled.cjs");
 const target = require("./lib/test-target-guard.cjs").requireSafeTarget();
 
 const BASE = target.baseUrl;
@@ -32,6 +33,8 @@ const hydrated = async (page, locator) => {
   await page.waitForFunction(() => document.readyState === "complete");
   await page.waitForTimeout(300);
 };
+/** CR-0036: a request is seen just before the handler below has recorded it, so wait for that too. */
+const recorded = async (page, sent) => { for (let i = 0; i < 100 && !sent.length; i++) await page.waitForTimeout(50); };
 /** Records each profile save, and answers it without touching the database. */
 async function intercept(page) {
   const sent = [];
@@ -53,11 +56,12 @@ async function inBrowser(name, partB) {
   const newPage = async () => {
     const ctx = await target.guardContext(await browser.newContext({ viewport: { width: 390, height: 844 } }));
     const page = await ctx.newPage();
+    const settled = trackRefreshes(page);
     page.on("pageerror", (e) => {
       if (name === "webkit" && /[?&]_rsc=\S* due to access control checks/.test(e.message)) return;
       errors.push(`${name}: ${e.message}`);
     });
-    return { ctx, page };
+    return { ctx, page, settled };
   };
   const assertNotAsked = async (page, where) => {
     for (const label of UNREAD_LABELS) assert.equal(await page.getByLabel(label, { exact: true }).count(), 0, `${where}: ${label} isn't asked for`);
@@ -86,6 +90,7 @@ async function inBrowser(name, partB) {
     const putting = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/api/profile"));
     await page.getByRole("button", { name: "Yes, that's right" }).click();
     await putting; // the intercepted save creates no row, so the dashboard isn't reached here
+    await recorded(page, sent);
     assert.equal(sent.length, 1, "T45: one save");
     assert.deepEqual(keysOf(sent[0]), REQUIRED_KEYS, "T45: only the four required fields are sent");
     assert.equal(sent[0].name, "Sam");
@@ -195,8 +200,7 @@ async function inBrowser(name, partB) {
     const putting = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/api/profile"));
     await page.getByRole("button", { name: "Yes, that's right" }).click();
     await putting;
-    // The request is seen before the route handler has recorded its body, so wait for that too.
-    for (let i = 0; i < 100 && !sent.length; i++) await page.waitForTimeout(50);
+    await recorded(page, sent);
     assert.deepEqual(keysOf(sent[0]), REQUIRED_KEYS, "a correction sends only the required fields");
     assert.equal(sent[0].birthDate, "1990-01-01");
     step("correcting a restricted date sends only the required fields");
@@ -205,7 +209,7 @@ async function inBrowser(name, partB) {
 
   // ─── Part B: real saves, which need the migration ─────────────────────────
   if (partB) {
-    const { ctx, page } = await newPage();
+    const { ctx, page, settled } = await newPage();
     const user = await signedIn(ctx);
     await page.goto(`${BASE}/onboarding`);
     await hydrated(page, page.getByRole("radio", { name: "kg / cm" }));
@@ -215,6 +219,7 @@ async function inBrowser(name, partB) {
     await page.waitForURL("**/dashboard");
     const row = await prisma.profile.findUnique({ where: { userId: user.id } });
     for (const f of ["sex", "heightCm", "currentWeightKg", "goalWeightKg", "goal", "activityLevel", "experience", "workoutDaysPerWeek"]) assert.equal(row[f], null, `T45: ${f} stored as null`);
+    await settled();
     step("T45: onboarding completes with four fields, and stores nulls");
 
     await page.goto(`${BASE}/profile`);
@@ -242,6 +247,7 @@ async function inBrowser(name, partB) {
     await legacyGoal.click();
     await legacySave.click();
     await legacy.page.getByText("Saved.").waitFor();
+    await legacy.settled();
     await legacy.page.reload();
     await hydrated(legacy.page, legacySave);
     assert.equal(await legacy.page.getByRole("heading", { name: "Other details on your profile" }).count(), 0, "they stay cleared");

@@ -6,6 +6,7 @@ import { ApiError, api, parseNum } from "@/lib/client/api";
 import { carbsFromRemainder, fmtKcal, fmtMacroTarget, macroKcal, type DatedTarget } from "@/lib/nutrition";
 import { Button, Card, ErrorText, Field, Input } from "@/components/ui";
 import { Sheet } from "./sheet";
+import { formatLocalDate } from "@/lib/time";
 
 // 800 to 8,000 is the range the app accepts. It isn't a safety limit, and nothing here calls it one.
 const KCAL_RANGE = "Enter a number from 800 to 8,000. This is the range the app accepts, not a recommendation.";
@@ -81,7 +82,7 @@ export function TargetsEditor({ current, hasEarlierTarget, everSet, canStop }: {
         {current ? (
           <>
             <p className="num mt-1 text-2xl font-bold">{fmtKcal(current.kcal)} kcal</p>
-            <p className="num text-sm text-muted">P {fmtMacroTarget(current.proteinG)} · C {fmtMacroTarget(current.carbsG)} · F {fmtMacroTarget(current.fatG)} · {current.source === "MANUAL" ? "Set by you" : "Set automatically earlier"} · since {current.effectiveFrom}</p>
+            <p className="num text-sm text-muted">P {fmtMacroTarget(current.proteinG)} · C {fmtMacroTarget(current.carbsG)} · F {fmtMacroTarget(current.fatG)} · {current.source === "MANUAL" ? "Set by you" : "Set automatically earlier"} · since {formatLocalDate(new Date(`${current.effectiveFrom}T00:00:00Z`), "UTC", { month: "short", day: "numeric", year: "numeric" })}</p>
           </>
         ) : <p className="mt-1 text-sm text-muted">{everSet ? "No target in use." : "No target yet."}</p>}
         {canStop && <Button variant="secondary" className="mt-3 w-full" disabled={busy} onClick={() => setConfirmingStop(true)}>Stop using a target</Button>}

@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { parseMealIdentification } from "@/lib/meal-identification";
 import { createLocalMealIdentifier, LOCAL_MEAL_FOODS, LOCAL_MEAL_ID, localMealModelProblem } from "./local-clip";
+import { REPO_ROOT } from "@/test/paths";
 
 const signal = () => new AbortController().signal;
 const suggestion = (best: string, a: string, b: string) => ({
@@ -45,8 +46,8 @@ describe.skipIf(!modelPresent)("the on-device model", () => {
 // before this fix; local only, never committed, required when REQUIRE_OWNER_PHOTO=1) and the 21 Open Food Facts
 // package photos of the label evaluation (CC BY-SA; node scripts/label-photo-fetch.cjs), 20 of which were named as a
 // dish before. Each must come back as no food, so the review says so instead of naming one.
-const OWNER_PHOTO = path.join(process.cwd(), "src", "lib", "server", "labels", "fixtures", "local", "owner-label-on-package.jpg");
-const PACKAGES = path.join(process.cwd(), ".cache", "label-photos");
+const OWNER_PHOTO = path.join(REPO_ROOT, "src", "lib", "server", "labels", "fixtures", "local", "owner-label-on-package.jpg");
+const PACKAGES = path.join(REPO_ROOT, ".cache", "label-photos");
 describe.skipIf(!modelPresent)("packages are not dishes (real photos)", () => {
   const identifyFile = async (file: string) => {
     const { validateImage } = await import("@/lib/server/images/validate");
@@ -75,7 +76,7 @@ describe.skipIf(!modelPresent)("packages are not dishes (real photos)", () => {
 
 // Real photos of single foods, Wikimedia Commons (CC BY / CC BY-SA / CC0, authors in the manifest). Only where fetched:
 //   node scripts/meal-photo-fetch.cjs
-const PHOTOS = path.join(process.cwd(), ".cache", "meal-photos");
+const PHOTOS = path.join(REPO_ROOT, ".cache", "meal-photos");
 const MANIFEST = path.join(__dirname, "eval", "commons-photos.json");
 describe.skipIf(!modelPresent || !existsSync(PHOTOS))("real meal photos", () => {
   // Review GR-0009: classification (named, left for the person, or rejected) apart from identification (whether a named

@@ -11,6 +11,7 @@ import { validateImage } from "../images/validate";
 import { parseWorkoutText } from "@/lib/workout-import/parse";
 import { applyDoubts } from "@/lib/workout-import/cross-read";
 import { toRow } from "@/lib/workout-import/review-row";
+import { REPO_ROOT } from "@/test/paths";
 
 const read = async (png: Buffer) => parseWorkoutText(await recognizePlanText(new Uint8Array(png), new AbortController().signal), { ocr: true });
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -59,7 +60,7 @@ describe("plan images through the real recognizer (IMG-01)", { timeout: 120_000 
     expect(ex.length).toBeLessThan(2);
   });
 
-  const REAL = path.join(process.cwd(), ".cache", "plan-images", "failed-3day.jpg");
+  const REAL = path.join(REPO_ROOT, ".cache", "plan-images", "failed-3day.jpg");
   it.skipIf(!existsSync(REAL))("the owner's real image that failed, as uploaded (through the upload's own re-encoding): 3 days, 18 exercises, 3 x 8-12 each", async () => {
     const v = await validateImage(new Uint8Array(readFileSync(REAL)));
     if (!v.ok) throw new Error(`the upload check refused it: ${v.code}`);
@@ -191,7 +192,7 @@ describe("CR-0023: readPlanImage through the real recognizer", { timeout: 300_00
     screenshot: (lines: string[]) => Promise<Buffer>; PLAN_LINES: string[];
     THREE_COLUMN_PLAN: { title: string; columns: { day: string; rows: [string, string][] }[] };
   };
-  const LIBRARY = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
+  const LIBRARY = [...readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
   /** The whole way the app goes for an image: the upload's clean copy, the reading, the parser, the doubts, the review's rows. */
   async function through(file: Uint8Array) {
     const v = await validateImage(file);
@@ -233,7 +234,7 @@ describe("CR-0023: readPlanImage through the real recognizer", { timeout: 300_00
     expect(got.days.map((d) => d.doubt)).toEqual([undefined, undefined, undefined]);
   });
 
-  const A = path.join(process.cwd(), ".cache", "plan-images", "failed-3day.jpg");
+  const A = path.join(REPO_ROOT, ".cache", "plan-images", "failed-3day.jpg");
   it.skipIf(!existsSync(A))("the owner's Monday / Wednesday / Friday image: three days of six, each 3 x 8-12, none shown wrongly", async () => {
     const got = await through(new Uint8Array(readFileSync(A)));
     expect(got.days.map((d) => [d.name, d.rows.length])).toEqual([["MONDAY · PUSH", 6], ["WEDNESDAY · PULL", 6], ["FRIDAY · LEGS", 6]]);
@@ -249,7 +250,7 @@ describe("CR-0023: readPlanImage through the real recognizer", { timeout: 300_00
     expect(rows.filter((r) => r.matchedVia === "Barbell Bent Over Row").map((r) => [r.name, r.matched])).toEqual([["Barbell Bent Over Rows", "Barbell Row"]]);
   });
 
-  const B = path.join(process.cwd(), ".cache", "plan-images", "sets-reps-columns.jpg");
+  const B = path.join(REPO_ROOT, ".cache", "plan-images", "sets-reps-columns.jpg");
   it.skipIf(!existsSync(B))("the owner's SESSION 1 / 2 / 3 image: three sessions of seven, with the printed sets and repetitions", async () => {
     const got = await through(new Uint8Array(readFileSync(B)));
     expect(got.days.map((d) => [d.name, d.rows.length])).toEqual([["SESSION 1", 7], ["SESSION 2", 7], ["SESSION 3", 7]]);
@@ -264,7 +265,7 @@ describe("CR-0023: readPlanImage through the real recognizer", { timeout: 300_00
   });
 
   // The first acceptance case for workout import: the owner's original PUSH | PULL | FULL BODY screenshot (never committed).
-  const ORIGINAL = path.join(process.cwd(), ".cache", "plan-images", "owner-three-column-original.png");
+  const ORIGINAL = path.join(REPO_ROOT, ".cache", "plan-images", "owner-three-column-original.png");
   it.skipIf(!existsSync(ORIGINAL))("the owner's original three-table screenshot, from the image to the review's rows", async () => {
     const PRINTED: [string, [string, string, string][]][] = [
       ["Push", [["Dumbbell Incline Press", "3", "10"], ["Dumbbell/Machine Chest Bench Press", "3", "12"], ["High-to-Low Cable Crossovers", "3", "15"], ["Dumbbell Shoulder Press", "3", "10"], ["Dumbbell Lateral Raises", "3", "15"], ["V-Bar Cable Pushdown", "3", "10"], ["Crunches", "3", "20"]]],

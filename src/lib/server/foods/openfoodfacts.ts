@@ -71,6 +71,24 @@ export function extractOffNutrients(nutriments: unknown): Nutrients {
 /** First non-blank string. A provider value of another type must never become a display name. */
 const firstText = (...values: unknown[]) => values.find((v): v is string => typeof v === "string" && v.trim() !== "")?.trim() ?? "";
 
+/**
+ * CR-0036: the search service puts a language code before every brand: "xx:Topco", "xx" meaning any language. Only a code
+ * it uses is removed, once, so a colon of the brand's own stays ("re:think"). A list, as any two letters would be too many.
+ */
+const BRAND_LANGUAGE = /^(?:xx|en|fr|de|es|it|nl|pt|pl|ro|ru|sv|da|fi|nb|cs|hu|bg|el|tr|ar|he|ja|zh|ko|hr|sk|sl|et|lt|lv|uk|ca):\s*/;
+
+/** The first brand that can be shown. The product API returns a comma-separated string; the search service, an array. */
+export function firstBrand(brands: unknown): string | null {
+  for (const value of Array.isArray(brands) ? brands : [brands]) {
+    if (typeof value !== "string") continue;
+    for (const part of value.split(",")) {
+      const name = part.trim().replace(BRAND_LANGUAGE, "").trim();
+      if (name) return name;
+    }
+  }
+  return null;
+}
+
 export function normalizeOffProduct(p: Record<string, unknown>): NormalizedFood | null {
   const code = typeof p.code === "string" ? p.code.trim() : typeof p.code === "number" ? String(p.code) : "";
   const name = firstText(p.product_name, p.product_name_en, p.generic_name);
@@ -85,14 +103,11 @@ export function normalizeOffProduct(p: Record<string, unknown>): NormalizedFood 
     servings.push({ label: label.includes(String(sq)) ? `1 serving · ${label}` : `1 serving · ${label} (${sq} ${u})`, amount: sq });
   }
   servings.push({ label: `100 ${u}`, amount: 100 });
-  // The product API returns a comma-separated string; the search service returns an array.
-  const brands = Array.isArray(p.brands) ? p.brands[0] : p.brands;
-  const brand = typeof brands === "string" ? brands.split(",")[0].trim() || null : null;
   return {
     source: "OPEN_FOOD_FACTS",
     sourceId: code,
     name,
-    brand,
+    brand: firstBrand(p.brands),
     barcode: /^\d{6,14}$/.test(code) ? code : null,
     dataType: "Packaged",
     basisUnit,

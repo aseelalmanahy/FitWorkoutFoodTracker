@@ -42,7 +42,7 @@ export function ForgotForm() {
         )}
       </div>
       {!sent && (
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
           <Field label="Email">
             <Input name="email" type="email" autoComplete="email" required inputMode="email" />
           </Field>

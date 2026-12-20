@@ -1,11 +1,11 @@
-// The one local application (ENV-01): the newest build, on fitdb_test, with the existing demo account and the live
+// The one local application (ENV-01): the newest build, on fitdb_test, with its two permanent accounts and the live
 // USDA and Open Food Facts services, at http://localhost:3400, until stopped with Ctrl+C:
 //   npm run local          (the same as: node --env-file=.env.test scripts/demo-server.cjs --confirm=fitdb_test)
 // Before starting, it checks, and only reads:
 //   - the build is newer than every source file, so it serves the code in this folder;
 //   - fitdb_test is the marked local test database, with exactly the migrations this code has. It never migrates:
 //     a missing migration is refused, as applying one needs the owner's approval;
-//   - the demo account exists. It never creates an account or adds data;
+//   - the two permanent accounts exist (scripts/lib/permanent-accounts.cjs). It never creates an account or adds data;
 //   - FDC_API_KEY is in .env.test, and USDA and Open Food Facts answer. It never prints the key.
 // A1: --app-dir=<folder> serves another folder's existing production build, with that folder's own Next.js.
 // Paid AI stays off (label and meal photos are read on this machine), registration stays closed, and mail goes only to
@@ -17,7 +17,7 @@ const path = require("node:path");
 const { parseEnv } = require("node:util");
 const { databaseUrlProblem, environmentProblems, verifyServerIdentity } = require("./lib/test-target-guard.cjs");
 const { assertConnectedTarget, TEST_DB_MARKER_PREFIX } = require("./lib/test-db-guard.cjs");
-const { DEMO_EMAIL } = require("./lib/demo-account-data.cjs");
+const { readPermanentAccounts } = require("./lib/permanent-accounts.cjs");
 const { ROOT, NEXT_BIN, LOOPBACK_HOST, spawnNode, waitForChild, killTree, portInUse } = require("./lib/test-servers.cjs");
 
 const TARGET = "fitdb_test";
@@ -69,7 +69,7 @@ if (!FDC_KEY || FDC_KEY === "stub") refuse("FDC_API_KEY isn't in .env.test, so U
 for (const k of ["FDC_BASE_URL", "OFF_BASE_URL", "ANTHROPIC_BASE_URL", "FOOD_RATE_LIMIT_MULTIPLIER"]) delete process.env[k];
 const scrub = (s) => { let out = String(s); for (const x of [new URL(DB).password, FDC_KEY]) if (x && x.length >= 3) out = out.split(x).join("<redacted>"); return out; };
 
-/** Read-only: the database's migrations against this code's, and the demo account. Refuses on any mismatch. */
+/** Read-only: the database's migrations against this code's, and the permanent accounts. Refuses on any mismatch. */
 async function checkDatabase() {
   const migrationsDir = path.join(APP_DIR, "prisma", "migrations");
   const expected = fs.readdirSync(migrationsDir).filter((f) => fs.statSync(path.join(migrationsDir, f)).isDirectory()).sort();
@@ -89,10 +89,8 @@ async function checkDatabase() {
       if (failed.length) throw new Error(`${TARGET} has a failed or rolled-back migration: ${failed.join(", ")}`);
       if (missing.length) throw new Error(`${TARGET} doesn't have ${missing.join(", ")}, which this code needs. This never migrates: applying a migration to ${TARGET} needs the owner's approval`);
       if (unknown.length) throw new Error(`${TARGET} has ${unknown.join(", ")}, which this code doesn't know: it's an older build. Use the newest one`);
-      const [demo] = await tx.$queryRawUnsafe(
-        `SELECT u.id, (SELECT count(*)::int FROM "WorkoutTemplate" WHERE "userId" = u.id) AS plans, (SELECT count(*)::int FROM "WorkoutSession" WHERE "userId" = u.id) AS workouts, (SELECT count(*)::int FROM "FoodEntry" WHERE "userId" = u.id) AS foods FROM "User" u WHERE u.email = $1`, DEMO_EMAIL);
-      if (!demo) throw new Error(`the demo account ${DEMO_EMAIL} isn't in ${TARGET}. This never creates accounts`);
-      return { migrations: expected.length, demo };
+      const accounts = await readPermanentAccounts((sql, ...values) => tx.$queryRawUnsafe(sql, ...values));
+      return { migrations: expected.length, accounts };
     });
   } finally { await client.$disconnect().catch(() => {}); }
 }
@@ -115,12 +113,12 @@ async function checkFoodServices() {
   let db;
   try { db = await checkDatabase(); } catch (e) { refuse(scrub(e.message)); }
   console.log(`${TARGET}: the marked local test database, with all ${db.migrations} migrations this code has, and nothing else.`);
-  console.log(`Demo account ${DEMO_EMAIL}: present, with ${db.demo.plans} plans, ${db.demo.workouts} workouts and ${db.demo.foods} food entries.`);
+  for (const a of db.accounts) console.log(`Account ${a.email}: present, with ${a.plans} plans, ${a.workouts} workouts and ${a.foods} food entries.`);
   const food = await checkFoodServices();
   console.log(`USDA FoodData Central (key from .env.test): ${food.usda}. Open Food Facts: ${food.off}.`);
   if (food.usda !== "answers" || food.off !== "answers") console.log("The app starts anyway; searches of a service that doesn't answer will say so.");
   const mailDir = fs.mkdtempSync(path.join(os.tmpdir(), "fit-demo-mail-"));
-  // Only this machine can reach it (SEC-01): it holds the demo sign-in and publishes its database identity.
+  // Only this machine can reach it (SEC-01): it holds the owner's test accounts and publishes its database identity.
   const app = spawnNode([APP_NEXT_BIN, "start", "-H", LOOPBACK_HOST, "-p", String(port)], {
     DATABASE_URL: DB, FDC_API_KEY: FDC_KEY, EXPOSE_DB_IDENTITY: "1", MAIL_STUB_DIR: mailDir, FIT_LOCAL_TEST_SERVER: "1",
     ANTHROPIC_API_KEY: "", LABEL_EXTRACTION_MODEL: "", MEAL_IDENTIFICATION_MODEL: "", LABEL_OCR: "local", MEAL_RECOGNITION: "local",
@@ -144,5 +142,5 @@ async function checkFoodServices() {
     console.error(`REFUSED: the server couldn't be verified as using ${TARGET}: ${scrub(e.message)}`);
     return stop(4);
   }
-  console.log(`Running at ${url} (127.0.0.1 only) from ${APP_DIR}, verified on ${TARGET}. Sign-in details are in demo-account.local.md. Press Ctrl+C to stop.`);
+  console.log(`Running at ${url} (127.0.0.1 only) from ${APP_DIR}, verified on ${TARGET}. Sign in as me@fit.test or wife@fit.test. Press Ctrl+C to stop.`);
 })().catch((e) => { console.error(`FAILED: ${scrub(e.message).slice(0, 200)}`); process.exit(1); });

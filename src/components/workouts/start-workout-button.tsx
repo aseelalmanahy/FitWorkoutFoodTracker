@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { Button, ErrorText, Input } from "@/components/ui";
 import { Sheet } from "@/components/nutrition/sheet";
@@ -30,6 +30,8 @@ export function StartWorkoutButton({ source, gyms, activeId = null, children, va
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // A gym saved here whose workout then didn't start: trying again starts there, rather than adding it a second time.
+  const saved = useRef<{ id: string; name: string } | null>(null);
 
   const resume = (id: string) => { if (confirm("You already have a workout in progress. Resume it?")) router.push(`/workouts/session/${id}`); };
 
@@ -51,8 +53,13 @@ export function StartWorkoutButton({ source, gyms, activeId = null, children, va
     setBusy(true);
     setError(null);
     try {
-      const { gym } = await api<{ gym: { id: string } }>("POST", "/api/gyms", { name: name.trim() });
-      await start(gym.id);
+      const wanted = name.trim();
+      if (!saved.current) saved.current = { id: (await api<{ gym: { id: string } }>("POST", "/api/gyms", { name: wanted })).gym.id, name: wanted };
+      else if (saved.current.name !== wanted) {
+        await api("PATCH", `/api/gyms/${saved.current.id}`, { name: wanted });
+        saved.current.name = wanted;
+      }
+      await start(saved.current.id);
     } catch (e) {
       setError((e as ApiError).message);
       setBusy(false);

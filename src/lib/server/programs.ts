@@ -1,6 +1,7 @@
 import "server-only";
 import { HttpError, notFound } from "./api";
 import { prisma } from "./db";
+import { endRunOfDeletedProgram } from "./program-runs";
 
 /**
  * UI-01: workout programs. A program groups the person's own plans as its ordered days; a plan is in at most one.
@@ -18,6 +19,8 @@ async function ownedTemplates(userId: string, templateIds: string[]) {
 export async function createProgram(userId: string, name: string, templateIds: string[]) {
   await ownedTemplates(userId, templateIds);
   return prisma.$transaction(async (tx) => {
+    // The person's profile first, as in every change to their plans and programs, so two of them take turns.
+    await tx.$queryRaw`SELECT "userId" FROM "Profile" WHERE "userId" = ${userId} FOR UPDATE`;
     const program = await tx.workoutProgram.create({ data: { userId, name, origin: "manual" }, select: { id: true, name: true } });
     for (const [i, id] of templateIds.entries()) await tx.workoutTemplate.update({ where: { id }, data: { programId: program.id, programPosition: i } });
     return program;
@@ -40,6 +43,8 @@ export async function updateProgram(userId: string, programId: string, patch: { 
     if (elsewhere) throw new HttpError(409, "That workout is in another program. Remove it from that program first.");
   }
   return prisma.$transaction(async (tx) => {
+    // The person's profile first, as in every change to their plans and programs, so two of them take turns.
+    await tx.$queryRaw`SELECT "userId" FROM "Profile" WHERE "userId" = ${userId} FOR UPDATE`;
     if (patch.name !== undefined) await tx.workoutProgram.update({ where: { id: programId }, data: { name: patch.name } });
     if (patch.templateIds && patch.unscheduleRemoved) {
       await tx.scheduleSlot.deleteMany({ where: { userId, template: { programId, userId }, templateId: { notIn: patch.templateIds } } });
@@ -62,10 +67,17 @@ export async function getIndividualPlans(userId: string) {
   });
 }
 
-/** Removes the grouping only. */
+/**
+ * Removes the grouping only. A program period still running ends with it, and its report is kept: without its program
+ * a running period would show nowhere, with no way to finish it (QA17-2).
+ */
 export async function ungroupProgram(userId: string, programId: string) {
-  const { count } = await prisma.workoutProgram.deleteMany({ where: { id: programId, userId } });
-  if (count === 0) throw notFound("Program");
+  await prisma.$transaction(async (tx) => {
+    const [profile] = await tx.$queryRaw<{ timezone: string }[]>`SELECT timezone FROM "Profile" WHERE "userId" = ${userId} FOR UPDATE`;
+    if (profile) await endRunOfDeletedProgram(tx, userId, programId, profile.timezone);
+    const { count } = await tx.workoutProgram.deleteMany({ where: { id: programId, userId } });
+    if (count === 0) throw notFound("Program");
+  });
   return { ok: true };
 }
 

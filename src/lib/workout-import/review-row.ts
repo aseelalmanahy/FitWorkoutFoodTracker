@@ -56,7 +56,7 @@ const s = (v: number | null) => (v === null ? "" : String(v));
  * that aren't an exercise's is unclear: what was read stays visible as such, but it isn't offered as the exercise's
  * name, so a new exercise from it gets the name the person types.
  */
-export function toRow(e: Pick<DraftExercise, "name" | "source" | "sets" | "repsMin" | "repsMax" | "weight" | "restSeconds" | "notes" | "group"> & Pick<Partial<DraftExercise>, "doubt">, library: LibraryExercise[], fromImage = false): Row {
+export function toRow(e: Pick<DraftExercise, "name" | "source" | "sets" | "repsMin" | "repsMax" | "weight" | "restSeconds" | "notes" | "group"> & Pick<Partial<DraftExercise>, "doubt">, library: LibraryExercise[], fromImage = false, defaultUnit: "kg" | "lb" = "kg"): Row {
   const repaired = fromImage ? repairOcrName(e.name, library) : e.name;
   const readAs = repaired !== e.name ? e.name : null;
   // CR-0023: doubts only ever come with text read from an image.
@@ -90,7 +90,7 @@ export function toRow(e: Pick<DraftExercise, "name" | "source" | "sets" | "repsM
     matchClass: m.kind === "exact" ? matchClassOf(m) : chips.length ? "ambiguous" : "unrecognized", chips,
     // A doubted value is never shown as read: whatever the text gave, the field stays empty for the person (U-c2).
     newMuscle: "", newEquipment: "", sets: empty("sets") ? "" : s(e.sets), repsMin: empty("reps") ? "" : s(e.repsMin), repsMax: empty("reps") ? "" : s(e.repsMax),
-    weight: e.weight && !empty("weight") ? String(e.weight.value) : "", unit: e.weight?.unit ?? "kg", rest: empty("rest") ? "" : s(e.restSeconds),
+    weight: e.weight && !empty("weight") ? String(e.weight.value) : "", unit: e.weight?.unit ?? defaultUnit, rest: empty("rest") ? "" : s(e.restSeconds),
     notes: [...(e.group ? [`Superset ${e.group}`] : []), ...e.notes].join("; "),
     ...(doubt ? { doubt } : {}),
   };

@@ -5,7 +5,7 @@ import { api, ApiError, SAVE_TIMEOUT_MS } from "@/lib/client/api";
 import { EQUIPMENT_LABELS } from "@/lib/gyms";
 import { Button, ErrorText, Field, Select } from "@/components/ui";
 import { Sheet } from "@/components/nutrition/sheet";
-import { ExercisePicker, type ExerciseOption } from "./exercise-picker";
+import { ExercisePicker, PickerEntry, type ExerciseOption } from "./exercise-picker";
 
 type Alt = { id: string; name: string; equipment: keyof typeof EQUIPMENT_LABELS; reason: "same-pattern" | "used-before"; pattern: string | null; available: boolean; needs: string | null };
 type Answer = { planned: { id: string; name: string }; gym: { id: string; name: string; equipmentKnown: boolean } | null; alternatives: Alt[]; machines: { id: string; name: string; kind: string; exerciseId: string | null }[] };
@@ -21,7 +21,7 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
   const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
   const [machine, setMachine] = useState("");
   const [updatePlan, setUpdatePlan] = useState(false);
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState<"search" | "map" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -33,7 +33,7 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
     if (!chosen) return;
     setBusy(true); setError(null);
     try {
-      onSwapped(await api<Swapped>("POST", `/api/sessions/${sessionId}/exercises/${seId}/substitute`, { exerciseId: chosen.id, gymEquipmentId: machine || null, updatePlan }, { timeoutMs: SAVE_TIMEOUT_MS }));
+      onSwapped(await api<Swapped>("POST", `/api/sessions/${sessionId}/exercises/${seId}/substitute`, { exerciseId: chosen.id, gymEquipmentId: machines.some((m) => m.id === machine) ? machine : null, updatePlan }, { timeoutMs: SAVE_TIMEOUT_MS }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "The swap couldn't be saved.");
       setBusy(false);
@@ -46,11 +46,12 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
       {!answer && !error && <p role="status">Finding alternatives…</p>}
       {answer && (
         <div className="space-y-3" data-testid="swap-sheet">
+          <PickerEntry onOpen={setPicker} searchTestId="swap-choose-own" />
           <p className="text-sm text-muted">
             Alternatives use the same movement, reviewed by hand, never just the same muscle. Each is a different exercise with its own history; the sets you
             already logged stay with {answer.planned.name}.{answer.gym ? (answer.gym.equipmentKnown ? ` Marked by what ${answer.gym.name} has.` : ` ${answer.gym.name}'s equipment isn't set up, so availability isn't known.`) : " Choose this workout's gym to see what's available."}
           </p>
-          {answer.alternatives.length === 0 && <p className="text-sm">No reviewed alternative for this exercise. You can choose one yourself.</p>}
+          {answer.alternatives.length === 0 && <p className="text-sm">No reviewed alternative for this exercise. Choose one yourself, above.</p>}
           <ul className="space-y-1.5">
             {answer.alternatives.map((a) => (
               <li key={a.id}>
@@ -67,11 +68,10 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
               </li>
             ))}
           </ul>
-          <Button variant="ghost" size="sm" onClick={() => setPicker(true)} data-testid="swap-choose-own">Choose another exercise myself</Button>
           {chosen && !answer.alternatives.some((a) => a.id === chosen.id) && <p className="text-sm" data-testid="swap-own-choice">Your choice: <strong>{chosen.name}</strong> (not a reviewed match).</p>}
           {chosen && machines.length > 0 && (
             <Field label="Machine (optional)" hint="Its history is kept apart from other machines'.">
-              <Select value={machine} onChange={(e) => setMachine(e.target.value)} data-testid="swap-machine">
+              <Select value={machines.some((m) => m.id === machine) ? machine : ""} onChange={(e) => setMachine(e.target.value)} data-testid="swap-machine">
                 <option value="">No specific machine</option>
                 {machines.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </Select>
@@ -88,7 +88,7 @@ export function SwapSheet({ sessionId, seId, fromPlan, onClose, onSwapped }: { s
         </div>
       )}
       {!answer && <ErrorText>{error}</ErrorText>}
-      <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={(o: ExerciseOption) => { setPicker(false); setChosen({ id: o.id, name: o.name }); }} />
+      <ExercisePicker open={picker !== null} startOn={picker ?? "search"} onClose={() => setPicker(null)} onPick={(o: ExerciseOption) => { setPicker(null); setChosen({ id: o.id, name: o.name }); }} />
     </Sheet>
   );
 }

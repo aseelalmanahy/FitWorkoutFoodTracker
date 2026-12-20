@@ -153,6 +153,16 @@ export function compareToPrevious(prev: ExerciseSummary | null, curr: ExerciseSu
   };
 }
 
+/**
+ * The comparison while a workout is still going. Until as many working sets are logged as last time, they're compared
+ * with that many of last time's, in order: a workout isn't "down" just because it isn't finished.
+ */
+export function compareSoFar(prevSets: SetLike[] | null, sets: SetLike[]): OverloadComparison {
+  if (!prevSets) return compareToPrevious(null, summarizeSets(sets));
+  const done = sets.filter((s) => !s.isWarmup && isValidSet(s)).length;
+  return compareToPrevious(summarizeSets(prevSets.filter((s) => !s.isWarmup && isValidSet(s)).slice(0, done)), summarizeSets(sets));
+}
+
 // ─── Personal records ───────────────────────────────────────────────────────
 
 export interface SessionPerformance {

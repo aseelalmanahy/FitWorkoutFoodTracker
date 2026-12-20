@@ -5,6 +5,7 @@ import { ProfileForm } from "@/components/profile/profile-form";
 import { ButtonLink, PageHeader } from "@/components/ui";
 import { isAdmin } from "@/lib/server/admins";
 import { InstallHelp } from "@/components/pwa/install-help";
+import { AppVersion } from "@/components/pwa/new-version";
 import { AccountActions } from "./account-actions";
 import { Page } from "@/components/page";
 
@@ -25,6 +26,7 @@ export default async function ProfilePage() {
       <InstallHelp />
       <AccountActions />
       <LegalLinks />
+      <AppVersion />
     </Page>
   );
 }

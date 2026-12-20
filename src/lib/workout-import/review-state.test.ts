@@ -14,11 +14,12 @@ import {
   saveBody, selectedDay, setsReps, statusLine, stopsOf, type Blocker, type PickableExercise, type ReviewDay,
 } from "./review-state";
 import { importSaveSchema, SAVE_LIMITS } from "./save-schema";
+import { REPO_ROOT } from "@/test/paths";
 
-const LIBRARY: PickableExercise[] = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "([A-Z_]+)", "([A-Z_]+)"\]/gm)]
+const LIBRARY: PickableExercise[] = [...readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "([A-Z_]+)", "([A-Z_]+)"\]/gm)]
   .map((m, i) => ({ id: `lib-${i}`, name: m[1], primaryMuscle: m[2], equipment: m[3], userId: null }));
 const id = (name: string) => LIBRARY.find((x) => x.name === name)!.id;
-const fixture = (name: string) => readFileSync(path.join(process.cwd(), "src/lib/workout-import/fixtures", name), "utf8");
+const fixture = (name: string) => readFileSync(path.join(REPO_ROOT, "src/lib/workout-import/fixtures", name), "utf8");
 
 /** The review's days for a draft, as plan-import.tsx makes them. */
 const toDays = (draft: Draft, fromImage = true): ReviewDay[] => draft.days.slice(0, SAVE_LIMITS.maxDays).map((d) => ({
@@ -407,5 +408,18 @@ describe("the save: the same body as before for the same choices", () => {
     const blank = toRow({ name: "", source: "", sets: null, repsMin: null, repsMax: null, weight: null, restSeconds: null, notes: [], group: null }, LIBRARY, false);
     const body = saveBody("Mine", false, [day("Day 1", [{ ...blank, choice: id("Lat Pulldown"), sets: "3", repsMin: "10", repsMax: "12", rest: "60" }])]);
     expect(body).toEqual({ programName: "Mine", schedule: false, source: "hand", days: [{ name: "Day 1", weekday: null, notes: null, exercises: [{ exerciseId: id("Lat Pulldown"), targetSets: 3, targetRepsMin: 10, targetRepsMax: 12, targetWeightKg: null, restSeconds: 60, notes: null }] }] });
+  });
+});
+
+describe("BH-1219: the review never says it's ready when the save would be refused", () => {
+  const ready = () => ({ ...row("Back Squat"), choice: id("Back Squat") });
+  it("notes longer than a save accepts are named", () => {
+    const long = "x".repeat(1264);
+    expect(blockersOf("Plan", [day("Day 1", [ready()], { notes: long })], LIBRARY)).toMatchObject([{ kind: "day", needs: ["shorter notes for this day (1264 characters; up to 1000)"] }]);
+    expect(blockersOf("Plan", [day("Day 1", [{ ...ready(), notes: long }])], LIBRARY)).toMatchObject([{ kind: "row", needs: ["shorter notes (1264 characters; up to 1000)"] }]);
+    expect(blockersOf("Plan", [day("Day 1", [{ ...ready(), notes: "x".repeat(1000) }], { notes: "x".repeat(1000) })], LIBRARY)).toEqual([]);
+  });
+  it("a weight that can't be read is never shown as NaN kg", () => {
+    expect(extrasOf({ weight: "12abc", unit: "lb", rest: "", notes: "" })).toEqual(["12abc lb"]);
   });
 });

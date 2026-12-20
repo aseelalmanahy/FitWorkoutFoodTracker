@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { Button, ErrorText, cx } from "@/components/ui";
 import { addDays } from "@/lib/nutrition";
-import { daysBetween } from "@/lib/program-run";
+import { daysBetween, extendedEnd } from "@/lib/program-run";
 
 export type RunProgress = {
   id: string; start: string; end: string; weeks: number; week: number; daysLeft: number; notStarted: boolean; ended: boolean; startsIn: number;
@@ -36,10 +36,13 @@ export function ProgramRunPanel({ p, today, compact = false }: { p: RunProgress;
   }
   const finish = () => act({ action: "finish" }, `/workouts/programs/reports/${p.id}`);
   const finishEarly = () => {
+    // Not started yet: there's nothing to report on, so it ends without a report.
+    if (p.notStarted) { if (confirm(`End this program period before it starts? It was planned to start ${day(p.start)}. Your weekly schedule stays as it is.`)) void act({ action: "finish" }); return; }
     const early = daysBetween(today, p.end);
+    if (early <= 0) { if (confirm("Finish this program? Today is its last day. Missed workouts stay missed.")) void finish(); return; }
     if (confirm(`Finish this program early? It was planned to end ${day(p.end)}; finishing today is ${early} day${early === 1 ? "" : "s"} early, and the report will say so. Missed workouts stay missed.`)) void finish();
   };
-  const extendBy = (weeks: number) => act({ action: "extend", end: addDays(p.end, weeks * 7) });
+  const extendBy = (weeks: number) => act({ action: "extend", end: extendedEnd(p.end, today, weeks) });
 
   const extendPanel = extending && (
     <div className="space-y-2 rounded-xl bg-surface-2 p-3" data-testid="run-extend">
@@ -48,7 +51,7 @@ export function ProgramRunPanel({ p, today, compact = false }: { p: RunProgress;
         {[1, 2, 4].map((w) => <Button key={w} variant="secondary" size="sm" disabled={busy} onClick={() => extendBy(w)} data-testid={`run-extend-${w}`}>+{w} wk</Button>)}
       </div>
       <label className="flex flex-wrap items-center gap-2 text-sm">Or end on
-        <input type="date" value={endInput} min={addDays(p.end, 1)} onChange={(e) => setEndInput(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-2" data-testid="run-extend-date" />
+        <input type="date" value={endInput} min={p.end < today ? today : addDays(p.end, 1)} onChange={(e) => setEndInput(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-2" data-testid="run-extend-date" />
         <Button size="sm" disabled={busy || !endInput} onClick={() => act({ action: "extend", end: endInput })} data-testid="run-extend-save">Save</Button>
       </label>
       <p className="text-xs text-muted">Your workouts so far stay part of it; only the end date moves.</p>
@@ -66,6 +69,7 @@ export function ProgramRunPanel({ p, today, compact = false }: { p: RunProgress;
           <Button variant="secondary" disabled={busy} onClick={() => setExtending((v) => !v)} aria-expanded={extending} data-testid="run-extend-open">Extend program</Button>
           <Button variant="secondary" disabled={busy} onClick={() => act({ action: "ongoing" })} data-testid="run-ongoing">Continue as ongoing</Button>
         </div>
+        <p className="text-xs text-muted">If you continue as ongoing, this period&apos;s report is kept in Workouts, under Program reports.</p>
         {extendPanel}
         {error && <ErrorText>{error}</ErrorText>}
       </div>
@@ -92,7 +96,7 @@ export function ProgramRunPanel({ p, today, compact = false }: { p: RunProgress;
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => setExtending((v) => !v)} aria-expanded={extending} data-testid="run-extend-open">Extend</Button>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={finishEarly} data-testid="run-finish-early">Finish early</Button>
+        <Button variant="secondary" size="sm" disabled={busy} onClick={finishEarly} data-testid="run-finish-early">{p.notStarted ? "End period" : p.daysLeft === 0 ? "Finish" : "Finish early"}</Button>
       </div>
       {extendPanel}
       {error && <ErrorText>{error}</ErrorText>}

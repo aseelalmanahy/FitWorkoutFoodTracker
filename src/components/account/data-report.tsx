@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { amountText, NOT_RECORDED, recordRange, REPORT_SECTIONS, show, withinRange, words, type ExportDoc } from "@/lib/data-report";
@@ -28,6 +28,30 @@ export function DataReport({ doc, onClose }: { doc: ExportDoc; onClose: () => vo
     return () => document.body.classList.remove("printing-report");
   }, []);
 
+  // It covers the app, so the app behind is inert, focus starts in it and Escape closes it. While its calendar is open
+  // the calendar makes the report inert, and Escape is the calendar's.
+  const panel = useRef<HTMLDivElement>(null);
+  const closing = useRef(onClose);
+  useEffect(() => { closing.current = onClose; }, [onClose]);
+  useEffect(() => {
+    const el = panel.current;
+    if (!mounted || !el) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const others = Array.from(document.body.children).filter((c) => c !== el && !c.hasAttribute("inert"));
+    for (const c of others) c.setAttribute("inert", "");
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    el.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !el.hasAttribute("inert")) closing.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      for (const c of others) c.removeAttribute("inert");
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [mounted]);
+
   const when = (v: unknown) => {
     if (typeof v !== "string" || !v) return show(v);
     if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
@@ -43,7 +67,7 @@ export function DataReport({ doc, onClose }: { doc: ExportDoc; onClose: () => vo
   const sorted = (rows: Row[], f: string) => [...rows].sort((a, b) => String(b[f] ?? "").localeCompare(String(a[f] ?? "")));
 
   const report = (
-    <div id="data-report" className="fixed inset-0 z-[80] overflow-y-auto bg-white text-[#111]" role="dialog" aria-modal="true" aria-label="Your data report" data-testid="data-report">
+    <div id="data-report" ref={panel} tabIndex={-1} className="fixed inset-0 z-[80] overflow-y-auto bg-white text-[#111] outline-none" role="dialog" aria-modal="true" aria-label="Your data report" data-testid="data-report">
       <div className="report-controls sticky top-0 z-10 border-b border-[#ddd] bg-white/95 px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <div className="mx-auto flex max-w-3xl flex-wrap items-end gap-2">
           <div className="w-full">

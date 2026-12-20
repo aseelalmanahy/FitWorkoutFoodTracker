@@ -18,8 +18,12 @@ type Slot = { weekday: number; position: number; templateId: string; name: strin
  * UI-06: the preview before a program becomes the active one. Each workout day gets its weekdays (suggested, and
  * changeable); the exact changes to the weekly schedule are listed, removals first; nothing happens until Confirm.
  */
-export function ActivateProgram({ programId, programName, days, proposed, current, version, alreadyActive, today }: {
+export function ActivateProgram({ programId, programName, days, proposed, current, version, alreadyActive, run = null, ending = null, today }: {
   programId: string; programName: string; days: Day[]; proposed: Record<string, number[]>; current: Slot[]; version: string; alreadyActive: boolean;
+  /** The period this program already has running, kept unless the person chooses another length. */
+  run?: { start: string; end: string; week: number; weeks: number; ended: boolean; notStarted: boolean } | null;
+  /** Another program's running period, which this ends whatever length is chosen. */
+  ending?: { name: string; start: string; end: string; ended: boolean; notStarted: boolean } | null;
   /** The person's local date: a timed program starts today unless they choose custom dates. */
   today: string;
 }) {
@@ -28,8 +32,9 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
-  // CR-0027: ongoing (no end date) is the default, and works exactly as before.
-  const [timed, setTimed] = useState(false);
+  // CR-0027: ongoing (no end date) is the default, unless a period is running: that's then kept (QA17-1).
+  const [length, setLength] = useState<"keep" | "ongoing" | "timed">(run ? "keep" : "ongoing");
+  const timed = length === "timed";
   const [weeks, setWeeks] = useState<number | "custom">(6);
   const [custom, setCustom] = useState({ start: today, end: endForWeeks(today, 10) });
   const period = weeks === "custom" ? custom : { start: today, end: endForWeeks(today, weeks) };
@@ -53,7 +58,7 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
   async function confirm() {
     setBusy(true); setError(null);
     try {
-      await api("POST", `/api/programs/${programId}/activate`, { weekdays: chosen, version, duration: timed ? { kind: "timed", ...period } : { kind: "ongoing" } });
+      await api("POST", `/api/programs/${programId}/activate`, { weekdays: chosen, version, duration: timed ? { kind: "timed", ...period } : { kind: length } });
       router.replace("/workouts");
       router.refresh();
     } catch (e) {
@@ -119,14 +124,19 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
       <section aria-labelledby="length-title" data-testid="activate-length">
         <h2 id="length-title" className="mb-2 font-semibold">3. How long will you follow it?</h2>
         <div role="radiogroup" aria-labelledby="length-title" className="space-y-2">
-          {([[false, "Ongoing", "No end date. It stays active until you change it, as now."], [true, "Set a duration", "A fixed period, with a results report at the end."]] as const).map(([v, title, help]) => (
-            <button key={title} type="button" role="radio" aria-checked={timed === v} onClick={() => setTimed(v)} data-testid={v ? "length-timed" : "length-ongoing"}
-              className={cx("flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left", timed === v ? "border-2 border-accent bg-accent-soft" : "border-line bg-surface")}>
-              <span aria-hidden className={cx("size-5 shrink-0 rounded-full", timed === v ? "border-[6px] border-accent" : "border-2 border-line-strong")} />
+          {([
+            ...(run ? [["keep", "Keep the current period", `${longDate(run.start)} to ${longDate(run.end)}${run.ended ? ", now over" : run.notStarted ? "" : `, week ${run.week} of ${run.weeks}`}. It's still counted against the days it started with.`]] as const : []),
+            ["ongoing", "Ongoing", "No end date. It stays active until you change it, as now."],
+            ["timed", run ? "Start a new period" : "Set a duration", "A fixed period, with a results report at the end."],
+          ] as const).map(([v, title, help]) => (
+            <button key={v} type="button" role="radio" aria-checked={length === v} onClick={() => setLength(v)} data-testid={`length-${v}`}
+              className={cx("flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left", length === v ? "border-2 border-accent bg-accent-soft" : "border-line bg-surface")}>
+              <span aria-hidden className={cx("size-5 shrink-0 rounded-full", length === v ? "border-[6px] border-accent" : "border-2 border-line-strong")} />
               <span><span className="block font-semibold">{title}</span><span className="block text-sm text-muted">{help}</span></span>
             </button>
           ))}
         </div>
+        {run && length !== "keep" && <p className="mt-2 text-sm font-medium text-fg" role="status" data-testid="length-ends-run">This ends the current period today. Its report stays in Workouts.</p>}
         {timed && (
           <Card className="mt-2 space-y-3 p-4" data-testid="length-options">
             <div role="group" aria-label="Duration" className="grid grid-cols-5 gap-1.5">
@@ -150,6 +160,15 @@ export function ActivateProgram({ programId, programName, days, proposed, curren
         )}
       </section>
 
+      {ending && (
+        <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink" data-testid="activate-ends-other">
+          {ending.notStarted
+            ? <>This cancels the period planned for <strong>{ending.name}</strong> ({longDate(ending.start)} to {longDate(ending.end)}), which hasn&apos;t started.</>
+            : ending.ended
+              ? <>Your period of <strong>{ending.name}</strong> ended on {longDate(ending.end)}. It&apos;s recorded as completed, and its report stays in Workouts.</>
+              : <>This ends your current period of <strong>{ending.name}</strong> ({longDate(ending.start)} to {longDate(ending.end)}) today. It can&apos;t be resumed. Its report stays in Workouts.</>}
+        </p>
+      )}
       <p className="text-sm text-muted">Completed workouts and progress don&apos;t change. Other programs and plans stay saved, and you can still start any of them when you like.</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-wrap gap-2">

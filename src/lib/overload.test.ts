@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareToPrevious, computeRecords, epley1rm, summarizeSets } from "./overload";
+import { compareSoFar, compareToPrevious, computeRecords, epley1rm, summarizeSets } from "./overload";
 
 const s = (weightKg: number, reps: number, isWarmup = false) => ({ weightKg, reps, isWarmup });
 
@@ -22,6 +22,21 @@ describe("epley1rm", () => {
   it("returns the load for a single", () => expect(epley1rm(100, 1)).toBe(100));
   it("applies Epley", () => expect(epley1rm(100, 10)).toBeCloseTo(133.33, 1));
   it("refuses high-rep extrapolation", () => expect(epley1rm(100, 20)).toBeNull());
+});
+
+describe("QA17-17: comparison during a workout", () => {
+  const last = [s(20, 10, true), s(60, 8), s(60, 8), s(60, 8)];
+  it("equal sets are matched from the first one on", () => {
+    expect(compareSoFar(last, [s(60, 8)]).status).toBe("matched");
+    expect(compareSoFar(last, [s(60, 8), s(60, 8)]).status).toBe("matched");
+    expect(compareSoFar(last, [s(60, 8), s(60, 8), s(60, 8)]).status).toBe("matched");
+  });
+  it("a real change still shows, and with as many sets the whole workout is compared", () => {
+    expect(compareSoFar(last, [s(62.5, 8)]).status).toBe("improved");
+    expect(compareSoFar(last, [s(55, 8)]).status).toBe("decreased");
+    expect(compareSoFar(last, [s(60, 8), s(60, 8), s(60, 8), s(60, 8)]).status).toBe("improved");
+    expect(compareSoFar(null, [s(60, 8)]).status).toBe("first");
+  });
 });
 
 describe("compareToPrevious", () => {

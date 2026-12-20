@@ -5,12 +5,13 @@ import path from "node:path";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import manifest from "@/app/manifest";
+import { REPO_ROOT } from "@/test/paths";
 
 const ORIGIN = "https://app.example.invalid";
 let cacheable: (url: URL, request: { method: string }) => boolean;
 beforeAll(() => {
   (globalThis as unknown as { self: unknown }).self = { location: { origin: ORIGIN }, addEventListener: () => {} };
-  ({ cacheable } = createRequire(import.meta.url)(path.join(process.cwd(), "public", "sw.js")));
+  ({ cacheable } = createRequire(import.meta.url)(path.join(REPO_ROOT, "public", "sw.js")));
 });
 const may = (p: string, method = "GET", origin = ORIGIN) => cacheable(new URL(p, origin), { method });
 
@@ -24,7 +25,7 @@ describe("what the service worker may store", () => {
     expect(may("/_next/static/a.js", "GET", "https://cdn.example")).toBe(false);
   });
   it("names no API or signed-in path in what it pre-caches, and leaves every non-page request alone", () => {
-    const sw = readFileSync(path.join(process.cwd(), "public", "sw.js"), "utf8");
+    const sw = readFileSync(path.join(REPO_ROOT, "public", "sw.js"), "utf8");
     expect(sw).toMatch(/addAll\(\[OFFLINE, "\/icons\/icon-192\.png"\]\)/);
     expect(sw).not.toMatch(/\/api\//);
     expect(sw).toMatch(/request\.mode === "navigate"/);
@@ -41,10 +42,19 @@ describe("the manifest", () => {
     const icons = manifest().icons ?? [];
     expect(icons.map((i) => i.purpose)).toEqual(expect.arrayContaining(["any", "maskable"]));
     for (const icon of [...icons, { src: "/icons/apple-touch-icon.png", sizes: "180x180" }]) {
-      const file = path.join(process.cwd(), "public", icon.src);
+      const file = path.join(REPO_ROOT, "public", icon.src);
       expect(existsSync(file), icon.src).toBe(true);
       const meta = await sharp(file).metadata();
       expect(`${meta.width}x${meta.height}`).toBe(icon.sizes);
     }
+  });
+});
+
+describe("BH-1219: old releases' files don't pile up on a phone", () => {
+  it("forgets the oldest hashed files past the limit, and never the icons or the offline page", () => {
+    const { toForget, MAX_STATIC } = createRequire(import.meta.url)(path.join(REPO_ROOT, "public", "sw.js")) as { toForget: (p: string[]) => string[]; MAX_STATIC: number };
+    const hashed = Array.from({ length: MAX_STATIC + 2 }, (_, i) => `/_next/static/chunks/${i}.js`);
+    expect(toForget(["/offline.html", "/icons/icon-192.png", ...hashed])).toEqual(hashed.slice(0, 2));
+    expect(toForget(["/offline.html", ...hashed.slice(0, MAX_STATIC)])).toEqual([]);
   });
 });

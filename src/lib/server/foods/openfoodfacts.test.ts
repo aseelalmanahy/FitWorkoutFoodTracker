@@ -144,6 +144,23 @@ describe("search hit mapping", () => {
     expect(normalizeOffProduct({ code: { value: "1" }, product_name: "Spread" })).toBeNull();
   });
 
+  it("CR-0036: removes the search service's language code from a brand, and nothing else", () => {
+    const of = (brands: unknown) => normalizeOffProduct({ code: "1234567", product_name: "x", brands })?.brand;
+    for (const [given, shown] of [
+      ["xx:Topco", "Topco"], [["xx:Topco", "xx:Valu Time"], "Topco"], ["xx:Topco, xx:Valu Time", "Topco"], ["en:Kellogg's", "Kellogg's"],
+      [["xx:", "  ", 7, "xx:Giant Eagle"], "Giant Eagle"], [" xx: Topco ", "Topco"], ["xx:", null], [["xx:"], null],
+      // Punctuation of the brand's own stays.
+      ["Carte d'Or", "Carte d'Or"], ["xx:Snyder's-Lance", "Snyder's-Lance"], ["Dr. Oetker", "Dr. Oetker"], ["M&M's", "M&M's"], ["Häagen-Dazs", "Häagen-Dazs"],
+      ["7-Eleven", "7-Eleven"], ["re:think", "re:think"], ["xx:re:think", "re:think"], ["Yes: Bar", "Yes: Bar"], ["IT: Foods", "IT: Foods"], ["Foo xx:Bar", "Foo xx:Bar"],
+    ] as const) expect(of(given), JSON.stringify(given)).toBe(shown);
+  });
+
+  it("CR-0036: a brand's language code changes nothing about the food's nutrition or servings", () => {
+    const food = (brands: unknown) => ({ ...normalizeOffProduct({ ...hit, brands })!, brand: null });
+    expect(food(["xx:Nutella"])).toEqual(food(["Nutella"]));
+    expect(food(["xx:Nutella"]).per100.kcal).not.toBeNull();
+  });
+
   it("reads the first brand from an array and tolerates unusable brand values", () => {
     const brandOf = (brands: unknown) => normalizeOffProduct({ code: "1234567", product_name: "x", brands })?.brand;
     expect(brandOf(["Ferrero", "Nutella"])).toBe("Ferrero");

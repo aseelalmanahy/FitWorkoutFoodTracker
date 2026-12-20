@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { localParts, localWeekRange } from "@/lib/time";
 import { summarizeSets } from "@/lib/overload";
 import { weekDayLinks } from "@/lib/week-days";
+import { workoutSeconds } from "@/lib/workout-time";
 
 export async function getSchedule(userId: string) {
   const slots = await prisma.scheduleSlot.findMany({
@@ -15,20 +16,22 @@ export async function getSchedule(userId: string) {
   return days;
 }
 
-/** Summary metrics for a list of completed sessions. */
+/** Summary metrics for a list of completed sessions. Time is only what's known: `untimed` counts the workouts it leaves out. */
 export function summarizeSessions(
   sessions: { startedAt: Date; endedAt: Date | null; exercises: { sets: { reps: number; weightKg: number; isWarmup: boolean }[] }[] }[],
 ) {
-  let sets = 0, volumeKg = 0, seconds = 0;
+  let sets = 0, volumeKg = 0, seconds = 0, untimed = 0;
   for (const s of sessions) {
-    if (s.endedAt) seconds += (s.endedAt.getTime() - s.startedAt.getTime()) / 1000;
+    const took = workoutSeconds(s);
+    if (took === null) untimed++;
+    else seconds += took;
     for (const e of s.exercises) {
       const sum = summarizeSets(e.sets);
       sets += sum.workingSets;
       volumeKg += sum.volumeKg;
     }
   }
-  return { workouts: sessions.length, sets, volumeKg, seconds };
+  return { workouts: sessions.length, sets, volumeKg, seconds, untimed };
 }
 
 export async function getWeekStats(userId: string, timeZone: string, now = new Date()) {

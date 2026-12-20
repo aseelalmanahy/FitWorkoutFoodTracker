@@ -23,6 +23,9 @@ const f = vi.hoisted(() => ({
   failure: null as unknown,
   dropped: 0,
   updated: null as unknown,
+  /** When the workout started, and when its last set was logged. */
+  startedAt: new Date(),
+  lastSetAt: new Date(),
 }));
 vi.mock("@/lib/server/auth", () => ({
   getCurrentUser: async () => ({ id: f.user, email: "me@example.com" }),
@@ -52,6 +55,7 @@ vi.mock("@/lib/server/db", () => ({
     workoutSession: {
       findMany: async () => [],
       findFirst: async ({ where }: { where: { userId: string } }) => (where.userId === "me" ? { id: "s", status: f.status } : null),
+      findUniqueOrThrow: async () => { f.events.push(`${f.inTx ? "tx" : "outside"}:read`); return { startedAt: f.startedAt }; },
       update: async ({ data }: { data: unknown }) => { f.events.push(`${f.inTx ? "tx" : "outside"}:update`); f.updated = data; return { id: "s", ...(data as object) }; },
     },
     profile: { findUnique: async () => ({ birthDate: new Date("1990-01-01") }) },
@@ -62,10 +66,12 @@ vi.mock("@/lib/server/db", () => ({
       deleteMany: async () => { f.events.push(`${f.inTx ? "tx" : "outside"}:drop`); f.dropped++; return { count: 0 }; },
     },
     setEntry: {
-      count: async () => { f.events.push(`${f.inTx ? "tx" : "outside"}:count`); return f.rows.length; },
       findUnique: async ({ where }: { where: { id: string } }) => f.rows.find((r) => r.id === where.id) ?? null,
       findMany: async () => [],
-      aggregate: async () => ({ _max: { setNumber: f.rows.length ? Math.max(...f.rows.map((r) => r.setNumber)) : null } }),
+      aggregate: async ({ _count }: { _count?: boolean }) => {
+        if (_count) f.events.push(`${f.inTx ? "tx" : "outside"}:count`);
+        return { _count: f.rows.length, _max: { setNumber: f.rows.length ? Math.max(...f.rows.map((r) => r.setNumber)) : null, createdAt: f.rows.length ? f.lastSetAt : null } };
+      },
       create: async ({ data }: { data: Omit<Row, "id"> & { id?: string } }) => {
         f.events.push(`${f.inTx ? "tx" : "outside"}:create`);
         if (f.raceWith) { f.rows.push(f.raceWith); f.raceWith = null; }
@@ -90,7 +96,7 @@ const SET = { weightKg: 60, reps: 8, isWarmup: false };
 const params = { id: "s", seId: "se" };
 const sets = () => import("@/app/api/sessions/[id]/exercises/[seId]/sets/route");
 
-beforeEach(() => { f.rows = []; f.user = "me"; f.visible = true; f.status = "IN_PROGRESS"; f.raceWith = null; f.next = 0; f.events = []; f.inTx = false; f.gone = false; f.failure = null; f.dropped = 0; f.updated = null; });
+beforeEach(() => { f.rows = []; f.user = "me"; f.visible = true; f.status = "IN_PROGRESS"; f.raceWith = null; f.next = 0; f.events = []; f.inTx = false; f.gone = false; f.failure = null; f.dropped = 0; f.updated = null; f.startedAt = new Date(); f.lastSetAt = new Date(); });
 
 describe("logging a set", () => {
   it("a retry with the same key returns the set that was saved, and adds nothing", async () => {
@@ -211,7 +217,7 @@ describe("finishing a workout", () => {
     f.rows = [logged];
     expect((await PATCH(patch({ finish: true }), ctx({ id: "s" }))).status).toBe(200);
     // CR-0026: nothing is dropped; exercises not started stay in the finished workout.
-    expect(f.events).toEqual(["tx:limit", "tx:lock", "tx:count", "tx:update"]);
+    expect(f.events).toEqual(["tx:limit", "tx:lock", "tx:count", "tx:read", "tx:update"]);
     expect(f.dropped).toBe(0);
     expect(f.updated).toMatchObject({ status: "COMPLETED" });
   });
@@ -222,17 +228,54 @@ describe("finishing a workout", () => {
     expect((await PATCH(patch({ finish: true }), ctx({ id: "s" }))).status).toBe(409);
     expect(f.events).toEqual(["tx:limit", "tx:lock"]);
   });
+  it("CR-0036: one left open for weeks isn't finished until an end is given, and the end given is what's saved", async () => {
+    const { PATCH } = await session();
+    f.rows = [logged];
+    f.startedAt = new Date(Date.now() - 24 * 86_400_000);
+    f.lastSetAt = new Date(f.startedAt.getTime() + 3_600_000);
+    const asked = await PATCH(patch({ finish: true }), ctx({ id: "s" }));
+    expect(asked.status).toBe(409);
+    expect((await asked.json()).details).toEqual({ needsEnd: true, startedAt: f.startedAt.toISOString(), lastSetEnd: f.lastSetAt.toISOString() });
+    expect((await PATCH(patch({ finish: true, endedAt: new Date().toISOString() }), ctx({ id: "s" }))).status).toBe(400);
+    expect((await PATCH(patch({ endedAt: null }), ctx({ id: "s" }))).status).toBe(400);
+    expect(f.updated).toBeNull();
+    expect((await PATCH(patch({ finish: true, endedAt: f.lastSetAt.toISOString() }), ctx({ id: "s" }))).status).toBe(200);
+    expect(f.updated).toEqual({ status: "COMPLETED", endedAt: f.lastSetAt });
+    expect((await PATCH(patch({ finish: true, endedAt: null }), ctx({ id: "s" }))).status).toBe(200);
+    expect(f.updated).toEqual({ status: "COMPLETED", endedAt: null });
+  });
+  it("CR-0036 (decision C): the last set's time is refused once that set isn't the last, and nothing is finished", async () => {
+    const { PATCH } = await session();
+    f.rows = [logged];
+    f.startedAt = new Date(Date.now() - 24 * 86_400_000);
+    const deleted = new Date(f.startedAt.getTime() + 3_600_000);
+    f.lastSetAt = new Date(f.startedAt.getTime() + 1_800_000);
+    const late = await PATCH(patch({ finish: true, endedAt: deleted.toISOString(), endIsLastSet: true }), ctx({ id: "s" }));
+    expect(late.status).toBe(409);
+    expect((await late.json()).details).toEqual({ needsEnd: true, lastSetChanged: true, startedAt: f.startedAt.toISOString(), lastSetEnd: f.lastSetAt.toISOString() });
+    expect(f.updated).toBeNull();
+    expect((await PATCH(patch({ finish: true, endedAt: f.lastSetAt.toISOString(), endIsLastSet: true }), ctx({ id: "s" }))).status).toBe(200);
+    expect(f.updated).toEqual({ status: "COMPLETED", endedAt: f.lastSetAt });
+  });
   it("is refused with no set, and drops nothing", async () => {
     const { PATCH } = await session();
     expect((await PATCH(patch({ finish: true }), ctx({ id: "s" }))).status).toBe(400);
     expect(f.dropped).toBe(0);
     expect(f.updated).toBeNull();
   });
-  it("renaming doesn't take the lock, or finish anything", async () => {
+  it("CR36-6: renaming holds the workout too, and doesn't finish anything", async () => {
     const { PATCH } = await session();
     expect((await PATCH(patch({ name: "New" }), ctx({ id: "s" }))).status).toBe(200);
-    expect(f.events).toEqual(["outside:update"]);
+    expect(f.events).toEqual(["tx:limit", "tx:lock", "tx:update"]);
     expect(f.updated).toEqual({ name: "New" });
+  });
+  it("CR36-6: a finished workout isn't renamed", async () => {
+    f.status = "COMPLETED";
+    const { PATCH } = await session();
+    const res = await PATCH(patch({ name: "New" }), ctx({ id: "s" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).details).toEqual({ finished: true });
+    expect(f.updated).toBeNull();
   });
 });
 

@@ -23,3 +23,15 @@ describe("V2.6.1: what changed, in plain words, when a save is refused for a cha
     expect(r).toEqual({ servingGone: true, changes: ["The serving you chose (1 container) is no longer offered: choose another."] });
   });
 });
+
+describe("BH-1219: ounces are a unit, not one of the food's servings", () => {
+  it("stay chosen when only the values changed", () => {
+    const r = describeFoodChange(before, { ...before, per100: { ...before.per100, kcal: 61 } }, "unit:oz");
+    expect(r).toEqual({ servingGone: false, changes: ["Calories per 100 g: was 59 kcal, now 61 kcal."] });
+  });
+  it("go when the food is now measured in ml", () => {
+    const r = describeFoodChange(before, { ...before, basisUnit: "ML" }, "unit:oz");
+    expect(r.servingGone).toBe(true);
+    expect(r.changes).toContain("The unit you chose is no longer offered: enter the amount again.");
+  });
+});

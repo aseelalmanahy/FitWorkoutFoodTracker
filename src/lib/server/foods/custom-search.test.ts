@@ -4,7 +4,7 @@
 // guarded API suites, on the test database only.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma } from "@prisma/client";
-import { CUSTOM_SEARCH_MAX_WORDS, customFoodWhere, localTestSources, recentFoods, searchFoods } from "./service";
+import { CUSTOM_SEARCH_MAX_WORDS, customFoodWhere, localTestSources, ownCustomFoodsWhere, recentFoods, searchFoods } from "./service";
 
 const db = vi.hoisted(() => ({ prisma: { food: { findMany: vi.fn() }, foodEntry: { findMany: vi.fn() } } }));
 vi.mock("@/lib/server/db", () => ({ prisma: db.prisma }));
@@ -49,6 +49,19 @@ const foods: MemFood[] = [
   { id: "seeded-shake", sourceId: "demo-food-shake", userId: me, source: "CUSTOM", name: "Protein shake", brand: null, barcode: "5012345678917", servings: [{ label: "1 bottle" }] },
 ];
 const search = (userId: string, q: string) => foods.filter((f) => matches(f, customFoodWhere(userId, q) as Where)).map((f) => f.id);
+
+// NUT-AUD-O7: GET /api/foods, the list of the person's own custom foods.
+describe("the own-foods list", () => {
+  const list = (userId: string) => foods.filter((f) => matches(f, ownCustomFoodsWhere(userId) as Where)).map((f) => f.id);
+  it("is this person's own custom foods only, and never a seeded demo food", () => {
+    expect(list(me)).toEqual(["egg", "banana", "yogurt", "chicken", "bar"]);
+    expect(list(other)).toEqual(["their-egg"]);
+    expect(list("user-nobody")).toEqual([]);
+  });
+  it("uses the same demo-food rule as search", () => {
+    expect(ownCustomFoodsWhere(me)).toEqual({ userId: me, source: "CUSTOM", NOT: { sourceId: { startsWith: "demo-food-" } } });
+  });
+});
 
 describe("custom-food matching", () => {
   it.each([

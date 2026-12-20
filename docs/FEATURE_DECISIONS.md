@@ -874,3 +874,24 @@ ChatGPT's review listed these as missing. **Each was checked in the code first, 
 **Review's conditions:** no trust tier (applied); a read-rate floor before photo-first (moot: equal options); nothing saved unseen (applied: every day is listed before Save, and record values kept in a manual correction are marked); `dataType` is at its limit (applied: nothing added); pre-beta safeguards stay first (unchanged).
 
 **Pending the owner's approval, not built:** the additive migration for per-field provenance and for the ten label nutrients (`docs/qa-evidence/CR-0023/MIGRATION_PROPOSAL.md`); a stronger recognition engine (PaddleOCR trial or the paid reader).
+
+## Phase 2 (2026-12-19): redesign, more exercises, muscle explorer (product review)
+
+Recommendations from the `product-strategy-agent`. **None is approved.** Research and prototypes are in [phase2/](phase2/README.md).
+
+| Proposal | Verdict | Why, and what instead |
+|---|---|---|
+| Interactive muscle explorer | **MODIFY**, after the beta, P3 | Use the mapping for finer text filters in the exercise picker first. If a drawing is still wanted, one neutral figure, tested against the filters |
+| More built-in exercises | **MODIFY**, P2 | About 10 to 15, measured in reps and kg, that fill real gaps. Not all 55 |
+| Exercise instructions | **POSTPONE** | Nobody qualified owns the content (PS-Q11, CR-0020) |
+| UI redesign | **POSTPONE** | No user has reported a problem, and UX-01 is still waiting for acceptance. "Keep the current design" must be an option |
+
+Suggested order: muscle list, mapping, exercises, then the drawing.
+
+## Exercises page and body map (2026-12-19, product review)
+
+**Verdict: MODIFY** (a small page, not a new product area), P2, post-MVP. The Principal Architect had already approved development. **Taken from the review:** linked from Workouts with no new menu item; the filters moved into shared parts, not copied; no instructions, safety text, favourites or "add to plan"; the figure never taken from the profile; gaps in the library said in words; "similar movement", never "equivalent". **Not followed:** the map shows when the page opens instead of waiting for a tap, as the page is for it; it can be hidden. The review would drop the page if neither tester uses it unprompted.
+
+## Phase 4: a simpler UI (2026-12-19)
+
+**Product review: MODIFY,** P2, after the MVP. No tester has reported a problem, so the benefit is an assumption. Small stages, least risky first and the active workout last; no more taps for logging; a list of things never to hide. All are in [DESIGN_PROPOSAL.md](phase4/DESIGN_PROPOSAL.md). A recommendation, not an approval.

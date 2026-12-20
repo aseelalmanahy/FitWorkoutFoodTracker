@@ -133,7 +133,7 @@ export function LabelImage({ preparedUrl, originalUrl }: { preparedUrl: string; 
 /** CR-0023 (F4): what the saved confirmation of a correction adds: how each value was entered, and the way back to the meal. */
 interface SavedCorrection { rows: OriginRow[]; record: FoodDto; addHref: string; logHref: string; meal: MealType }
 
-function SavedFood({ food, onScanAnother, correction = null, back = null }: { food: FoodDto; onScanAnother: () => void; correction?: SavedCorrection | null; back?: { addHref: string; logHref: string; meal: MealType } | null }) {
+function SavedFood({ food, logHref, onScanAnother, correction = null, back = null }: { food: FoodDto; /** Add food, for the day and meal it was scanned for. */ logHref: string; onScanAnother: () => void; correction?: SavedCorrection | null; back?: { addHref: string; logHref: string; meal: MealType } | null }) {
   const serving = food.servings.find((s) => s.isDefault) ?? food.servings[0];
   const unit = food.basisUnit === "ML" ? "ml" : "g";
   const perServing = serving ? scaleNutrients(food.per100, serving.amount) : null;
@@ -205,7 +205,7 @@ function SavedFood({ food, onScanAnother, correction = null, back = null }: { fo
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Link href="/nutrition/add" className={buttonClass("primary")}>Add to diary</Link>
+          <Link href={logHref} className={buttonClass("primary")} data-testid="saved-add">Add to diary</Link>
           <Button variant="secondary" onClick={onScanAnother}>Scan another label</Button>
           <Link href="/nutrition" className={buttonClass("secondary")}>Back to nutrition</Link>
         </div>
@@ -261,7 +261,7 @@ function CompareRow({ field, title, comparison, unit, children }: { field: Compa
   );
 }
 
-export function LabelReview({ extraction: read, notice, source, rescanNote, preparedUrl, originalUrl, rescanLabel = "Scan this image again", onRescan, onScanAnother, onSavingChange, correction = null, newFood = null }: {
+export function LabelReview({ extraction: read, notice, source, rescanNote, preparedUrl, originalUrl, rescanLabel = "Scan this image again", onRescan, onScanAnother, onSavingChange, correction = null, newFood = null, destination = null }: {
   extraction: LabelExtraction;
   notice: string;
   /** Where these values were read: the provider, this server, or a PDF's own text (RC-07). */
@@ -280,6 +280,8 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
   correction?: ReviewCorrection | null;
   /** CR-0024: a new food for a barcode no provider knows. Null otherwise. */
   newFood?: ReviewNewFood | null;
+  /** A plain scan opened from Add food: the day and meal its food is for. */
+  destination?: { date: string; meal: MealType } | null;
 }) {
   const router = useRouter();
   // Only values the label supports are filled in, whichever reader produced them (see holdBackUnsupported).
@@ -370,7 +372,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
   // CR-0023 (F-c9): a photo showing another product's barcode needs the person's own say-so that it's the same product.
   const identityDiffers = correction?.identity.state === "different";
   const canSave = validation.payload !== null && confirmedValues && (flags.length === 0 || confirmedWarnings) && (!identityDiffers || confirmedIdentity) && !saving && !leaving;
-  const logHref = (food: FoodDto) => (correction ? `/nutrition/add?${new URLSearchParams({ date: correction.date, meal: correction.meal, open: food.id, ...(correction.qty ? { qty: correction.qty } : {}) })}` : newFood ? `/nutrition/add?${new URLSearchParams({ date: newFood.date, meal: newFood.meal, open: food.id })}` : "/nutrition/add");
+  const logHref = (food: FoodDto) => (correction ? `/nutrition/add?${new URLSearchParams({ date: correction.date, meal: correction.meal, open: food.id, ...(correction.qty ? { qty: correction.qty } : {}) })}` : newFood ? `/nutrition/add?${new URLSearchParams({ date: newFood.date, meal: newFood.meal, open: food.id })}` : `/nutrition/add?${new URLSearchParams({ ...(destination ? { date: destination.date, meal: destination.meal } : {}), open: food.id })}`);
 
   /** `log` (a correction only): after the save, go on to the amount step for the saved food. Saving never logs anything. */
   const save = async (log = false) => {
@@ -401,7 +403,7 @@ export function LabelReview({ extraction: read, notice, source, rescanNote, prep
   };
 
   if (saved) {
-    return <SavedFood food={saved} onScanAnother={onScanAnother} back={newFood ? { addHref: newFood.addHref, logHref: logHref(saved), meal: newFood.meal } : null} correction={correction && recordText ? { rows: originRows(draft, recordText), record: correction.record, addHref: correction.addHref, logHref: logHref(saved), meal: correction.meal } : null} />;
+    return <SavedFood food={saved} logHref={logHref(saved)} onScanAnother={onScanAnother} back={newFood ? { addHref: newFood.addHref, logHref: logHref(saved), meal: newFood.meal } : null} correction={correction && recordText ? { rows: originRows(draft, recordText), record: correction.record, addHref: correction.addHref, logHref: logHref(saved), meal: correction.meal } : null} />;
   }
 
   const textOrigin = (value: string, standard: string): ValueOrigin => (value.trim() === "" ? "unavailable" : value.trim() === standard.trim() ? "record" : "manual");

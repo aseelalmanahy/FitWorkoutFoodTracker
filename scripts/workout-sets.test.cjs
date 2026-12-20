@@ -6,7 +6,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { PrismaClient } = require("@prisma/client");
-const { createSignedInUser } = require("./lib/test-users.cjs");
+const { addSession, createSignedInUser } = require("./lib/test-users.cjs");
 const target = require("./lib/test-target-guard.cjs").requireSafeTarget();
 
 const BASE = target.baseUrl;
@@ -428,4 +428,121 @@ test("one person can only have so many waiting, and the rest are told to try aga
   assert.equal((await u.rows()).length, 8);
   assert.equal((await call(u, "POST", u.path, SET, key())).status, 200, "and the count comes back down");
   assert.equal((await u.rows()).length, 9);
+});
+
+// ── CR36-6: a finished workout can't be edited, whichever way the two requests meet ──
+
+/** Two exercises with two sets each, and a second signed-in device. */
+async function twoDevices(label) {
+  const u = await newUser(label);
+  const second = await prisma.sessionExercise.create({ data: { sessionId: u.session.id, exerciseId: u.exercise.id, position: 1 } });
+  u.first = u.session.exercises[0].id;
+  u.second = second.id;
+  for (const sessionExerciseId of [u.first, u.second]) for (const setNumber of [1, 2]) await prisma.setEntry.create({ data: { sessionExerciseId, setNumber, reps: 8, weightKg: 60 } });
+  u.set = (await u.rows())[0].id;
+  u.phone2 = { user: u.user, cookie: `fit_session=${await addSession(prisma, u.user.id)}` };
+  u.all = () => prisma.workoutSession.findUnique({ where: { id: u.session.id }, include: { exercises: { orderBy: { id: "asc" }, include: { sets: { orderBy: { id: "asc" } } } } } });
+  /** The workout without what finishing itself sets. */
+  u.content = async () => { const s = await u.all(); return JSON.stringify(s && { ...s, status: null, endedAt: null }); };
+  return u;
+}
+const EDITS = {
+  "add an exercise": (c, u) => call(c, "POST", `/api/sessions/${u.session.id}/exercises`, { exerciseId: u.exercise.id }),
+  "remove an exercise": (c, u) => call(c, "DELETE", `/api/sessions/${u.session.id}/exercises/${u.second}`),
+  "reorder exercises": (c, u) => call(c, "PATCH", `/api/sessions/${u.session.id}/exercises/${u.second}`, { move: "up" }),
+  "change an exercise note": (c, u) => call(c, "PATCH", `/api/sessions/${u.session.id}/exercises/${u.first}`, { notes: "changed" }),
+  "change the rest": (c, u) => call(c, "PATCH", `/api/sessions/${u.session.id}/exercises/${u.first}`, { restSeconds: 45 }),
+  "change a set": (c, u) => call(c, "PATCH", `${u.path}/${u.set}`, { reps: 11 }),
+  "delete a set": (c, u) => call(c, "DELETE", `${u.path}/${u.set}`),
+  "rename the workout": (c, u) => call(c, "PATCH", `/api/sessions/${u.session.id}`, { name: "Renamed" }),
+  "change the workout's notes": (c, u) => call(c, "PATCH", `/api/sessions/${u.session.id}`, { notes: "changed" }),
+  "discard it": (c, u) => call(c, "DELETE", `/api/sessions/${u.session.id}?discard=1`),
+};
+const refused = (r, what) => { assert.equal(r.status, 409, `${what}: ${JSON.stringify(r.body)}`); assert.match(r.body.error, /finished/, what); assert.equal(r.body.details?.finished, true, what); };
+
+test("CR36-6: every edit of a finished workout is refused and changes nothing; someone else's is not found, finished or not", async () => {
+  const u = await twoDevices("finished"), other = await newUser("outsider");
+  const open = await u.content();
+  for (const [what, edit] of Object.entries(EDITS)) assert.equal((await edit(other, u)).status, 404, `${what}, someone else's`);
+  assert.equal(await u.content(), open);
+  assert.equal((await finish(u)).status, 200);
+  const saved = JSON.stringify(await u.all());
+  for (const [what, edit] of Object.entries(EDITS)) {
+    refused(await edit(u, u), what);
+    refused(await edit(u.phone2, u), `${what}, second device`);
+    assert.equal((await edit(other, u)).status, 404, `${what}, someone else's finished one`);
+  }
+  assert.equal(JSON.stringify(await u.all()), saved, "nothing in it changed");
+  assert.equal((await call(u, "DELETE", `/api/sessions/${u.session.id}`)).status, 200, "deleting it from History is still the person's choice");
+});
+
+test("CR36-6: in a workout in progress, each edit still works", async () => {
+  for (const [what, edit] of Object.entries(EDITS)) {
+    const u = await twoDevices("open");
+    const before = await u.content();
+    assert.equal((await edit(u.phone2, u)).status, 200, what);
+    assert.notEqual(await u.content(), before, `${what} did change it`);
+  }
+});
+
+test("CR36-6: an edit from another device that waits behind the finish is refused, and the finished workout is as it was", async () => {
+  for (const [what, edit] of Object.entries(EDITS)) {
+    const u = await twoDevices("behind");
+    const before = await u.content();
+    const lock = holdWorkout(u);
+    await lock.ready;
+    const finishing = finish(u);
+    assert.equal((await waitsOrAnswers(finishing, ON_WORKOUT)).waited, true);
+    const editing = edit(u.phone2, u);
+    assert.equal((await waitsOrAnswers(editing, ON_WORKOUT, 2)).waited, true, `${what}: its status check waits for the workout`);
+    await lock.letGo();
+    assert.equal((await finishing).status, 200, what);
+    refused(await editing, what);
+    assert.equal(await u.content(), before, what);
+  }
+});
+
+test("CR36-6: an edit that gets the workout first is in the finished workout", async () => {
+  for (const [what, edit] of Object.entries(EDITS)) {
+    const u = await twoDevices("ahead");
+    const before = await u.content();
+    const lock = holdWorkout(u);
+    await lock.ready;
+    const editing = edit(u.phone2, u);
+    assert.equal((await waitsOrAnswers(editing, ON_WORKOUT)).waited, true, what);
+    const finishing = finish(u);
+    assert.equal((await waitsOrAnswers(finishing, ON_WORKOUT, 2)).waited, true, what);
+    await lock.letGo();
+    assert.equal((await editing).status, 200, what);
+    assert.equal((await finishing).status, what === "discard it" ? 404 : 200, what);
+    assert.notEqual(await u.content(), before, what);
+  }
+});
+
+test("CR36-6: finish and edits sent at once from two devices: each edit is either saved before the finish, or refused", async () => {
+  for (let i = 0; i < 4; i++) for (const [what, edit] of Object.entries(EDITS)) {
+    const u = await twoDevices("free");
+    const before = await u.content();
+    const [a, b] = await Promise.all(i % 2 ? [finish(u), edit(u.phone2, u)] : [edit(u.phone2, u), finish(u)].reverse());
+    assert.ok([200, 409].includes(b.status), `${what}: ${b.status}`);
+    if (b.status === 409) refused(b, what);
+    assert.equal(a.status, what === "discard it" && b.status === 200 ? 404 : 200, what);
+    assert.equal((await u.content()) === before, b.status === 409, `${what}: the answer says what happened`);
+  }
+});
+
+test("CR36-6: two devices removing the same set, or the same exercise, at once: one does, and the other is told it's gone", async () => {
+  for (const what of ["delete a set", "remove an exercise"]) {
+    const u = await twoDevices("same");
+    const both = await Promise.all([EDITS[what](u, u), EDITS[what](u.phone2, u)]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 404], what);
+    if (what === "delete a set") assert.deepEqual((await u.rows()).map((r) => r.setNumber), [1]);
+  }
+});
+
+test("CR36-6: exercises added at once from two devices each get their own place", async () => {
+  const u = await twoDevices("places");
+  const added = await Promise.all([u, u.phone2, u, u.phone2].map((c) => EDITS["add an exercise"](c, u)));
+  assert.deepEqual(added.map((r) => r.status), [200, 200, 200, 200]);
+  assert.deepEqual((await u.all()).exercises.map((e) => e.position).sort(), [0, 1, 2, 3, 4, 5]);
 });

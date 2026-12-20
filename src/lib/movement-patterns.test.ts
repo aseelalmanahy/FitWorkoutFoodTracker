@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_PATTERNS, contextKey, findAlternatives, type CandidateExercise } from "./movement-patterns";
+import { REPO_ROOT } from "@/test/paths";
 
-const seed = readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8");
+const seed = readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8");
 const builtIns = [...seed.matchAll(/\["([^"]+)", "([A-Z_]+)", "([A-Z_]+)"\]/g)].map((m, i) => ({ id: `b${i}`, name: m[1], muscle: m[2], userId: null, equipment: m[3] as CandidateExercise["equipment"] }));
 const byName = (n: string) => builtIns.find((b) => b.name === n)!;
 

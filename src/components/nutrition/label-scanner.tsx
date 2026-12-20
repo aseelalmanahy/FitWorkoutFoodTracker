@@ -169,12 +169,15 @@ async function barcodesIn(image: HTMLImageElement, width: number, height: number
  * `processing`: where this server reads a scan (RC-07), or null when scanning isn't set up.
  * `correction` (CR-0023): the provider's record this label corrects. Without it, this is the plain scan it always was.
  */
-export function LabelScanner({ processing, correction = null, newFood = null }: { processing: ImageProcessing | null; correction?: ScanCorrection | null; newFood?: ScanNewFood | null }) {
+export function LabelScanner({ processing, correction = null, newFood = null, destination = null }: { processing: ImageProcessing | null; /** A plain scan opened from Add food: the day and meal the food is for. */ destination?: { date: string; meal: MealType } | null; correction?: ScanCorrection | null; newFood?: ScanNewFood | null }) {
   const copy = processing ? LABEL_COPY[processing] : null;
   // CR-0023 (F-c9): the record's barcode, and whether the original photo shows it.
   const recordCode = correction ? correction.record.barcode ?? (correction.record.source === "OPEN_FOOD_FACTS" && /^\d{6,14}$/.test(correction.record.sourceId) ? correction.record.sourceId : null) : null;
   const [identity, setIdentity] = useState<IdentityResult>({ state: "checking", codes: [] });
   const identityRun = useRef(0);
+  // NUT-AUD-O6: each file chosen gets a number; a slower, earlier one that finishes opening later is dropped, so it
+  // can't replace the file chosen after it.
+  const pickRun = useRef(0);
   // CR-0023 (F4): a label that wasn't read, in a correction: the way on is another photo, or the manual form. "photo":
   // this photo couldn't be read. "service": the reader couldn't be reached, or its daily limit is used up, which a
   // sharper photo wouldn't change, and the card doesn't pretend it would.
@@ -209,6 +212,7 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
   }, []);
 
   const reset = () => {
+    pickRun.current++;
     for (const url of urls.current) URL.revokeObjectURL(url);
     urls.current.clear();
     setOpened(null);
@@ -240,17 +244,18 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
     }
   };
 
-  const openPdfFile = async (file: File) => {
+  const openPdfFile = async (file: File, latest: () => boolean) => {
     setWorking(true);
     try {
       const rejection = await checkPdfBlob(file);
+      if (!latest()) return;
       if (rejection) {
         setError(PDF_MESSAGES[rejection]);
         return;
       }
       const pdfjs = await loadPdfLibrary();
       const session = await openPdf(pdfjs, new Uint8Array(await file.arrayBuffer()), browserPdfOptions());
-      if (leftPage.current) {
+      if (leftPage.current || !latest()) {
         void session.destroy();
         return;
       }
@@ -258,9 +263,9 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
       setPdf({ session, fileName: file.name });
       setStage("pdf");
     } catch (err) {
-      setError(err instanceof PdfError ? err.message : PDF_FAILED);
+      if (latest()) setError(err instanceof PdfError ? err.message : PDF_FAILED);
     } finally {
-      setWorking(false);
+      if (latest()) setWorking(false);
     }
   };
 
@@ -355,12 +360,16 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
   const pick = async (file: File | undefined) => {
     if (!file) return;
     reset();
+    const run = pickRun.current;
+    const latest = () => run === pickRun.current;
     setError(null);
+    setWorking(false); // a file still opening when this one was chosen no longer counts
     const kind = sniffFileKind(new Uint8Array(await file.slice(0, 32).arrayBuffer()));
+    if (!latest()) return;
     if (kind === "pdf") {
       // CR-0023 (critique B2): a correction is made from a photo of the package only.
       if (correction) { setError(PDF_NOT_FOR_CORRECTION); return; }
-      void openPdfFile(file);
+      void openPdfFile(file, latest);
       return;
     }
     if (kind === "unknown") {
@@ -370,12 +379,13 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
     const url = track(URL.createObjectURL(file));
     const image = new Image();
     image.onload = () => {
+      if (!latest()) return;
       setOpened({ file, url, kind, image, width: image.naturalWidth, height: image.naturalHeight });
       setStage("crop");
       if (correction) void checkIdentity(image, image.naturalWidth, image.naturalHeight);
     };
     // Some browsers decode HEIC and some don't, so trying is the only reliable test.
-    image.onerror = () => setError(kind === "heic" ? HEIC_HELP : OPEN_FAILED);
+    image.onerror = () => { if (latest()) setError(kind === "heic" ? HEIC_HELP : OPEN_FAILED); };
     image.src = url;
   };
 
@@ -391,10 +401,12 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
 
   const onPrepare = async () => {
     if (!opened) return;
+    const run = pickRun.current;
     setError(null);
     setWorking(true);
     try {
       const next = await prepare(opened, crop);
+      if (run !== pickRun.current) { if (!("error" in next)) URL.revokeObjectURL(next.url); return; } // another photo was chosen meanwhile
       if ("error" in next) {
         setError(next.error);
         return;
@@ -403,9 +415,9 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
       setPrepared(next);
       setStage("review");
     } catch {
-      setError(PREPARE_FAILED);
+      if (run === pickRun.current) setError(PREPARE_FAILED);
     } finally {
-      setWorking(false);
+      if (run === pickRun.current) setWorking(false);
     }
   };
 
@@ -492,7 +504,7 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
       {pdf && pdfPage !== null && stage !== "pdf" && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="pdf-source">
           <span>From page {pdfPage} of {pdf.session.pageCount} of <span className="font-medium">{pdf.fileName}</span></span>
-          <Button size="sm" variant="secondary" disabled={saving} onClick={backToPages}>Choose another page</Button>
+          <Button size="sm" variant="secondary" disabled={saving || working || stage === "scanning"} onClick={backToPages}>Choose another page</Button>
         </div>
       )}
 
@@ -546,6 +558,7 @@ export function LabelScanner({ processing, correction = null, newFood = null }: 
           source={result.source}
           correction={correction ? { ...correction, identity } : null}
           newFood={newFood}
+          destination={destination}
           rescanNote={(correction ? copy?.rescanCorrection : copy?.rescan) ?? null}
           preparedUrl={prepared.url}
           originalUrl={prepared.changed ? opened.url : null}

@@ -40,6 +40,8 @@ COPY prisma ./prisma
 RUN npm_config_onnxruntime_node_install_cuda=skip npm ci --omit=dev && rm -rf /root/.npm
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/.next ./.next
+# The service worker, offline page and install icons: next start reads them from this folder.
+COPY public ./public
 # next.config.ts is read at startup, with the one module it imports.
 COPY next.config.ts ./
 COPY src/lib/security-headers.ts ./src/lib/security-headers.ts

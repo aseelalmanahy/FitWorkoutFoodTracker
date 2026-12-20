@@ -158,11 +158,12 @@ test("an exercise missing from the database stops it, rather than inventing one"
   assert.throws(() => data.buildDemoRows({ now: new Date(), exerciseIdByName: rest }), /Back Squat/);
 });
 
-test("the script only adds rows, and only keeps or generates a password", () => {
+test("the script only adds rows, and never makes an account or a password (CR-0036)", () => {
   const code = SOURCE.replace(/^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(code, /\.(update|updateMany|upsert|delete|deleteMany)\(|\$executeRaw|\.\$queryRawUnsafe\(`\s*(UPDATE|DELETE|DROP|TRUNCATE)/);
   assert.match(code, /createMany\(\{ data: list\.slice\(i, i \+ 1000\), skipDuplicates: true \}\)/);
-  assert.match(code, /tx\.user\.create\(/);
+  assert.doesNotMatch(code, /user\.(create|createMany)\(|randomBytes|writeFileSync/, "the demo account is retired, so it's never made again");
+  assert.ok(code.indexOf("if (!existing) throw new Stop(") > 0 && code.indexOf("if (!existing) throw new Stop(") < code.indexOf("createMany("), "it stops before anything is written");
   for (const line of code.split("\n").filter((l) => /console\.(log|error)/.test(l))) assert.doesNotMatch(line, /\$\{\s*password\b|,\s*password\b/, "the password is never printed");
   assert.equal(spawnSync("git", ["check-ignore", "-q", "demo-account.local.md"], { cwd: ROOT }).status, 0, "the credentials file is ignored by Git");
 });
@@ -236,6 +237,30 @@ test("demo-account.cjs treats an unreachable database as a failure, and leaves n
   assert.doesNotMatch(r.text, /READY|none:none/);
 });
 
+// CR-0036: fitdb_test has two permanent accounts. The launcher needs both, and no command here makes a third.
+const { PERMANENT_EMAILS, readPermanentAccounts } = require("./lib/permanent-accounts.cjs");
+test("the launcher's check passes with both permanent accounts, and names any that's missing", async () => {
+  assert.deepEqual([...PERMANENT_EMAILS], ["me@fit.test", "wife@fit.test"]);
+  const row = { plans: 1, workouts: 2, foods: 3 };
+  const asked = [];
+  const having = (...present) => async (sql, email) => { asked.push(sql); return present.includes(email) ? [row] : []; };
+  assert.deepEqual(await readPermanentAccounts(having(...PERMANENT_EMAILS)), PERMANENT_EMAILS.map((email) => ({ email, ...row })));
+  await assert.rejects(readPermanentAccounts(having("me@fit.test")), /the permanent account wife@fit\.test isn't in this database\. This never creates accounts/);
+  await assert.rejects(readPermanentAccounts(having(data.DEMO_EMAIL)), /me@fit\.test and wife@fit\.test aren't in this database/);
+  for (const sql of asked) assert.match(sql, /^SELECT /);
+});
+test("demo-server.cjs checks the permanent accounts, and doesn't need the retired demo account", () => {
+  const code = fs.readFileSync(path.join(__dirname, "demo-server.cjs"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(code, /await readPermanentAccounts\(/);
+  assert.doesNotMatch(code, /DEMO_EMAIL|demo-account/);
+});
+test("qa-phone-preview.cjs no longer makes an account", () => {
+  const r = run("qa-phone-preview.cjs", ["--create-account"], CLOSED);
+  assert.equal(r.code, 2, r.text);
+  assert.match(r.text, /--create-account is retired/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "qa-phone-preview.cjs"), "utf8"), /signUpWithApi|ACCOUNT_FILE, /);
+});
+
 // A1: serving another folder's build (the UX-01 worktree, the demo copy) without replacing its code.
 test("demo-server.cjs --app-dir refuses a folder that isn't this application, or has no Next.js, before connecting", () => {
   const other = fs.mkdtempSync(path.join(os.tmpdir(), "fit-appdir-"));
@@ -283,7 +308,7 @@ test("demo-server.cjs only reads the database: it never migrates, creates an acc
   assert.match(code, /await tx\.\$executeRawUnsafe\("SET TRANSACTION READ ONLY"\);/);
   assert.doesNotMatch(code, /migrate (deploy|dev|reset)|db push|\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\(|INSERT |UPDATE |DELETE |demo-account\.cjs/);
   assert.match(code, /This never migrates/);
-  assert.match(code, /This never creates accounts/);
+  assert.match(fs.readFileSync(path.join(__dirname, "lib", "permanent-accounts.cjs"), "utf8"), /This never creates accounts/);
   for (const line of code.split("\n").filter((l) => /console\.(log|error)/.test(l))) assert.doesNotMatch(line, /\$\{\s*(FDC_KEY|DB)\s*\}/, "neither the key nor the address is printed");
 });
 

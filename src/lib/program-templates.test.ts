@@ -5,8 +5,9 @@ import {
   adjacentSimilar, assignWeek, BUILDER_LIMITS, builderSaveSchema, encodeWeekdays, findTemplate, parseWeekdays,
   PROGRAM_TEMPLATES, shiftReps, templateOrigin, templatesFor,
 } from "./program-templates";
+import { REPO_ROOT } from "@/test/paths";
 
-const seeded = new Set([...readFileSync(join(process.cwd(), "prisma/seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)",\s*"[A-Z_]+",\s*"[A-Z_]+"\]/gm)].map((m) => m[1]));
+const seeded = new Set([...readFileSync(join(REPO_ROOT, "prisma/seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)",\s*"[A-Z_]+",\s*"[A-Z_]+"\]/gm)].map((m) => m[1]));
 
 describe("CR-0030 catalog", () => {
   it("names only built-in library exercises", () => {

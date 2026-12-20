@@ -33,7 +33,8 @@ export function AuthForm({ notice }: { notice?: string }) {
         <p className="mt-1 text-muted">Log in to continue your training.</p>
         {notice && <p role="status" className="mt-2 text-sm font-medium">{notice}</p>}
       </div>
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      {/* post: submitted before the page's script runs, the browser sends the form itself, and never in the address. */}
+      <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field label="Email">
           <Input name="email" type="email" autoComplete="email" required inputMode="email" />
         </Field>

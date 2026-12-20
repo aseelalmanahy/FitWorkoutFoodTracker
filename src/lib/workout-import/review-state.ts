@@ -33,6 +33,11 @@ export function nameTaken(r: Pick<Row, "choice" | "name" | "newMuscle" | "newEqu
   return same && (same.primaryMuscle !== r.newMuscle || same.equipment !== r.newEquipment) ? same : null;
 }
 
+/** The longest note a save accepts (save-schema.ts). Text from a file can be longer than the box lets anyone type. */
+const NOTE_MAX = 1000;
+/** A weight as the review accepts one, so an unreadable one is never shown as a number of kilograms. */
+export const isWeightText = (s: string) => /^\d{1,4}([.,]\d{1,2})?$/.test(s.trim());
+
 /** One thing a row still needs, and whether the control that answers it is inside the row's "More". */
 export interface RowProblem { text: string; inMore: boolean }
 
@@ -58,6 +63,7 @@ export function rowProblems(r: Row, library: readonly PickableExercise[] | null 
   else if (hi < lo) add("max reps below min");
   if (r.weight.trim() && !(/^\d{1,4}([.,]\d{1,2})?$/.test(r.weight.trim()) && (r.unit === "kg" ? Number(r.weight.replace(",", ".")) : poundsToKg(Number(r.weight.replace(",", ".")))) <= 1000)) add("a weight up to 1000 kg", true);
   if (r.rest.trim() && int(r.rest, 0, 1800) === null) add("rest in seconds, up to 1800", true);
+  if (r.notes.trim().length > NOTE_MAX) add(`shorter notes (${r.notes.trim().length} characters; up to ${NOTE_MAX})`, true);
   // CR-0023 (W-c7): a number the reading of the image wasn't sure of is kept, but it isn't the person's until they
   // confirm it (one tap) or type over it. A value the readings disagreed on is empty, so the rules above ask for it.
   const unsure = toConfirm(r);
@@ -74,7 +80,7 @@ export function extrasOf(r: Pick<Row, "weight" | "unit" | "rest" | "notes">): st
   const note = r.notes.replace(/\s+/g, " ").trim();
   return [
     // A weight in pounds is saved in kilograms: both are said, as the open row says them.
-    ...(r.weight.trim() ? [`${r.weight.trim()} ${r.unit}${r.unit === "lb" && /^\d/.test(r.weight.trim()) ? ` (saved as ${poundsToKg(Number(r.weight.replace(",", ".")))} kg)` : ""}`] : []),
+    ...(r.weight.trim() ? [`${r.weight.trim()} ${r.unit}${r.unit === "lb" && isWeightText(r.weight) ? ` (saved as ${poundsToKg(Number(r.weight.replace(",", ".")))} kg)` : ""}`] : []),
     ...(r.rest.trim() ? [`rest ${r.rest.trim()} s`] : []),
     ...(note ? [`note: ${note.length > 60 ? `${note.slice(0, 59)}…` : note}`] : []),
   ];
@@ -119,7 +125,7 @@ export function blockersOf(program: string, days: readonly ReviewDay[], library:
   if (!days.some(isKept)) out.push({ id: "days", kind: "days", dayKey: null, rowKey: null, needs: [days.length === 0 ? "a day with an exercise" : "an exercise that isn't skipped"] });
   for (const d of days) {
     // CR-0023 (W-c6): a day whose heading only one reading found is confirmed (or renamed, or removed) before saving.
-    const needs = isKept(d) ? [...(d.name.trim() ? [] : ["a name for this day"]), ...(d.doubt?.boundary ? ["confirm that this day starts here"] : [])] : [];
+    const needs = isKept(d) ? [...(d.name.trim() ? [] : ["a name for this day"]), ...(d.doubt?.boundary ? ["confirm that this day starts here"] : []), ...((d.notes ?? "").trim().length > NOTE_MAX ? [`shorter notes for this day (${(d.notes ?? "").trim().length} characters; up to ${NOTE_MAX})`] : [])] : [];
     if (needs.length) out.push({ id: `day:${d.key}`, kind: "day", dayKey: d.key, rowKey: null, needs });
     for (const r of d.rows) {
       const p = problemsOf(r, library);

@@ -359,6 +359,9 @@ model SessionExercise {
   /// plan has the same exercise twice. Cleared when the entry goes (saving a plan replaces its entries), and then the
   /// plan isn't changed from this workout. Null for exercises added during the workout.
   templateExerciseId String?
+  /// QA17-9: the planned number of sets when this row was made, so editing or deleting the plan never changes a finished
+  /// workout. Null when none was recorded: added during the workout, or from before this was kept. Never guessed.
+  targetSets         Int?
   session            WorkoutSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   exercise           Exercise          @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
   machine            GymEquipment?     @relation(fields: [gymEquipmentId], references: [id], onDelete: Restrict)

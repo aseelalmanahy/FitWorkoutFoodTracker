@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, isUncertainFailure, newIdempotencyKey, parseNum, saveFailureMessage } from "./api";
+import { api, ApiError, isUncertainFailure, newIdempotencyKey, parseNum, saveFailureMessage, fieldMessage } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -48,8 +48,16 @@ describe("what a failed request says", () => {
   });
 
   it("names the field the server objected to", async () => {
-    respond(400, JSON.stringify({ error: "Invalid input", details: { fieldErrors: { quantity: ["Too big"] } } }));
-    expect((await api<ApiError>("POST", "/x", {}).catch((e: ApiError) => e)).message).toBe("quantity: Too big");
+    respond(400, JSON.stringify({ error: "Invalid input", details: { fieldErrors: { quantity: ["Too big: expected number to be <=5000"] } } }));
+    expect((await api<ApiError>("POST", "/x", {}).catch((e: ApiError) => e)).message).toBe("Quantity is too high.");
+  });
+
+  it("QA17-24: says it in words, with no field names from the code", () => {
+    expect(fieldMessage("weightKg", "Too big: expected number to be <=1000")).toBe("Weight is too high.");
+    expect(fieldMessage("name", "Too big: expected string to have <=80 characters")).toBe("Name is too long.");
+    expect(fieldMessage("targetReps", "Invalid input: expected number, received null")).toBe("Target reps isn't valid. Check it and try again.");
+    expect(fieldMessage("name", "Required")).toBe("Name is required.");
+    expect(fieldMessage("password", "Password must be at least 8 characters")).toBe("Password must be at least 8 characters");
   });
 
   it("an uncertain failure says so, and that retrying is safe", () => {
@@ -85,12 +93,13 @@ describe("requests", () => {
     expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBeUndefined();
   });
 
-  it("still sends where the browser has no AbortSignal.timeout", async () => {
+  it("decision C: still has a deadline where the browser has no AbortSignal.timeout", async () => {
     const fetchMock = vi.fn(async (..._args: unknown[]) => new Response('{"ok":true}'));
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("AbortSignal", class {});
     await expect(api("POST", "/x", {}, { timeoutMs: 5 })).resolves.toEqual({ ok: true });
-    expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBeUndefined();
+    const { signal } = fetchMock.mock.calls[0][1] as RequestInit;
+    await vi.waitFor(() => expect(signal?.aborted).toBe(true));
   });
 
   it("makes a different key each time, in the form the server accepts", () => {

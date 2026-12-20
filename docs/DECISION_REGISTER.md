@@ -157,6 +157,11 @@ So "Decision 8" in FD:416 and EP means PD-D8 (link-first registration), not PS-Q
 | I-3 | A theoretical lock cycle (would end as a 503) | Info | Accepted | RA:85 | — |
 | FM-1 | Food-photo de-duplication can hide a person's own identical food | Low | Open | RA:86 | optional follow-up |
 | K-04 | A finished workout can be edited from a page left open | Low | Open; owner decision | RA:87 | decide (OD-17), then build |
+| K-04 / CR36-6 | (2026-12-17) Decided by the Principal Architect, QA-1217 decision B: a finished workout can't be changed through the ordinary edit endpoints | Low | **Fixed**, uncommitted (QA-1217) | BUG_TRACKER QA-1217 final scope | owner acceptance |
+| SNAP-D1 | History and period reports show the **current** goal weight, not the one at the time | Low | Backlog (QA-1217 decision D) | BUG_TRACKER QA-1217 final scope | design a snapshot; no migration yet |
+| SNAP-D2 | Moving a plan to another program moves its past workouts in Progress → Training programs | Low | Backlog (QA-1217 decision D) | same | design |
+| SNAP-D3 | Changing the profile's time zone moves past workouts and meals to other days in reports | Low | Backlog (QA-1217 decision D) | same | design |
+| SNAP-D4 | Renaming a gym or machine renames it in past workouts | Low | Backlog (QA-1217 decision D) | same | design |
 | K-06, K-07, K-08 | Theoretical deadlocks; pool size | P3, P3, P2 | Open | TR:238, 258–259 | set the pool size at deployment (`connection_limit=10` is in the template) |
 | J-07 | A null byte in an ID gives a 500 | P3 | Open | TR:218 | — |
 | RC-01 | USDA "bread" ranking | P3 | Open (F1) | TR:360 | owner accepts (F1) |
@@ -292,3 +297,220 @@ All are in RA Parts 1, 8–11.
 | CR20-D7 | A program built by hand saves through the import path with `source: "hand"`, stored with origin "manual" (as grouped programs already are), so it isn't shown as "Imported". No database change | Owner's choice: "Label hand-built programs 'manual'" |
 | CR20-D8 | The import editor gets "Add a day" (up to 14) and Move up / Move down; New program is a start screen; the grouping page moved to `/workouts/programs/new/group`, unchanged | Owner's choice: "An 'Add a day' button"; product review MODIFY |
 | CR20-D9 | Implemented in the main session: the project's model-router guard lets specialist agents write only inside the main project folder, not the `-ux2` worktree | Owner's choice: "You, in this session" |
+
+## CR-0036 (owner directive, 2026-12-16)
+
+| ID | Decision | Basis |
+|---|---|---|
+| CR36-D1 | CR-0036 is **conditionally approved for private owner testing**. It isn't release acceptance, and nothing is committed, merged, pushed or deployed without the owner's approval | Owner |
+| CR36-D2 | **`tar` 7.5.24 stays for now**, with its high-severity advisories open (S-TAR, below). No forced or unreviewed dependency upgrade | Owner |
+| CR36-D3 | A separate `tar` 8 compatibility and security review is **required before a public release** | Owner |
+| CR36-D4 | **Next data-integrity fix:** a finished workout can still be changed through the API (CR36-6 in [BUG_TRACKER.md](BUG_TRACKER.md)) | Owner |
+| CR36-D5 | Shared foods aren't deleted without verifying who owns them. The two permanent accounts and their data stay unchanged | Owner |
+| CR36-D6 | No further infrastructure work for now | Owner |
+| CR36-D7 | `vite` updated from 8.3.5 to 8.3.7 only, for a critical advisory (CR36-7). CR36-6 stays the next priority, and isn't part of this patch | Owner, 2026-12-16 |
+
+**S-TAR: the open `tar` vulnerability** (High; accepted for private testing only)
+- **What:** `npm audit` lists 22 advisories for `tar` up to 8.0.1. The full fix is a new major version.
+- **Where it comes from:** `@huggingface/transformers` → `onnxruntime-node` 1.21.0 → `tar` ^7.0.1. It's installed with the production packages, so `npm audit --omit=dev` lists it too.
+- **Why the running app doesn't use it** (checked 2026-12-16): the only file in `node_modules`, outside `tar` itself, that loads it is `onnxruntime-node/script/install.js`, an install script that unpacks an optional GPU download. No file in `src`, `scripts` or `prisma` loads it, and none of the production build's file traces names it. The Dockerfile skips that download (`npm_config_onnxruntime_node_install_cuda=skip`), so no archive reaches it.
+- **What would change this:** running that install script without the skip, or any new code that unpacks archives with `tar`.
+- **The review must check:** whether `onnxruntime-node` works with `tar` 8 (it asks for 7) or a newer version of it does, the Linux image build, and label and meal photo reading.
+## Nutrition audit integration (Principal Architect decision, 2026-12-18)
+
+Build `iF4qKGTX97POGLMn0Xlky`, worktree `claude/cool-hermann-c74964` (QA-1217 + CR-0036 + Nutrition audit). Recorded from the architect's decision as relayed by the owner. Nothing below authorizes a commit, merge, push or deployment.
+
+| ID | Decision | Basis |
+|---|---|---|
+| NA-D1 | **Approved with conditions for private owner testing.** Not owner acceptance; acceptance waits for the owner's testing on real devices | Architect |
+| NA-D2 | **O7 accepted as Low, resolved:** not a cross-account defect. Synthetic demo foods stay out of normal listings; their records and diary entries stay, entries keep opening them by id; one account's foods are never shown to another | Architect |
+| NA-D3 | **O2 accepted provisionally** as not a data-integrity defect. **Required later:** a focused concurrency regression (both orders, simultaneous requests, exactly one target row, accurate responses). Not needed for private testing | Architect |
+| NA-D4 | **O3 is a Low date/state correctness defect, open,** not working as intended: after a change to an earlier time zone, Stop takes effect a day late. Fixed in a separate reviewed change that defines the time-zone semantics and keeps historical targets | Architect |
+| NA-D5 | **Test-path fix accepted with conditions:** forks pool (now pinned in `vitest.config.ts`, and the setup refuses to run in a worker thread); fixtures from the current worktree; installed package assets found apart from source; production OCR untouched; passes from the root and another folder; assumption documented | Architect |
+| NA-D6 | **mig-04-refusals' 6 refusals accepted temporarily** (uncommitted `prisma/`). The guarded result stays **60/61**, not 61/61. The guard isn't disabled, the clean state isn't faked, the migration and its checksum stay. **Before merge approval:** rerun mig-04-refusals from a clean worktree after owner-approved commits; it must pass. The two companion-database suites stay NOT RUN (one test database) | Architect |
+| NA-D7 | **Restart the 3410 phone preview on this build** (preflight first; 3400 unchanged; no database change; private testing only) | Architect |
+| NA-D8 | **Recommended, not authorized:** branch `feature/qa1217-cr0036-nutrition-integration` from `main` (`c2ac637`, checked first); commit 1 = application, migration, dependencies and tests; commit 2 = documentation and evidence; original worktrees unchanged; inspect staged files for secrets and local files; rerun the migration guard and regression on the commits; then a pull request and a separate owner approval to merge | Architect |
+| NA-D9 | **Priorities.** P1: typed reps lost on a reload; imported weights dropped or rounded; account-deletion deadlock. P2: O1; Add food keeping yesterday's date after midnight; plan-save 409 and other confirmed save failures. P3: O3, O4, O5. Later: SNAP-D1 to D4, historical target snapshots. Before public release: `tar` (S-TAR), physical iPhone, hosting, email, privacy/legal and security readiness. No new features or redesigns | Architect |
+## NUT-SCAN-3: label reading engine (Principal Architect verdicts, 2026-12-18)
+
+| ID | Decision | Basis |
+|---|---|---|
+| NS3-D1 | NUT-SCAN-1 (camera at 1920x1080) and NUT-SCAN-2 (stable read ignores empty frames) **conditionally accepted**, pending physical iPhone testing | Architect |
+| NS3-D2 | **PaddleOCR v4: evaluated, NOT accepted.** 34/129 verified values correct (Tesseract 6/129), but 1 incorrect nutrient value (Marmite carbohydrate 1.2 for 30) and 1 incorrect serving size (Snickers 150 g for 50 g) returned as read. No production integration | Architect; QA_TEST_RESULTS "NUT-SCAN-3" |
+| NS3-D3 | **Tesseract stays unchanged** | Architect |
+| NS3-D4 | The benchmark report, verified ground truth (`label-groundtruth.json`), benchmark code and raw results are kept (also in `FitWorkoutFoodTracker-backups\nut-scan-3-20261218\`) | Architect |
+| NS3-D5 | **Approved for design only:** deterministic table parsing with unit columns and correct association of nutrients, units and bases; null whenever row or column association is ambiguous. Design: [NUT_SCAN_3_PARSER_DESIGN.md](NUT_SCAN_3_PARSER_DESIGN.md), **PROPOSED, not approved** | Architect |
+| NS3-D6 | **Approved for proposal only:** a Claude Vision benchmark. Proposal: [NUT_SCAN_3_VISION_BENCHMARK_PROPOSAL.md](NUT_SCAN_3_VISION_BENCHMARK_PROPOSAL.md), **PROPOSED, not approved** | Architect |
+| NS3-D7 | **Not authorized:** PaddleOCR integration; paid Anthropic calls; sending benchmark or user photos to an external AI service; more model downloads; production parser changes; database changes; commit, merge, push or deployment | Architect |
+| NS3-D8 | **Acceptance of any replacement reader:** zero incorrectly accepted nutrient values and serving sizes on the benchmark, materially improved coverage, independent regression testing. Missing or uncertain values stay null; nutrition is never inferred from a food's identity or appearance | Architect |
+| NS3-D9 | **Approved: an isolated prototype and benchmark of the position-aware parser** (no app integration; PaddleOCR not integrated; the Vision benchmark stays a proposal). Done: prototype, 23 rule fixtures, a 29-photo held-out set, independent review (all findings fixed), final uncached runs. **Recommendation to the architect: REJECT for adoption, not yet decided.** On Tesseract it lowers coverage (held-out 23/162 against 29/162; 0 incorrect for both); its gains appear only on PaddleOCR text (held-out 63/162 against 56/162, 1 strict-incorrect against 5). NUT-SCAN-3 stays OPEN | Architect (2026-12-18); evidence QA_TEST_RESULTS "NUT-SCAN-3: position-aware parser prototype benchmark" |
+
+## PR-1218: page-by-page UI fixes (Principal Architect decisions, 2026-12-18)
+
+| ID | Decision | Basis |
+|---|---|---|
+| PR18-D1 | **PR-1218 closed as ENGINEERING VERIFIED.** All 11 fixes (BUG_TRACKER PR-1218-1 to 11) are engineering approved. **Not OWNER ACCEPTED**: that needs the owner's own testing | Architect (2026-12-18); evidence QA_TEST_RESULTS "PR-1218 final verification" |
+| PR18-D2 | Keep preview build `IC_x7atlXJ6VG9czPDEVy` on the existing private Tailscale URL (port 3410, tailnet only, Funnel off) | Architect (2026-12-18) |
+| PR18-D3 | **Freeze:** no further UI audits and no feature development. Next milestone: owner testing with both permanent accounts (me@fit.test, wife@fit.test) | Architect (2026-12-18) |
+| PR18-D4 | No commit, merge, push, deployment, migration or account-data change without the owner's explicit approval | Architect (2026-12-18) |
+| PR18-O1 | **Observation, recorded only (no investigation):** during the picker check, Enter did not open the file chooser when pressed right after a Space test on the same input in one automated run. On a freshly loaded page Enter opens it, as on a plain unstyled input. Attributed to the test's order, not the app | Architect (2026-12-18) |
+| PR18-D5 | **Freeze PR18-D3 lifted by the owner for one more full inspection:** the existing automated E2E and integration suites (guarded runner, temporary users in fitdb_test only, cleaned up), a view-only browser pass on flows they don't cover, and bug fixes only. Permanent accounts untouched; no commit, merge, push, deploy or migration | Owner (2026-12-18) |
+
+## E2E-1218: full E2E inspection (Principal Architect decision, 2026-12-18)
+
+| ID | Decision | Basis |
+|---|---|---|
+| E2E18-D1 | **CONDITIONAL PASS for continued owner testing.** Accepted: the E2E-1218-1 test correction, the migration guard's refusal while prisma/ changes are uncommitted (E2E-1218-2), the dark-mode inspection, both permanent accounts preserved, and no application change needed | Architect (2026-12-18) |
+| E2E18-D2 | **E2E-1218-3 required:** fix the account-data and provider-malformed cleanup so each run removes only its own rows, on success, failure and interruption where feasible; add a regression proving the shared catalogue doesn't grow; inventory the existing synthetic rows and produce a dry-run cleanup report | Architect (2026-12-18) |
+| E2E18-D3 | **Historical synthetic rows are not deleted yet.** Their removal needs separate owner approval. No reset, migration or recreation of fitdb_test; no new databases or permanent accounts | Architect (2026-12-18) |
+| E2E18-G1 | Release gate: the E2E-1218-3 cleanup regression passes | Architect (2026-12-18) |
+| E2E18-G2 | Release gate: mig-04-refusals is rerun after an owner-approved commit, in a clean worktree | Architect (2026-12-18) |
+| E2E18-G3 | safety-no-marker and db-guard-scoped stay NOT RUN under the one-test-database restriction | Architect (2026-12-18) |
+| E2E18-D4 | Keep preview `IC_x7atlXJ6VG9czPDEVy`. No commit, merge, push or deployment is authorized | Architect (2026-12-18) |
+
+## BH-1219: bug hunt, open owner decisions (2026-12-19)
+
+| ID | Question | Status |
+|---|---|---|
+| BH-O1 | Record approval of `20261115120000_program_runs` and `20261217120000_session_target_sets` for the disposable staging rehearsal | **NOT AUTHORIZED** (Principal Architect, 2026-12-19). Neither is in `prisma/approved-migrations.json`, nor in the rehearsal's own list |
+| BH-O2 | Point the CI push triggers at `main` instead of the retired branch (starts public CI runs) | **PREPARED, NOT PUSHED** (2026-12-19): `staging-rehearsal.yml` and `g1-linux.yml` name `main`. `release-image.yml` runs by hand only and still also accepts the retired branch |
+| BH-O3 | One meaning of "a PR" in Today, reports and the workout page | **DEFERRED** pending product review (Principal Architect, 2026-12-19). The proposal is below; behaviour unchanged |
+| BH-O4 | Commit the integrated build with the BH-1219 fixes | **NOT AUTHORIZED** (2026-12-19): no commit, merge, push or deployment |
+
+BH-1219 verdict (Principal Architect, 2026-12-19): BH-1 to BH-16 are **ENGINEERING VERIFIED**. Owner acceptance is pending. The testing policy set the same day is in [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md).
+
+### BH-O3: proposed meaning of a Personal Record (proposal only, nothing implemented)
+
+**Today's behaviour.** Every screen finds records by the same rules (`computeRecords`). Only the counting differs:
+
+| Place | What it counts | One exercise beats its heaviest weight, estimated 1RM and volume in one workout |
+|---|---|---|
+| Workout page, "PRs" and "You set N personal records" | Each record | 3 |
+| Program report, "New PRs" | Each exercise in each workout that set any record | 1 |
+| Today's goal card for a strength goal, "N new records" in the last 30 days | Each exercise in each workout that set any record | 1 |
+
+**Proposed definition.** One personal record is one kind of best (heaviest weight, estimated 1RM, most reps at a weight, or volume) that one exercise strictly beats in one finished workout.
+
+- The rules stay as they are: working sets only; the first time is a starting point, not a record; a tie isn't a record; a specific machine is compared only with itself.
+- At most one record of each kind per exercise (and machine) per workout.
+- Beating the same kind again in a later workout is another record.
+- Every total counts records, so the example is 3 everywhere. Where the number of exercises is also useful, it's named separately, as in "3 records in 1 exercise".
+
+**Effect if approved.** The report's and the goal card's totals go up for the same training. Nothing stored changes, and no migration is needed. **Alternative:** count exercises everywhere; the workout page would then say 1 while listing 3 records under it.
+
+## Phase 2: decisions (2026-12-19)
+
+From the review package in [phase2/](phase2/README.md). **Principal Architect's verdict: CONDITIONALLY APPROVED.** The research, the concepts and the Muscle Explorer prototype are accepted for further review. Production integration and exercise imports are **not** authorized.
+
+| ID | Decided |
+|---|---|
+| P2-D1 | Yes, after checks. Done: the private preview serves `5834w5_u6YsajWgGuOLOt` |
+| P2-D2 | Keep the report and the program's history, with no migration. Done (QF-12) |
+| P2-D3 | Keep the current design for the beta. **Option C is the future phone direction, with Option B's charts**, in the same brand colours. No broad redesign now |
+| P2-D4 | Text first, then the drawing: the five steps in [BODY_MAP.md](phase2/BODY_MAP.md). Results are never limited to 10–15. **Building isn't approved** |
+| P2-D6 | 10–15 to be prepared: [EXERCISE_SHORTLIST.md](phase2/EXERCISE_SHORTLIST.md). **Adding them isn't approved** |
+| P2-D7 | A measurement model to be proposed: [MEASUREMENT_MODEL.md](phase2/MEASUREMENT_MODEL.md). The 10 exercises stay apart. **No schema fields yet** |
+
+**Still open:**
+
+| ID | Question | Recommendation |
+|---|---|---|
+| P2-D5 | Who, qualified, reviews the muscle mapping and the 15 entries? (with PS-Q11) | Needed before anything below is released |
+| P2-D8 | Build step 1 of the Muscle Explorer (search and text filters)? | Yes, once P2-D5 is settled |
+| P2-D9 | Approve the 15 exercises? Seeding is a separate approval | Yes, after the qualified review |
+| P2-D10 | Approve the measurement types, and the four questions in that proposal? | Yes, starting with time. The migration is a separate approval |
+| P2-D11 | Do the small design fixes (step 1 of [DESIGN_REVIEW.md](phase2/DESIGN_REVIEW.md)) before the beta? | Yes: bigger buttons and one chart split in two, with the look unchanged |
+
+### The questions as first asked
+
+| ID | Question | Recommendation then |
+|---|---|---|
+| P2-D1 | Put fixes QF-1 to QF-11 in the private phone preview? | Yes |
+| P2-D2 | QF-12: what should "Continue as ongoing" do with a finished period? | Keep its report: record it COMPLETED, keep the program running |
+| P2-D3 | Design: keep the current one, A, B, C, or C with B's charts? | Keep the current one for the beta, with the small fixes of step 1; then C with B's charts |
+| P2-D4 | Muscle filters as text first, or the drawing at once? | Text first |
+| P2-D5 | Who, qualified, reviews the muscle mapping and any instructions? (with PS-Q11) | Nothing is shown as instructions until someone does |
+| P2-D6 | Which of the 55 exercises to add? Seeding is a separate approval | 10 to 15 of the 22 in P1 |
+| P2-D7 | Exercises measured in time, distance or with bands (9), and the scaption raise (1) | Keep waiting; CR-0020 postponed them |
+
+## Phase 3: decisions (2026-12-19)
+
+From the Principal Architect, after Phase 2 was marked **ENGINEERING VERIFIED**. These come after, and win over, the P2-D rows above.
+
+| ID | Decided |
+|---|---|
+| P2-D8 | **Approved:** Exercise Explorer step 1, in the local integration worktree only. Built; stop there for review |
+| P2-D9 | The 15 exercises stay in review. Not imported until a qualified reviewer has checked descriptions, muscles, equipment and safety |
+| P2-D10 | Measurement types stay a proposal. No migration |
+| P2-D11 | Small usability fixes are allowed. No broad redesign |
+| — | Saved copies of past reports: backlog |
+| — | The private preview keeps the Phase 2 build until its replacement is explicitly approved |
+
+**Open:**
+
+| ID | Question | Recommendation |
+|---|---|---|
+| P2-D5 | Who, qualified, reviews the muscle mapping and the 15 entries? | Needed before step 1 is released, as it already shows the mapping |
+| P3-D1 | Accept step 1, and put it in the private preview? | Yes, for the owner to try on the phone |
+| P3-D2 | Approve the body map (step 3 in [BODY_MAP.md](phase2/BODY_MAP.md))? | Yes, after P3-D1 |
+| P3-D3 | A page for browsing exercises without adding one? The app has none | Decide after trying the map in the picker. It's a new page, so it needs a product review |
+
+### Phase 3: second decision (2026-12-19)
+
+From the Principal Architect. It answers P3-D1 to P3-D3 above.
+
+| ID | Decided |
+|---|---|
+| P3-D1 | Step 1 **CONDITIONALLY APPROVED.** Private preview updated to build `k5RFBa0gvKFUMi2HmBfoh`, with the previous build kept |
+| P3-D2 | The body map: **approved for development.** Built; stop for review |
+| P3-D3 | A read-only Exercises page: **approved.** Built; stop for review |
+| P2-D9 | Unchanged: no new exercises. Coverage gaps are recorded as they are |
+
+**Open:**
+
+| ID | Question | Recommendation |
+|---|---|---|
+| P3-D4 | Accept step 2, and put build `8zCTdCW8gTmZK6hIFkawh` in the private preview? | Yes |
+| P2-D5 | Who, qualified, reviews the muscle mapping? | Still needed before any release |
+
+### Phase 3: third decision (2026-12-19)
+
+| ID | Decided |
+|---|---|
+| P3-D4 | Step 2 **CONDITIONALLY APPROVED** for private owner testing. Map closed at first on phones; a small aid for thin muscles; preview replaced with build `nB4npceafChitSfmhYr6Q` after targeted checks, with the previous build kept |
+| P2-D5 | Still open: a qualified review is required before release |
+
+Owner acceptance: pending.
+
+## Phase 4: a simpler UI (2026-12-19)
+
+The owner asked for the design; **building isn't approved**. Until P4-D1 is decided, P2-D3 and P2-D11 (no broad redesign) stand. Details: [DESIGN_PROPOSAL.md](phase4/DESIGN_PROPOSAL.md).
+
+| ID | Open question | Recommendation |
+|---|---|---|
+| P4-D1 | Accept the direction, replacing P2-D3 for these stages? | Yes |
+| P4-D2 | Start with stage 1 only? | Yes, then ask both testers |
+| P4-D3 | Move Feedback into Profile on phones? | Yes, with the page remembered |
+| P4-D4 | Shorter single-serving lines; a food's macros when it's opened? | Yes |
+| P4-D5 | Keep equipment in view in the workout picker only? | Yes |
+
+### Phase 4 decisions by the Principal Architect (2026-12-19)
+
+**Design approved with modifications; Stage 1 only.** These replace the open questions above.
+
+| ID | Decision |
+|---|---|
+| P4-D1 | Accepted, replacing P2-D3 for Stage 1 |
+| P4-D2 | Stage 1 only. Stage 2 needs owner feedback and a separate approval |
+| P4-D3 | Deferred: Feedback stays where it is during the beta |
+| P4-D4 | Deferred to the Nutrition stage |
+| P4-D5 | Accepted: equipment stays in view in the picker |
+| P4-D6 | Approved: Stage 1 is in the private preview for owner testing. Stage 2 still isn't approved |
+
+| ID | Decision |
+|---|---|
+| P4-D7 | **Owner, 2026-12-19:** the body map must be in every place an exercise is added; leaving one out is a bug |
+
+| ID | Decision |
+|---|---|
+| P4-D8 | **Architect, 2026-12-19:** Stage 1 reopened. Coverage is shown by walking every place in a browser, not by shared imports |

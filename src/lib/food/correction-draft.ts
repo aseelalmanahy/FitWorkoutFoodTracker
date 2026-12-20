@@ -206,6 +206,11 @@ export function typeInForm(draft: CorrectionDraft, field: FormField, value: stri
   return next.fields.servingAmount ? withField(next, "servingUnit", { value: basisUnit, origin: "manual", recognized: next.fields.servingUnit?.recognized ?? null }) : without(next, "servingUnit");
 }
 
+/** The unit changed in the manual form: the serving size already typed is now in it. Without a size there's no unit to keep. */
+export function unitInForm(draft: CorrectionDraft, basisUnit: "G" | "ML"): CorrectionDraft {
+  return draft.fields.servingAmount ? withField(draft, "servingUnit", { value: basisUnit, origin: "manual", recognized: draft.fields.servingUnit?.recognized ?? null }) : draft;
+}
+
 /** Per-100 values a photo review left in the draft, which the per-serving manual form can't show. Never converted. */
 export function hiddenFromForm(draft: CorrectionDraft | null): DraftBasis[] {
   if (!draft) return [];

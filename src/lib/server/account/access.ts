@@ -2,13 +2,14 @@ import "server-only";
 import { Prisma, type AccountTokenPurpose } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { HttpError } from "../api";
-import { SIGN_IN_TRANSACTION, hashPassword, hashToken, limitLockWait, newSessionRow, setDeviceCookie, setSessionCookie } from "../auth";
+import { SIGN_IN_TRANSACTION, forgetAttempts, hashPassword, hashToken, limitLockWait, newSessionRow, setDeviceCookie, setSessionCookie } from "../auth";
 import { prisma } from "../db";
 import { acquirePasswordCheck } from "../login-throttle";
 import { MailRejected, mailTransport, type MailMessage } from "../mail/transport";
 import { enqueueAccountJob, logAccountMail } from "../mail/queue";
 import { accountLinkOrigin, registrationAllowed } from "../production-config";
-import { requireAccountPassword } from "./reauth";
+import { reauthKey, requireAccountPassword } from "./reauth";
+import { forgetLoginAccount } from "../login-throttle";
 import { NOTICE } from "../../legal/notice";
 
 // Token lifetimes, and not retention periods. Reset is the top of the design's suggested range, and sign-up is a judgement.
@@ -168,6 +169,9 @@ export async function resetPassword(token: string, password: string): Promise<vo
     await tx.accountToken.deleteMany({ where: { OR: [{ userId }, { email: locked[0].email }] } });
     return locked[0].email;
   }, SIGN_IN_TRANSACTION);
+  // The failed tries were against the old password. The mailbox's owner just set a new one, so they can use it now.
+  forgetLoginAccount(email);
+  forgetAttempts(reauthKey(userId));
   notifyPasswordChanged(email);
 }
 

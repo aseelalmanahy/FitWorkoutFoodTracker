@@ -51,6 +51,7 @@
 
 | Document | What it records |
 |---|---|
+| [E2E_1218_3_CATALOGUE_DRY_RUN.md](E2E_1218_3_CATALOGUE_DRY_RUN.md) | E2E-1218-3: every synthetic shared-catalogue food earlier test runs left in fitdb_test (ids, servings, references) and the dry-run row counts for removing them. Generated read-only by `scripts/catalogue-residue-report.cjs`; a snapshot, regenerated before any approved removal. Nothing deleted |
 | [BUG_TRACKER.md](BUG_TRACKER.md) | User-facing defects found by the owner or by testing (UI-01, IM-02, IMG-01, WT-01..09): cause, fix, evidence, and whether the owner has reviewed it |
 | [APP_FEATURE_TEST_REPORT.md](APP_FEATURE_TEST_REPORT.md) | The hands-on test of the running app at `d7d278d`: environment, a result for every feature, the 11 journeys, defects WT-01..09, live USDA and Open Food Facts checks, readiness |
 | [APP_USER_GUIDE.md](APP_USER_GUIDE.md) | How to use every feature, step by step, with the demo user and screenshots |
@@ -67,6 +68,18 @@
 | [BETA_HOSTING.md](BETA_HOSTING.md) | The hosting comparison and recommendation (CX23 staging, CX33 production). **Not approved** (G2) |
 | [PRIVACY_WORDING_DRAFTS.md](PRIVACY_WORDING_DRAFTS.md) | **Draft**: notice wording for NOTICE-B, for owner and legal review |
 
+## Phase 2 review package (proposals, 2026-12-19)
+
+| Document | What it holds |
+|---|---|
+| [phase2/README.md](phase2/README.md) | Start here: what was done, what wasn't, and the open decisions |
+| [phase2/DESIGN_REVIEW.md](phase2/DESIGN_REVIEW.md) | The current UI, three directions compared, the design system, components and plan |
+| [phase2/EXERCISE_CATALOGUE.md](phase2/EXERCISE_CATALOGUE.md) | The library today, coverage by muscle, and 65 candidates. Generated; don't edit by hand |
+| [phase2/EXERCISE_SOURCES.md](phase2/EXERCISE_SOURCES.md) | Sources, licences, evidence strength, rejected candidates |
+| [phase2/EXERCISE_SHORTLIST.md](phase2/EXERCISE_SHORTLIST.md) | The 15 proposed additions, checked. Generated; don't edit by hand |
+| [phase2/MEASUREMENT_MODEL.md](phase2/MEASUREMENT_MODEL.md) | Proposal for time, distance and bands. Not implemented |
+| [phase2/BODY_MAP.md](phase2/BODY_MAP.md) | The Exercise Explorer: muscles, mapping, body map, accessibility, limits and what is left |
+
 ## Architecture and design (by phase)
 
 | Document | Authority |
@@ -78,6 +91,8 @@
 | [PHASE_4_0_1_IMPLEMENTATION_PLAN.md](PHASE_4_0_1_IMPLEMENTATION_PLAN.md) | The 4.0.1 plan (implemented) |
 | [PHASE_4_0_3_DEPLOYMENT.md](PHASE_4_0_3_DEPLOYMENT.md) | **The deployment runbook.** Its last section, "Single-server deployment, option A", is current |
 | [PHASE_4_0_3_BACKUP_RECOVERY.md](PHASE_4_0_3_BACKUP_RECOVERY.md) | Backup design and S-14 (the deletion ledger, not built) |
+| [NUT_SCAN_3_PARSER_DESIGN.md](NUT_SCAN_3_PARSER_DESIGN.md) | **Design**: deterministic table parsing for nutrition labels, null when ambiguous (NS3-D5). Prototyped and benchmarked in isolation (NS3-D9); **recommendation: REJECT for adoption**, awaiting the architect |
+| [NUT_SCAN_3_VISION_BENCHMARK_PROPOSAL.md](NUT_SCAN_3_VISION_BENCHMARK_PROPOSAL.md) | **Proposal, not approved**: a paid Claude Vision label-reading benchmark (NS3-D6). Nothing has been run or sent |
 | [PHASE_4_0_4_EMAIL_ACCESS.md](PHASE_4_0_4_EMAIL_ACCESS.md), [PHASE_4_0_5_PLAN.md](PHASE_4_0_5_PLAN.md), [PHASE_4_0_5_DATA_INVENTORY.md](PHASE_4_0_5_DATA_INVENTORY.md), [PHASE_4_0_6_READINESS.md](PHASE_4_0_6_READINESS.md), [PHASE_4_1_PROGRESS.md](PHASE_4_1_PROGRESS.md) | Per-phase design and evidence for 4.0.4–4.1 |
 
 ## Outside this repository's history
@@ -89,3 +104,9 @@
 | `feature/ten-user-qa-fixtures` | 3 commits not in the candidate: 10 QA accounts and a browser test (TR) |
 | `phase-2.5-review` | A review diff only |
 | GitHub | PR #1 (Phase 1, merged); no issues; CI runs under Actions ([PROJECT_MASTER.md](PROJECT_MASTER.md) §2) |
+
+**Phase 4 (2026-12-19):** [phase4/DESIGN_PROPOSAL.md](phase4/DESIGN_PROPOSAL.md), the UI simplification. Proposal, not approved.
+
+[phase4/STAGE1_REPORT.md](phase4/STAGE1_REPORT.md): Stage 1 compared with the app before it, measured.
+
+[phase4/OWNER_TEST_STAGE1.md](phase4/OWNER_TEST_STAGE1.md): the sheet both testers fill in for Stage 1.

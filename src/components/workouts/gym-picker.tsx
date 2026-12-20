@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { NEXT_GYM_KEY } from "@/lib/client/next-gym";
 
 /**
  * Multi-gym: the gym for the next workout, chosen before starting. Remembered in this browser only, as a convenience;
  * a remembered gym that isn't one of this person's (another account on the same browser) is ignored. It can be changed
  * during the workout too.
  */
-const KEY = "fit.nextGym";
+const KEY = NEXT_GYM_KEY;
 let chosen: string | null = null;
 
 /** The gym the next workout starts at, if one was chosen on this page; read by StartWorkoutButton. */

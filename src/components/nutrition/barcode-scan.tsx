@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
+import { FULL_CROP, sniffFileKind } from "@/lib/label-image";
 import { createStableReader, productCode } from "@/lib/barcode";
 import { getBarcodeDetector, detectInImage } from "@/lib/client/barcode-detect";
 import { hasNoNutrition, missingText, recordOrigin, staleNotice } from "@/lib/food-provenance";
@@ -46,7 +47,7 @@ const CAMERA_HELP: Record<string, string> = {
  * chooses an amount. Its words never become values: a record's nutrition is the provider's, as it came. The person can
  * edit the words and search again, open the full search, scan the label, or create a food.
  */
-export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScanning = false, photoHref }: { onConfirm: (food: FoodDto) => void; onCreate: (code: string) => void; onSearch: (query: string) => void; onClose: () => void; labelScanning?: boolean; /** CR-0024: the label-photo page for a new food with this barcode, where a reader is set up. */ photoHref?: (code: string) => string }) {
+export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScanning = false, labelHref = "/nutrition/scan", photoHref }: { onConfirm: (food: FoodDto) => void; onCreate: (code: string) => void; onSearch: (query: string) => void; onClose: () => void; labelScanning?: boolean; /** The label page, with the day and meal the food is for. */ labelHref?: string; /** CR-0024: the label-photo page for a new food with this barcode, where a reader is set up. */ photoHref?: (code: string) => string }) {
   // CR-0024: after "Create my own food" for an unknown barcode, the two equal ways to enter its nutrition.
   const [newChoice, setNewChoice] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
@@ -105,7 +106,10 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScann
       try {
         const detector = await getBarcodeDetector();
         setEngine(detector.native ? "this browser's barcode reader" : "the app's barcode reader");
-        stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        // NUT-SCAN-1: ask for a full-HD picture. Without a size, Safari on iPhone gives 640x480, where a barcode has to
+        // fill about a quarter of the frame (held ~10 cm away) to be read, closer than a Pro iPhone's back camera can
+        // focus. At 1920x1080 it's read at a tenth of the frame, 25-30 cm away, in focus. "ideal" never refuses a camera.
+        stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         if (stopped) { stop(); return; }
         const v = video.current!;
         v.srcObject = stream.current;
@@ -174,17 +178,41 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScann
     }
   }
 
+  /** The photo as the reader takes it: a large one, or a HEIC this browser can open, becomes a smaller JPEG first. */
+  async function readable(file: File): Promise<{ blob: Blob; type: string }> {
+    const asIs = { blob: file, type: file.type || "image/jpeg" };
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const { prepare } = await import("./label-scanner");
+      const ready = await prepare({ file, url, kind: sniffFileKind(new Uint8Array(await file.slice(0, 32).arrayBuffer())), image, width: image.naturalWidth, height: image.naturalHeight }, FULL_CROP);
+      if ("error" in ready) return asIs;
+      URL.revokeObjectURL(ready.url);
+      return { blob: ready.blob, type: ready.blob.type };
+    } catch {
+      return asIs; // the server says what's wrong with it
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function fromPhoto(file: File | undefined) {
     if (!file) return;
     setMessage(null);
+    const id = ++lookupId.current; // a code typed or scanned while the photo is read replaces it
     try {
       const found = (await detectInImage(file).catch(() => [])).map((d) => productCode(d.rawValue, d.format)).find(Boolean);
+      if (id !== lookupId.current) return;
       if (found) { await lookUp(found); return; }
       // No barcode: the package's words, read on this app's server, for the person to choose a search from.
       stop();
       setPhase({ kind: "reading" });
-      const res = await fetch("/api/foods/photo-text", { method: "POST", headers: { "Content-Type": file.type || "image/jpeg" }, body: file, credentials: "same-origin" });
+      const { blob, type } = await readable(file);
+      const res = await fetch("/api/foods/photo-text", { method: "POST", headers: { "Content-Type": type }, body: blob, credentials: "same-origin" });
       const body = await res.json().catch(() => ({}));
+      if (id !== lookupId.current) return;
       if (!res.ok) { setMessage(body.error ?? "The photo couldn't be read. Search by name instead."); setPhase({ kind: "manual" }); return; }
       const lines: string[] = Array.isArray(body.lines) ? body.lines : [];
       const first = packageQuery(lines);
@@ -192,6 +220,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScann
       setPhase({ kind: "words", lines });
       if (lines.length) await findMatches(first, lines);
     } catch {
+      if (id !== lookupId.current) return;
       setMessage("That photo couldn't be read. Try another, or type the barcode.");
       setPhase({ kind: "manual" });
     }
@@ -243,7 +272,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScann
             <button type="button" onClick={onClose} aria-label="Close the scanner" className="grid h-11 w-11 place-items-center rounded-full bg-black/60 text-2xl leading-none text-white" data-testid="barcode-close">×</button>
           </div>
           <p role="status" className="absolute inset-x-4 top-[calc(38%+min(12vh,7rem)+0.75rem)] text-center text-sm text-white drop-shadow" data-testid="barcode-camera-state">
-            {live ? "Hold the barcode inside the box, steady, until it's read." : "Starting the camera… If you're asked, allow camera access."}
+            {live ? "Hold the barcode inside the box, steady, about 25 cm away (closer is blurry), until it's read." : "Starting the camera… If you're asked, allow camera access."}
           </p>
           <div className="relative mt-auto max-h-[45dvh] space-y-3 overflow-y-auto rounded-t-3xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <p className="text-xs text-muted">It&apos;s read on this device{engine ? `, by ${engine}` : ""}; the picture isn&apos;t sent or kept.</p>
@@ -376,7 +405,7 @@ export function BarcodeScan({ onConfirm, onCreate, onSearch, onClose, labelScann
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={query.trim().length < MIN_EXTERNAL_QUERY_LENGTH || matches?.state === "searching"} onClick={() => findMatches(query, phase.lines)} data-testid="package-search">Search</Button>
             <Button variant="secondary" size="sm" disabled={query.trim().length < 2} onClick={() => onSearch(query.trim())} data-testid="package-full-search">Open in food search</Button>
-            {labelScanning && <a className="inline-flex h-8 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium" href="/nutrition/scan" data-testid="package-label-scan">Scan the nutrition label</a>}
+            {labelScanning && <a className="inline-flex h-8 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium" href={labelHref} data-testid="package-label-scan">Scan the nutrition label</a>}
             <Button variant="ghost" size="sm" onClick={() => onCreate("")} data-testid="package-create">Create my own food</Button>
           </div>
           <p className="text-xs text-muted">The photo was read and released; it isn&apos;t kept. Results come from USDA and Open Food Facts, each with its source.</p>

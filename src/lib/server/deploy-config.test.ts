@@ -35,6 +35,12 @@ describe("the image", () => {
     expect(ignore).toMatch(/^\.mail-outbox\r?$/m); // development email holds live links
     for (const entry of [".env", ".env.*", ".git"]) expect(ignore.split("\n")).toContain(entry);
   });
+  it("includes the public files, which next start reads at run time, and the smoke test asks for them", () => {
+    const runner = docker.slice(docker.indexOf(" AS runner"));
+    expect(runner).toMatch(/^COPY public \.\/public$/m);
+    expect(read(".dockerignore").split("\n")).not.toContain("public");
+    for (const p of ["/sw.js", "/offline.html", "/icons/icon-192.png"]) expect(read("deploy/smoke.sh")).toContain(p);
+  });
   it("includes what next.config.ts imports", () => {
     expect(read("next.config.ts")).toContain("./src/lib/security-headers");
     expect(docker).toContain("COPY src/lib/security-headers.ts");

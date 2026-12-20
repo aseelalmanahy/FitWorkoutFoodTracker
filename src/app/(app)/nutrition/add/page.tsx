@@ -7,8 +7,8 @@ import { prisma } from "@/lib/server/db";
 import { foodToDto, getVisibleFood, isTrustedFood, type FoodDto } from "@/lib/server/foods/service";
 import { parseCarriedQuantity, parseRecordKey } from "@/lib/food/correction-draft";
 import { FoodSearch } from "@/components/nutrition/food-search";
-import { ButtonLink } from "@/components/ui";
 import { Page } from "@/components/page";
+import { NewDayRefresh } from "@/components/new-day-refresh";
 
 export const metadata = { title: "Add food" };
 
@@ -54,8 +54,8 @@ export default async function AddFoodPage({ searchParams }: { searchParams: Prom
     : null;
   return (
     <Page width="medium">
-      <FoodSearch date={date} today={today} initialMeal={meal} labelScanning={isLabelScanningConfigured()} openFood={openFood} correctFood={correctFood} carriedQuantity={parseCarriedQuantity(sp.qty)} openProblem={openProblem} createBarcode={createBarcode} />
-      {isMealIdentificationConfigured() && <div className="mt-2 text-center"><ButtonLink href="/nutrition/meal" variant="secondary">Identify foods in a photo</ButtonLink></div>}
+      <NewDayRefresh today={today} timeZone={profile.timezone} />
+      <FoodSearch date={date} today={today} initialMeal={meal} labelScanning={isLabelScanningConfigured()} openFood={openFood} correctFood={correctFood} carriedQuantity={parseCarriedQuantity(sp.qty)} openProblem={openProblem} createBarcode={createBarcode} photoIdentification={isMealIdentificationConfigured() ? { mealAsked: sp.meal === meal } : null} />
     </Page>
   );
 }

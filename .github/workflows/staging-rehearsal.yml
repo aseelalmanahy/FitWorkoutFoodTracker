@@ -13,7 +13,7 @@ name: Staging rehearsal
 on:
   workflow_dispatch:
   push:
-    branches: [feature/multi-gym-exercise-alternatives]
+    branches: [main]
     paths:
       - .github/workflows/staging-rehearsal.yml
       - deploy/**
@@ -157,7 +157,8 @@ jobs:
           want=$(ls -d ../prisma/migrations/2*/ | wc -l)
           got=$(psql_ 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')
           test "$got" = "$want" && echo "PASS  all $got migrations applied, from empty" || { echo "FAIL  all $got migrations applied, from empty"; exit 1; }
-          test "$(psql_ 'SELECT count(*) FROM "Exercise" WHERE "userId" IS NULL')" = 47 && echo "PASS  the 47 built-in exercises are seeded" || { echo "FAIL  the built-in exercises aren't seeded"; exit 1; }
+          want=$(grep -cE '^  \["' ../prisma/seed.ts); got=$(psql_ 'SELECT count(*) FROM "Exercise" WHERE "userId" IS NULL')
+          test "$want" -gt 0 && test "$got" = "$want" && echo "PASS  the $got built-in exercises are seeded" || { echo "FAIL  $got built-in exercises are seeded, not the $want in prisma/seed.ts"; exit 1; }
           test "$(psql_ "SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND contype = 'f' AND NOT convalidated")" = 0 && echo "PASS  every foreign key validated ($(psql_ "SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND contype = 'f'"))" || { echo "FAIL  a foreign key is not validated"; exit 1; }
           test "$(psql_ "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> 'fit_migrator'")" = 0 && echo "PASS  fit_migrator owns every table" || { echo "FAIL  fit_migrator owns every table"; exit 1; }
           test "$(psql_ "SELECT has_table_privilege('fit_app', '_prisma_migrations', 'INSERT,UPDATE,DELETE,TRUNCATE')")" = f && echo "PASS  fit_app can't change the migration history" || { echo "FAIL  fit_app can't change the migration history"; exit 1; }

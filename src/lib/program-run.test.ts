@@ -1,8 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { adherence, bestSet, endForWeeks, periodProblem, plannedWeeks, runPosition, scheduledThrough, strengthChange, weekdayOf } from "./program-run";
+import { adherence, bestByWorkout, bestSet, continuedStatus, extendedEnd, planDayOf, endForWeeks, periodProblem, plannedWeeks, runPosition, scheduledThrough, strengthChange, weekdayOf } from "./program-run";
 
 // Push Mon (0), Full Body Sun (6) and Tue (1).
 const plan = [{ templateId: "push", name: "Push", weekdays: [0] }, { templateId: "fb", name: "Full Body", weekdays: [6, 1] }];
+
+describe("QF-12: continuing as ongoing", () => {
+  it("completes a period from its end date on, and not before", () => {
+    expect(continuedStatus("2026-12-19", "2026-12-18")).toBe("COMPLETED");
+    expect(continuedStatus("2026-12-18", "2026-12-18")).toBe("COMPLETED");
+    expect(continuedStatus("2026-12-17", "2026-12-18")).toBe("ONGOING");
+  });
+});
+
+describe("QA-1217 fixes", () => {
+  it("QA17-3: a deleted plan's workouts are still counted toward its day", () => {
+    const kept = [{ ...plan[0], sessionIds: ["s1"] }, plan[1]];
+    expect(planDayOf(kept, { id: "s1", templateId: null })).toBe("push");
+    expect(planDayOf(kept, { id: "s2", templateId: "fb" })).toBe("fb");
+    expect(planDayOf(kept, { id: "s3", templateId: null })).toBeNull();
+    expect(planDayOf(kept, { id: "s4", templateId: "another" })).toBeNull();
+  });
+  it("QA17-15: the same exercise twice in one workout is one performance", () => {
+    const set = (reps: number, weightKg: number) => ({ reps, weightKg, isWarmup: false });
+    const rows = [{ exerciseId: "bench", sets: [set(8, 60)] }, { exerciseId: "row", sets: [set(8, 50)] }, { exerciseId: "bench", sets: [set(5, 70)] }, { exerciseId: "curl", sets: [] }];
+    expect(bestByWorkout(rows, (e) => e.exerciseId).map((x) => [x.key, x.best])).toEqual([["bench", { reps: 5, weightKg: 70 }], ["row", { reps: 8, weightKg: 50 }]]);
+  });
+  it("QA17-30: an ended period is extended from today, a running one from its end", () => {
+    expect(extendedEnd("2026-12-01", "2026-12-17", 1)).toBe("2026-12-24");
+    expect(extendedEnd("2026-12-26", "2026-12-17", 1)).toBe("2027-01-02");
+  });
+});
 
 describe("program period dates", () => {
   it("six weeks from Sunday Nov 15 ends Saturday Dec 26", () => {

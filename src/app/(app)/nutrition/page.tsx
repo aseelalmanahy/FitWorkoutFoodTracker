@@ -8,6 +8,7 @@ import { DateNav } from "@/components/nutrition/date-nav";
 import { MacroBar } from "@/components/nutrition/macro-bar";
 import { MealList } from "@/components/nutrition/meal-list";
 import { Page } from "@/components/page";
+import { NewDayRefresh } from "@/components/new-day-refresh";
 
 export const metadata = { title: "Nutrition" };
 
@@ -33,8 +34,11 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
   // What's left, worked out from a total that's missing some foods, can only be an upper limit.
   const partialKcal = day.totals.kcal !== null && day.totals.incomplete.includes("kcal");
 
+  const mark = (k: "kcal" | "protein" | "carbs" | "fat") => (day.totals.incomplete.includes(k) ? "*" : "");
+
   return (
     <Page width="wide">
+      <NewDayRefresh today={today} timeZone={profile.timezone} />
       <PageHeader title="Nutrition" action={
         <div className="flex gap-2">
           <ButtonLink href="/nutrition/history" variant="secondary" size="sm">History</ButtonLink>
@@ -84,14 +88,14 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
 
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
       <div className="mt-4 lg:mt-3">
-        <MealList meals={day.meals} date={date} />
+        <MealList meals={day.meals} date={date} today={today} />
       </div>
 
-      <Card className="num mt-4 grid grid-cols-4 gap-2 p-4 text-center">
-        <div><p className="text-lg font-bold">{fmtKcal(day.totals.kcal)}</p><p className="text-[11px] text-muted">kcal</p></div>
-        <div><p className="text-lg font-bold">{fmtG(day.totals.protein)}</p><p className="text-[11px] text-muted">Protein g</p></div>
-        <div><p className="text-lg font-bold">{fmtG(day.totals.carbs)}</p><p className="text-[11px] text-muted">Carbs g</p></div>
-        <div><p className="text-lg font-bold">{fmtG(day.totals.fat)}</p><p className="text-[11px] text-muted">Fat g</p></div>
+      <Card className="num mt-4 grid grid-cols-4 gap-2 p-4 text-center" data-testid="daily-totals">
+        <div><p className="text-lg font-bold">{fmtKcal(day.totals.kcal)}{mark("kcal")}</p><p className="text-[11px] text-muted">kcal</p></div>
+        <div><p className="text-lg font-bold">{fmtG(day.totals.protein)}{mark("protein")}</p><p className="text-[11px] text-muted">Protein g</p></div>
+        <div><p className="text-lg font-bold">{fmtG(day.totals.carbs)}{mark("carbs")}</p><p className="text-[11px] text-muted">Carbs g</p></div>
+        <div><p className="text-lg font-bold">{fmtG(day.totals.fat)}{mark("fat")}</p><p className="text-[11px] text-muted">Fat g</p></div>
       </Card>
       <p className="mt-2 text-center text-xs text-muted">Daily totals</p>
       </div>

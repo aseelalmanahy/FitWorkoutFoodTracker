@@ -44,14 +44,24 @@ describe("camera frames", () => {
     expect(read("3017620425035")).toBeNull();
     expect(read("3017620425035")).toBe("3017620425035");
   });
-  it("a misread frame in between, or nothing read, starts over", () => {
+  it("a misread frame in between starts over", () => {
     const read = createStableReader();
     expect(read("3017620425035")).toBeNull();
     expect(read("3017620425036")).toBeNull(); // wrong check digit
     expect(read("3017620425035")).toBeNull();
-    expect(read(null)).toBeNull();
-    expect(read("3017620425035")).toBeNull();
     expect(read("3017620425035")).toBe("3017620425035");
+  });
+  it("NUT-SCAN-2: frames where nothing was found don't start over, so a barcode at the edge of focus is still accepted", () => {
+    const read = createStableReader();
+    expect(read("3017620425035")).toBeNull();
+    expect(read(null)).toBeNull();
+    expect(read(null)).toBeNull();
+    expect(read("3017620425035")).toBe("3017620425035");
+  });
+  it("one read alone, however many empty frames follow, is never accepted", () => {
+    const read = createStableReader();
+    expect(read("3017620425035")).toBeNull();
+    for (let i = 0; i < 10; i++) expect(read(null)).toBeNull();
   });
   it("two different valid codes alternating never settle", () => {
     const read = createStableReader();

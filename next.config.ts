@@ -1,7 +1,13 @@
+import { randomBytes } from "node:crypto";
 import type { NextConfig } from "next";
 import { API_HEADERS, BASE_SECURITY_HEADERS } from "./src/lib/security-headers";
 
+// Each build's name, also known to the app in the browser (it's inlined), so it can tell that a newer one is being served.
+// Set once by the build, and inherited by the processes it starts. It's public already: it's in every page's file addresses.
+process.env.NEXT_PUBLIC_BUILD_ID ||= `${new Date().toISOString().slice(0, 10)}-${randomBytes(5).toString("hex")}`;
+
 const nextConfig: NextConfig = {
+  generateBuildId: () => process.env.NEXT_PUBLIC_BUILD_ID!,
   poweredByHeader: false,
   // tesseract.js runs a worker thread from its own files in node_modules, so it isn't bundled.
   // tesseract.js and transformers.js run native or worker code from their own files in node_modules, so neither is bundled.

@@ -165,6 +165,11 @@ export interface PeriodSummary {
   daysLogged: number;
   /** Averages over logged days that report the nutrient. A value is null when none do, and avg is null when nothing was logged. */
   avg: Record<"kcal" | "protein" | "carbs" | "fat", number | null> | null;
+  /**
+   * The averages that include a day whose total for that nutrient is partial (some foods don't report it). Such an average
+   * is a lower bound, as the day's own total is, and must not look complete.
+   */
+  incompleteAvg: Array<"kcal" | "protein" | "carbs" | "fat">;
   avgTargetKcal: number | null;
   /** Logged days with a protein target where intake reached ≥ 90 % of it. */
   proteinOnTargetDays: number;
@@ -199,6 +204,7 @@ export function summarizePeriod(days: DaySummary[]): PeriodSummary {
     days: days.length,
     daysLogged: logged.length,
     avg: logged.length ? { kcal: avgOf("kcal"), protein: avgOf("protein"), carbs: avgOf("carbs"), fat: avgOf("fat") } : null,
+    incompleteAvg: (["kcal", "protein", "carbs", "fat"] as const).filter((k) => logged.some((d) => d.totals[k] !== null && d.totals.incomplete.includes(k))),
     avgTargetKcal: targeted.length ? Math.round(targeted.reduce((s, d) => s + d.target!.kcal, 0) / targeted.length) : null,
     proteinOnTargetDays: verdicts.filter((v) => v === "on").length,
     // A day that can't be judged isn't counted either way.
@@ -236,19 +242,53 @@ export const MAX_SERVING_AMOUNT = 5000;
 export const MIN_SERVING_AMOUNT = 0.1;
 export const MAX_ENTRY_AMOUNT = 100_000;
 
-/** Names of nutrients outside physical limits (empty array = plausible). */
-export function implausibleNutrients(per100: Nutrients, basis: "G" | "ML"): NutrientKey[] {
+/** The same amount in another unit, to the 3 decimals that are saved. Too small for that, it's left empty, never 0. */
+export function convertedQuantity(amount: number, unitAmount: number): string {
+  const q = Math.round((amount / unitAmount) * 1000) / 1000;
+  return q > 0 ? String(q) : "";
+}
+
+/**
+ * The steps a printed value may have been rounded to, largest first (21 CFR 101.9(c)): energy to 5 kcal up to 50 and to
+ * 10 above; fat to half a gram below 5 g; other gram values to 1 g. Labels elsewhere use 1 kcal and 0.1 g, and amounts
+ * converted to another serving size have up to two decimals here.
+ */
+const labelSteps = (k: NutrientKey, v: number): number[] =>
+  k === "kcal" ? [v > 50 ? 10 : 5, 1, 0.1, 0.01] : [k === "fat" && v < 5 ? 0.5 : 1, 0.1, 0.01];
+
+/** The least true amount that could be printed as `v`: half a step less, for the largest step it's a whole number of. */
+function leastPrintedAs(k: NutrientKey, v: number): number {
+  const step = labelSteps(k, v).find((s) => Math.abs(v / s - Math.round(v / s)) < 1e-6);
+  return v > 0 && step ? v - step / 2 : v;
+}
+
+/**
+ * Names of nutrients outside physical limits (empty array = plausible), for values per 100 g or ml.
+ */
+export const implausibleNutrients = (per100: Nutrients, basis: "G" | "ML"): NutrientKey[] => outsideLimits(per100, basis, 100, (_k, v) => v);
+
+/**
+ * The same, for the values printed for a serving. Labels round per serving, so a 13.6 g spoon of oil correctly lists 14 g
+ * of fat. A value is refused when even the least amount that rounds to it wouldn't fit in the serving: 1 g of fat fits in
+ * 1 g, and 1.4 g doesn't, however small the serving (QA17-7).
+ */
+export const implausibleServingNutrients = (perServing: Nutrients, basis: "G" | "ML", servingAmount: number): NutrientKey[] =>
+  outsideLimits(perServing, basis, servingAmount, leastPrintedAs);
+
+function outsideLimits(values: Nutrients, basis: "G" | "ML", amount: number, least: (k: NutrientKey, v: number) => number): NutrientKey[] {
   const out: NutrientKey[] = [];
-  const maxMass = plausibleMassPer100(basis);
-  if (per100.kcal != null && (per100.kcal < 0 || per100.kcal > PLAUSIBLE_KCAL_PER_100)) out.push("kcal");
+  // The tiny part is floating point.
+  const maxKcal = (PLAUSIBLE_KCAL_PER_100 * amount) / 100 + 1e-6;
+  const maxMass = (plausibleMassPer100(basis) * amount) / 100 + 1e-6;
+  if (values.kcal != null && (values.kcal < 0 || least("kcal", values.kcal) > maxKcal)) out.push("kcal");
   for (const k of ["protein", "carbs", "fat", "fiber"] as const) {
-    const v = per100[k];
-    if (v != null && (v < 0 || v > maxMass)) out.push(k);
+    const v = values[k];
+    if (v != null && (v < 0 || least(k, v) > maxMass)) out.push(k);
   }
   // Sum check over macros that are individually plausible: if those still can't fit
-  // in 100 units, it can't be told which is wrong, so all of them are rejected.
-  const macros = (["protein", "carbs", "fat"] as const).filter((k) => per100[k] != null && !out.includes(k));
-  if (macros.reduce((sum, k) => sum + per100[k]!, 0) > maxMass) out.push(...macros);
+  // in the amount, it can't be told which is wrong, so all of them are rejected.
+  const macros = (["protein", "carbs", "fat"] as const).filter((k) => values[k] != null && !out.includes(k));
+  if (macros.reduce((sum, k) => sum + least(k, values[k]!), 0) > maxMass) out.push(...macros);
   return out;
 }
 
@@ -310,10 +350,12 @@ export function displayServingLabel(label: string): string {
 export function entryAmountText(e: { servingLabel: string; servingAmount: number; quantity: number; amount: number; basisUnit: "G" | "ML"; per100: Nutrients }): string {
   const u = e.basisUnit === "ML" ? "ml" : "g";
   const g = (v: number) => (Math.round(v * 10) / 10).toLocaleString("en-US");
+  // As stored, to three decimals: a quarter cup shown as "0.3 ×" contradicts the grams beside it.
+  const times = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 3 });
   if (e.servingAmount === 1 && (e.servingLabel === "g" || e.servingLabel === "ml")) return `${g(e.quantity)} ${e.servingLabel}`;
-  if (isOzServing(e.servingLabel, e.servingAmount) || isFlozServing(e.servingLabel, e.servingAmount)) return `${g(e.quantity)} ${e.servingLabel} = ${g(e.amount)} ${u}`;
+  if (isOzServing(e.servingLabel, e.servingAmount) || isFlozServing(e.servingLabel, e.servingAmount)) return `${times(e.quantity)} ${e.servingLabel} = ${g(e.amount)} ${u}`;
   const each = e.per100.kcal == null ? null : (e.per100.kcal * e.servingAmount) / 100;
-  return `${g(e.quantity)} × ${displayServingLabel(e.servingLabel)} = ${g(e.amount)} ${u} · ${each == null ? "kcal not reported" : `${Math.round(each).toLocaleString("en-US")} kcal each`}`;
+  return `${times(e.quantity)} × ${displayServingLabel(e.servingLabel)} = ${g(e.amount)} ${u} · ${each == null ? "kcal not reported" : `${Math.round(each).toLocaleString("en-US")} kcal each`}`;
 }
 
 /**

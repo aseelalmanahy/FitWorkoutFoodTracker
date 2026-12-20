@@ -5,7 +5,8 @@ import { requireProfile } from "@/lib/server/profile";
 import { summarizeSessions } from "@/lib/server/stats";
 import { formatLocalDate, zonedMidnight } from "@/lib/time";
 import { formatLocalDateParam, localDayRange, parseLocalDateParam } from "@/lib/week-days";
-import { formatDuration, formatVolume } from "@/lib/units";
+import { formatVolume } from "@/lib/units";
+import { workoutTimeText } from "@/lib/workout-time";
 import { ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ChevronRight } from "@/components/icons";
 import { Page } from "@/components/page";
@@ -16,7 +17,6 @@ const PAGE = 25;
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ page?: string; gym?: string; date?: string }> }) {
   const { user, profile } = await requireProfile();
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page) || 1);
   // Multi-gym: filter by one of this person's gyms. Workouts with no gym, including all from before gyms, aren't at any.
   const gyms = await prisma.gymLocation.findMany({ where: { userId: user.id }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const gym = params.gym ? gyms.find((g) => g.id === params.gym) ?? null : null;
@@ -25,17 +25,21 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const range = day ? localDayRange(day, profile.timezone) : null;
   const dayLabel = day ? formatLocalDate(zonedMidnight(day.year, day.month, day.day, profile.timezone), profile.timezone, { weekday: "long", month: "long", day: "numeric" }) : null;
   const where = { userId: user.id, status: "COMPLETED" as const, ...(gym ? { gymLocationId: gym.id } : {}), ...(range ? { startedAt: { gte: range.start, lt: range.end } } : {}) };
+  const gymHref = (id: string | null) => {
+    const q = new URLSearchParams({ ...(id ? { gym: id } : {}), ...(day ? { date: formatLocalDateParam(day) } : {}) }).toString();
+    return q ? `/workouts/history?${q}` : "/workouts/history";
+  };
   const qs = (n: number) => `?${new URLSearchParams({ ...(gym ? { gym: gym.id } : {}), ...(day ? { date: formatLocalDateParam(day) } : {}), page: String(n) })}`;
-  const [sessions, total] = await Promise.all([
-    prisma.workoutSession.findMany({
+  // A page past the end (its last workout was deleted) is the last one there is.
+  const total = await prisma.workoutSession.count({ where });
+  const page = Math.min(Math.max(1, Math.trunc(Number(params.page)) || 1), Math.max(1, Math.ceil(total / PAGE)));
+  const sessions = await prisma.workoutSession.findMany({
       where,
       orderBy: { startedAt: "desc" },
       skip: (page - 1) * PAGE,
       take: PAGE,
       include: { gym: { select: { name: true } }, exercises: { orderBy: { position: "asc" }, include: { sets: true, exercise: { select: { name: true } } } } },
-    }),
-    prisma.workoutSession.count({ where }),
-  ]);
+  });
   const tz = profile.timezone;
 
   // Group by local month for scannability.
@@ -56,14 +60,15 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       )}
       {gyms.length > 0 && (
         <nav aria-label="Filter by gym" className="mb-4 flex flex-wrap gap-1.5" data-testid="history-gym-filter">
-          <Link href="/workouts/history" aria-current={!gym ? "page" : undefined} className={`rounded-full border px-3 py-1 text-xs ${!gym ? "border-accent bg-accent-soft font-semibold" : "border-line"}`}>All</Link>
+          <Link href={gymHref(null)} aria-current={!gym ? "page" : undefined} className={`rounded-full border px-3 py-1 text-xs ${!gym ? "border-accent bg-accent-soft font-semibold" : "border-line"}`}>All</Link>
           {gyms.map((g) => (
-            <Link key={g.id} href={`/workouts/history?gym=${g.id}`} aria-current={gym?.id === g.id ? "page" : undefined} className={`rounded-full border px-3 py-1 text-xs ${gym?.id === g.id ? "border-accent bg-accent-soft font-semibold" : "border-line"}`}>{g.name}</Link>
+            <Link key={g.id} href={gymHref(g.id)} aria-current={gym?.id === g.id ? "page" : undefined} className={`rounded-full border px-3 py-1 text-xs ${gym?.id === g.id ? "border-accent bg-accent-soft font-semibold" : "border-line"}`}>{g.name}</Link>
           ))}
         </nav>
       )}
       {total === 0 ? (
-        gym ? <EmptyState title={`No workouts at ${gym.name} yet`} body="Choose this gym in a workout and it will show up here." />
+        day ? <EmptyState title={`No workouts on ${dayLabel}${gym ? ` at ${gym.name}` : ""}`} body="Choose “Show all days” to see the others." />
+        : gym ? <EmptyState title={`No workouts at ${gym.name} yet`} body="Choose this gym in a workout and it will show up here." />
         : <EmptyState title="No workouts yet" body="Finish a workout and it will show up here." action={<ButtonLink href="/workouts">Go to workouts</ButtonLink>} />
       ) : (
         [...groups.entries()].map(([month, list]) => (
@@ -81,7 +86,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{s.name}</p>
                       <p className="truncate text-xs text-muted">{s.exercises.map((e) => e.exercise.name).join(" · ")}</p>
-                      <p className="num mt-0.5 text-xs text-muted">{sum.sets} sets · {formatVolume(sum.volumeKg, profile.unitSystem)} · {formatDuration(sum.seconds)}{s.gym && <> · {s.gym.name}</>}</p>
+                      <p className="num mt-0.5 text-xs text-muted">{sum.sets} sets · {formatVolume(sum.volumeKg, profile.unitSystem)} · {workoutTimeText(sum) ?? "no duration"}{s.gym && <> · {s.gym.name}</>}</p>
                     </div>
                     <ChevronRight width={18} height={18} className="shrink-0 text-muted" />
                   </SwipeDeleteRow>

@@ -1,0 +1,320 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>C · Fitness-first mobile (concept)</title><style>:root {
+  --bg: #f2f4f7;          /* primary background */
+  --surface: #ffffff;     /* cards */
+  --surface-2: #e6eaf0;   /* secondary background, fills */
+  --fg: #1a1f27;          /* primary text, 15.0:1 on bg */
+  --muted: #5a6474;       /* secondary text, 5.4:1 on bg, 5.0:1 on surface-2 */
+  --line: #dce1e8;        /* dividers (decorative) */
+  --line-strong: #8892a1; /* control edges, 3.2:1 on cards */
+  --accent: #4a6a90;      /* primary accent */
+  --accent-fg: #ffffff;   /* text on accent, 5.6:1 */
+  --accent-ink: #3f5f86;  /* accent as text, 6.6:1 on cards */
+  --accent-soft: #e3eaf3; /* selected and highlighted fills */
+  --accent-2: #a2714f;    /* secondary accent */
+  --accent-2-soft: #e8c9b0;
+  --up: #356e55;          /* success and Improved, 5.1:1 on its tint */
+  --down: #8a531f;        /* warning and Down, 5.3:1 on its tint */
+  --warn: #8a531f;
+  --info: #4a6a90;        /* Matched */
+  --ring: #4a6a90;        /* focus, 5.1:1 on bg */
+  --chart-1: #4a6a90;     /* main series: slate blue */
+  --chart-2: #4c7f70;     /* second series: sage teal, e.g. protein */
+  --chart-3: #a2714f;     /* third: clay */
+  --chart-4: #7e6ea6;     /* fourth: muted violet */
+  --chart-grid: #e3e7ed;
+  --shadow: 0 1px 2px rgb(26 31 39 / 0.04), 0 4px 16px rgb(26 31 39 / 0.04);
+  /* Welcome panel: deep slate in both themes. Text 12.7:1, secondary text 7.3:1. */
+  --hero: #1f2b3a;
+  --hero-fg: #eef1f5;
+  --hero-muted: #aebacb;
+  --hero-accent: #e8c9b0;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1217;
+    --surface: #161b22;
+    --surface-2: #1c222b;
+    --fg: #e9edf2;
+    --muted: #98a2b1;
+    --line: #28303b;
+    --line-strong: #647081;
+    --accent: #8daad0;
+    --accent-fg: #0f1217;
+    --accent-ink: #9db6d8;
+    --accent-soft: #1f2a3a;
+    --accent-2: #d3a285;
+    --accent-2-soft: #5e3b24;
+    --up: #7dc0a2;
+    --down: #dda56c;
+    --warn: #dda56c;
+    --info: #8daad0;
+    --ring: #8daad0;
+    --chart-1: #8daad0;
+    --chart-2: #8fc2b2;
+    --chart-3: #d3a285;
+    --chart-4: #b8aada;
+    --chart-grid: #232a34;
+    --shadow: none;
+    --hero: #18212d;
+    --hero-fg: #eef1f5;
+    --hero-muted: #aebacb;
+    --hero-accent: #e8c9b0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1217;
+  --surface: #161b22;
+  --surface-2: #1c222b;
+  --fg: #e9edf2;
+  --muted: #98a2b1;
+  --line: #28303b;
+  --line-strong: #647081;
+  --accent: #8daad0;
+  --accent-fg: #0f1217;
+  --accent-ink: #9db6d8;
+  --accent-soft: #1f2a3a;
+  --accent-2: #d3a285;
+  --accent-2-soft: #5e3b24;
+  --up: #7dc0a2;
+  --down: #dda56c;
+  --warn: #dda56c;
+  --info: #8daad0;
+  --ring: #8daad0;
+  --chart-1: #8daad0;
+  --chart-2: #8fc2b2;
+  --chart-3: #d3a285;
+  --chart-4: #b8aada;
+  --chart-grid: #232a34;
+  --shadow: none;
+  --hero: #18212d;
+  --hero-fg: #eef1f5;
+  --hero-muted: #aebacb;
+  --hero-accent: #e8c9b0;
+  color-scheme: dark;
+}
+
+
+/* Concept mockups. The colours are the app's own tokens, added in front of this by build.cjs. */
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; border: 0; background: none; }
+ul { list-style: none; padding: 0; }
+em, i { font-style: normal; }
+u { text-decoration: none; }
+h1 { font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
+h2 { font-size: 15px; font-weight: 600; }
+small { font-size: 13px; color: var(--muted); font-weight: 400; }
+svg { display: block; flex: none; }
+.chart { height: auto; }
+.chart text { font-size: 11px; fill: var(--muted); }
+.chart text.strong { fill: var(--fg); font-weight: 600; font-size: 12px; }
+.board { padding: 32px 40px 8px; }
+.board p { color: var(--muted); }
+.phones { display: flex; flex-wrap: wrap; gap: 32px; padding: 24px 40px 40px; }
+figcaption { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.phone { position: relative; width: 390px; height: 844px; overflow: hidden; background: var(--bg); outline: 1px solid var(--line-strong); display: flex; flex-direction: column; }
+.phone > .pad { flex: 1; min-height: 0; overflow: hidden; }
+.pad { padding: 24px 20px; }
+.split { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.split > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.quiet { color: var(--muted); font-size: 14px; }
+.link { color: var(--accent-ink); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.ok, .up { color: var(--up); font-weight: 600; }
+.ink { color: var(--accent-ink); font-weight: 600; }
+.eyebrow { font-size: 13px; color: var(--muted); font-weight: 600; }
+.foot { font-size: 12px; color: var(--muted); margin-top: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.center { text-align: center; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 12px; font-weight: 600; background: var(--accent); color: var(--accent-fg); white-space: nowrap; }
+.btn.big { width: 100%; min-height: 54px; font-size: 16px; border-radius: 14px; }
+.btn.soft { background: var(--accent-soft); color: var(--accent-ink); }
+.bar { background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; }
+.ring { position: relative; flex: none; }
+.ring > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; line-height: 1.1; }
+.ring span { font-size: 11px; color: var(--muted); }
+.chips { display: flex; gap: 8px; margin: 12px 0; overflow: hidden; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; background: var(--surface-2); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.chip.on { background: var(--accent); color: var(--accent-fg); }
+.field { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 14px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); font-size: 16px; }
+.field em { margin-left: auto; }
+.field.focus { color: var(--fg); border: 2px solid var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two > * { min-width: 0; }
+.nav { display: flex; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 4px 16px; }
+.nav span { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.nav b { display: grid; place-items: center; width: 48px; height: 30px; border-radius: 99px; }
+.nav .on { color: var(--fg); }
+.nav .on b { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* A */
+.dir-a .phone { background: var(--surface); }
+.dir-a .phone h1 { font-size: 30px; }
+.dir-a h1.xl { font-size: 44px; letter-spacing: -0.035em; margin: 4px 0; }
+.dir-a h1 small { font-size: 17px; letter-spacing: 0; }
+.dir-a .pad { padding: 32px 24px; }
+.dir-a .lead { color: var(--muted); margin: 6px 0 20px; }
+.rows li { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; border-top: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 1px solid var(--line); }
+.rows em { color: var(--muted); white-space: nowrap; }
+.rows em.ok { color: var(--up); }
+.rows em.ink { color: var(--accent-ink); }
+.rows small { display: block; }
+.rows.tall li { min-height: 64px; }
+.dir-a .btn.big { margin: 0 0 26px; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+.trio b { display: block; font-size: 20px; letter-spacing: -0.02em; }
+.trio span { font-size: 12px; color: var(--muted); }
+.sets { margin: 8px 0 24px; }
+.sets > div { display: flex; align-items: center; gap: 18px; padding: 14px 0; border-top: 1px solid var(--line); }
+.sets > div > span { width: 16px; color: var(--muted); }
+.sets .past svg { margin-left: auto; color: var(--up); }
+.sets .next { color: var(--muted); }
+.sets .next b { font-weight: 400; }
+.sets .now label { flex: 1; font-size: 13px; color: var(--muted); }
+.sets .now i { display: block; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; color: var(--fg); border-bottom: 2px solid var(--accent); padding-bottom: 4px; }
+.dockline { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.mealh { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 4px; }
+.mealh em { margin-left: auto; font-weight: 400; color: var(--muted); }
+.mealh i { color: var(--accent-ink); }
+.dir-a .nav .on b { background: none; }
+.dir-a .nav .on { color: var(--accent-ink); }
+
+/* B */
+.pad.tight { padding: 18px 14px; display: grid; gap: 10px; align-content: start; }
+.pad.tight h1 { font-size: 22px; }
+.pad.tight .chips { margin: 0; }
+.pad.tight .field { margin: 0; }
+.dir-b .card { border-radius: 14px; padding: 12px; }
+.dir-b .card h2 { font-size: 14px; }
+.dir-b .card em { font-size: 13px; color: var(--muted); }
+.dir-b .card em.up { color: var(--up); }
+.hero { background: var(--hero); color: var(--hero-fg); border-radius: 18px; padding: 16px; }
+.hero p, .hero span { color: var(--hero-muted); font-size: 13px; }
+.btn.heroB { background: var(--hero-accent); color: #1f2b3a; min-width: 96px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
+.kpis b { display: block; font-size: 20px; }
+.kcal { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
+.kcal .ring b { font-size: 17px; }
+.macro { flex: 1; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; font-size: 13px; }
+.tile span { font-size: 12px; color: var(--muted); display: block; }
+.tile b { display: block; font-size: 20px; letter-spacing: -0.02em; }
+.tile small { display: block; font-size: 12px; margin-bottom: 6px; }
+.mbars { display: grid; grid-template-columns: auto 1fr 22px; gap: 6px 10px; align-items: center; font-size: 13px; margin-top: 10px; }
+.mbars b { text-align: right; font-weight: 600; }
+.btn.sm { min-height: 40px; }
+.log table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 13px; margin-top: 4px; }
+.log th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: left; }
+.log td { color: var(--muted); height: 40px; }
+.log td i { display: grid; place-items: center; width: 56px; height: 36px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--fg); font-weight: 600; font-size: 16px; }
+.log td u { display: grid; place-items: center; width: 40px; height: 36px; border-radius: 9px; background: var(--surface-2); color: var(--muted); }
+.log .done td u { background: var(--accent); color: var(--accent-fg); }
+.log .done td i { border-color: transparent; }
+.list { padding: 0 12px !important; }
+.list > .split { min-height: 56px; border-top: 1px solid var(--line); }
+.list > .split:first-child { border: 0; }
+.list > .split > span { display: block; flex: 1; }
+.list small { display: block; font-size: 12px; }
+.list h2 { padding-top: 12px; }
+.meal > .split:first-child em { margin-left: auto; }
+.meal u { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); }
+.meal .item { min-height: 30px; font-size: 14px; }
+.meal .item > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weeks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.weeks div { padding: 8px 0; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.weeks span, .weeks small { display: block; font-size: 11px; color: var(--muted); }
+.weeks .done { background: var(--accent-soft); }
+.weeks .today { border: 2px solid var(--accent); }
+.heat { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 10px; }
+.heat i, .key i { border-radius: 4px; background: var(--surface-2); }
+.heat .hit, .key .hit { background: var(--chart-1); }
+.heat .miss, .key .miss { background: none; border: 2px dashed var(--line-strong); }
+.key { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; }
+.key i { display: inline-block; width: 14px; height: 14px; }
+.key i + i { margin-left: 8px; }
+
+/* C */
+.dir-c .phone .pad { padding: 18px 16px; }
+.dir-c .phone h1 { font-size: 30px; }
+.dock { padding: 10px 16px 12px; background: var(--surface); border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.dock:last-child { padding-bottom: 26px; }
+.dock .field { margin: 0; min-height: 56px; flex: 1; }
+.btn.huge { width: 100%; min-height: 60px; font-size: 18px; border-radius: 18px; }
+.pair { display: flex; gap: 10px; }
+.pair .btn.soft { width: 76px; flex: none; padding: 0; }
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin-bottom: 14px; }
+.strip span { font-size: 12px; color: var(--muted); }
+.strip b { display: grid; place-items: center; width: 42px; height: 42px; margin: 4px auto 0; border-radius: 50%; font-weight: 500; color: var(--muted); }
+.strip .has b { border: 2px solid var(--accent); color: var(--fg); }
+.strip .done b { background: var(--accent); color: var(--accent-fg); }
+.strip .today b { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.feature { background: var(--hero); color: var(--hero-fg); border-radius: 24px; padding: 20px; margin-bottom: 12px; }
+.feature p { color: var(--hero-muted); font-size: 14px; }
+.phone .feature h1, .feature h1 { font-size: 46px; letter-spacing: -0.04em; }
+.feature ul { margin-top: 16px; }
+.feature li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid rgb(255 255 255 / 0.14); }
+.feature em { color: var(--hero-muted); white-space: nowrap; }
+.feature .btn { margin-top: 14px; background: var(--hero-accent); color: #1f2b3a; }
+.quick b { font-size: 26px; letter-spacing: -0.03em; display: block; line-height: 1.1; }
+.quick span { font-size: 13px; color: var(--muted); display: block; margin-bottom: 10px; }
+.quick .btn { width: 100%; min-height: 48px; }
+.dir-c .phone h1.center { font-size: 27px; margin-top: 18px; }
+.dots { display: flex; justify-content: center; gap: 8px; margin: 14px 0; }
+.dots i { width: 34px; height: 8px; border-radius: 9px; background: var(--line); }
+.dots .f { background: var(--accent); }
+.dots .n { background: var(--accent); opacity: 0.45; }
+.same { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0 16px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); }
+.step { margin-top: 12px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 10px 12px 12px; }
+.step > span { font-size: 13px; color: var(--muted); }
+.step div { display: flex; align-items: center; justify-content: space-between; }
+.step b { font-size: 60px; line-height: 1.05; letter-spacing: -0.04em; }
+.step button { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 18px; background: var(--surface-2); }
+.rest { display: flex; align-items: center; gap: 10px; }
+.rest > span:not(.chip) { flex: 1; color: var(--muted); }
+.rest b { font-size: 20px; color: var(--fg); }
+.rest .chip { min-height: 44px; }
+.minor { font-size: 14px; color: var(--muted); min-height: 40px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.grid span { display: grid; place-items: center; min-height: 56px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; }
+.grid .on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.big-list { display: grid; gap: 8px; margin: 8px 0 14px; }
+.big-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; }
+.big-list small { display: block; }
+.big-list > div > span { min-width: 0; flex: 1; }
+.big-list u { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: var(--accent-soft); color: var(--accent-ink); }
+.big-list em { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted); padding-right: 6px; }
+.big-list em.ok { color: var(--up); }
+.big-list em.ink { color: var(--accent-ink); }
+.days > div > b { width: 44px; line-height: 1.2; }
+.days .today { border: 2px solid var(--accent); }
+.days .restday { min-height: 48px; background: none; font-weight: 400; color: var(--muted); }
+.kc { display: flex; align-items: center; gap: 20px; margin: 16px 0; }
+.kc .ring b { font-size: 28px; letter-spacing: -0.03em; }
+.kc .ring span { font-size: 13px; }
+.pills { flex: 1; display: grid; gap: 8px; }
+.pills div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; }
+.pills span { font-size: 12px; color: var(--muted); display: block; }
+.wins { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 10px; }
+.wins div { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
+.wins span { color: var(--muted); font-size: 13px; }
+.wins b { display: block; font-size: 30px; letter-spacing: -0.03em; }
+.wins em { font-size: 13px; }
+
+/* Desktop */
+.desk { width: 1280px; height: 800px; margin: 0 40px 60px; display: flex; overflow: hidden; background: var(--bg); outline: 1px solid var(--line-strong); }
+.side { width: 220px; flex: none; padding: 24px 12px; border-right: 1px solid var(--line); background: var(--surface); }
+.side h2 { padding: 0 12px 24px; overflow-wrap: anywhere; }
+.side span { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--muted); font-weight: 500; }
+.side .on { background: var(--accent-soft); color: var(--accent-ink); }
+.desk main { flex: 1; min-width: 0; overflow: hidden; }
+.deskA { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 980px; margin: 0 auto; padding: 24px; }
+.dir-a .desk { background: var(--surface); }
+.deskB { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 24px; align-items: start; }
+.deskB .hero { min-height: 150px; }
+.deskB .heat { grid-template-rows: repeat(7, 18px); }
+.deskC { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 32px; }
+</style></head><body class="dir-c"><header class="board"><h1>C · Fitness-first mobile</h1><p>A design concept with made-up data. Nothing here works, and none of it is in the app.</p></header><div class="phones"><figure><figcaption>Today</figcaption><section class="phone" id="today" aria-label="Today"><div class="pad"><div class="strip"><div class=" "><span>S</span><b>20</b></div><div class="done has"><span>M</span><b><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></b></div><div class=" "><span>T</span><b>22</b></div><div class="done has"><span>W</span><b><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></b></div><div class=" "><span>T</span><b>24</b></div><div class="today has"><span>F</span><b>25</b></div><div class=" "><span>S</span><b>26</b></div></div><div class="feature"><p>Today</p><h1>Push</h1><p>5 exercises · 15 sets · last time 58 min</p><ul><li>Barbell Bench Press<em>3 × 8–10</em></li><li>Dumbbell Incline Press<em>3 × 8–10</em></li><li>Overhead Press<em>3 × 8–10</em></li><li>and 2 more</li></ul></div><div class="two"><div class="card quick"><b>1,140*</b><span>kcal left</span><button class="btn soft"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Food</button></div><div class="card quick"><b>179.8</b><span>lb, trend</span><button class="btn soft"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Weight</button></div></div></div><div class="dock"><button class="btn huge"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg> Start Push</button></div><nav class="nav"><span class="on"><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></b>Today</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></b>Workouts</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg></b>Nutrition</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg></b>Progress</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b>Profile</span></nav></section></figure><figure><figcaption>Logger</figcaption><section class="phone" id="logger" aria-label="Logger"><div class="pad"><div class="split"><span class="chip"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg> 1 of 5</span><b class="num">12:04</b><span class="chip">Finish</span></div><h1 class="center">Barbell Bench Press</h1><p class="center quiet">Target 8–10 reps · set 2 of 3</p><div class="dots"><i class="f"></i><i class="n"></i><i></i></div><button class="same">Same as last time<b>149 lb × 10</b></button><div class="step"><span>Weight, lb</span><div><button><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><b>152</b><button><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div><div class="step"><span>Reps</span><div><button><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><b>10</b><button><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div></div><div class="dock"><div class="rest"><div class="ring" style="width:44px;height:44px"><svg width="44" height="44"><circle cx="22" cy="22" r="19.5" fill="none" stroke="var(--surface-2)" stroke-width="5"/><circle cx="22" cy="22" r="19.5" fill="none" stroke="var(--accent-2)" stroke-width="5" stroke-linecap="round" stroke-dasharray="75.9637103638012 122.52211349000193" transform="rotate(-90 22 22)"/></svg><div><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l2.5 2.5M9 2h6"/></svg></div></div><span><b class="num">0:56</b> rest left</span><span class="chip">+30 s</span><span class="chip">Skip</span></div><button class="btn huge"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> Log set 2</button><div class="split minor"><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg> Swap</span><span>Note</span><span>Full workout</span><span>Next <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></div></div></section></figure><figure><figcaption>Choose exercise</figcaption><section class="phone" id="choose-exercise" aria-label="Choose exercise"><div class="pad"><h1>Add exercise</h1><div class="grid"><span class="on">Chest</span><span class="">Back</span><span class="">Shoulders</span><span class="">Arms</span><span class="">Legs</span><span class="">Core</span></div><p class="eyebrow">Chest · in my gym</p><div class="big-list"><div><span>Cable Fly<small>Cable</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Dumbbell Bench Press<small>Dumbbell</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Incline Dumbbell Fly<small>Dumbbell</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Machine Chest Press<small>Machine</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Pec Deck Fly<small>Machine</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div></div></div><div class="dock"><div class="field"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4"/></svg> Search by name</div></div></section></figure><figure><figcaption>Week</figcaption><section class="phone" id="week" aria-label="Week"><div class="pad"><p class="eyebrow">Week 3 of 8 · Push Pull Legs</p><h1>This week</h1><div class="big-list days"><div class=" restday"><b>Sun<small>20</small></b><span>Rest</span></div><div class="done "><b>Mon<small>21</small></b><span>Pull</span><em class="ok"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> Done</em></div><div class=" restday"><b>Tue<small>22</small></b><span>Rest</span></div><div class="done "><b>Wed<small>23</small></b><span>Legs</span><em class="ok"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> Done</em></div><div class=" restday"><b>Thu<small>24</small></b><span>Rest</span></div><div class="today "><b>Fri<small>25</small></b><span>Push</span><em class="ink">Today</em></div><div class=" restday"><b>Sat<small>26</small></b><span>Rest</span></div></div></div><div class="dock"><button class="btn huge"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg> Start Push</button></div><nav class="nav"><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></b>Today</span><span class="on"><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></b>Workouts</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg></b>Nutrition</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg></b>Progress</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b>Profile</span></nav></section></figure><figure><figcaption>Nutrition</figcaption><section class="phone" id="nutrition" aria-label="Nutrition"><div class="pad"><div class="split"><span class="chip"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></span><b>Today</b><span class="chip"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></div><div class="kc"><div class="ring" style="width:150px;height:150px"><svg width="150" height="150"><circle cx="75" cy="75" r="68" fill="none" stroke="var(--surface-2)" stroke-width="14"/><circle cx="75" cy="75" r="68" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round" stroke-dasharray="213.62830044410595 427.2566008882119" transform="rotate(-90 75 75)"/></svg><div><b>1,140*</b><span>kcal left</span></div></div><div class="pills"><div><b>87 g</b><span>protein left</span></div><div><b>85 g</b><span>carbs left</span></div><div><b>52 g</b><span>fat left</span></div></div></div><p class="eyebrow">Log again</p><div class="big-list"><div><span>Greek yogurt, plain<small>Your recent food · 200 g · 146 kcal</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Rolled oats<small>Breakfast most days · 80 g · 300 kcal</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div></div><p class="eyebrow">Lunch · 609* kcal</p><div class="big-list plain"><div><span>Chicken and rice bowl<small>420 g</small></span><em>609</em></div><div><span>Bakery soup of the day<small>Calories not reported</small></span><em>—</em></div></div><p class="foot">* One food doesn't report calories, so the total may be higher.</p></div><div class="dock"><div class="pair"><button class="btn huge"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4"/></svg> Add food</button><button class="btn huge soft"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></button></div></div><nav class="nav"><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></b>Today</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></b>Workouts</span><span class="on"><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg></b>Nutrition</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg></b>Progress</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b>Profile</span></nav></section></figure><figure><figcaption>Progress</figcaption><section class="phone" id="progress" aria-label="Progress"><div class="pad"><h1>Progress</h1><div class="wins"><div><span>Bench</span><b>152 lb</b><em class="up">▲ 17 in 8 weeks</em></div><div><span>Squat</span><b>209 lb</b><em class="up">▲ 22 in 8 weeks</em></div></div><div class="card"><h2>Weight trend</h2><svg class="chart" viewBox="0 0 330 160" width="100%" role="img" aria-label="179.8"><line x1="30" x2="286" y1="127.13725490196104" y2="127.13725490196104" stroke="var(--chart-grid)"/><text x="24" y="131.13725490196106" text-anchor="end">179</text><line x1="30" x2="286" y1="78.50980392156885" y2="78.50980392156885" stroke="var(--chart-grid)"/><text x="24" y="82.50980392156885" text-anchor="end">181</text><line x1="30" x2="286" y1="29.882352941176627" y2="29.882352941176627" stroke="var(--chart-grid)"/><text x="24" y="33.88235294117663" text-anchor="end">183</text><circle cx="30" cy="17.725490196078574" r="2.6" fill="var(--line-strong)"/><circle cx="45.05882352941177" cy="8" r="2.6" fill="var(--line-strong)"/><circle cx="60.11764705882353" cy="37.176470588235745" r="2.6" fill="var(--line-strong)"/><circle cx="75.1764705882353" cy="29.882352941176627" r="2.6" fill="var(--line-strong)"/><circle cx="90.23529411764706" cy="49.33333333333379" r="2.6" fill="var(--line-strong)"/><circle cx="105.29411764705883" cy="34.74509803921558" r="2.6" fill="var(--line-strong)"/><circle cx="120.3529411764706" cy="61.49019607843184" r="2.6" fill="var(--line-strong)"/><circle cx="135.41176470588235" cy="66.3529411764708" r="2.6" fill="var(--line-strong)"/><circle cx="150.47058823529412" cy="54.19607843137274" r="2.6" fill="var(--line-strong)"/><circle cx="165.52941176470588" cy="83.37254901960779" r="2.6" fill="var(--line-strong)"/><circle cx="180.58823529411765" cy="73.64705882352989" r="2.6" fill="var(--line-strong)"/><circle cx="195.64705882352942" cy="95.52941176470584" r="2.6" fill="var(--line-strong)"/><circle cx="210.7058823529412" cy="85.80392156862794" r="2.6" fill="var(--line-strong)"/><circle cx="225.76470588235293" cy="107.6862745098039" r="2.6" fill="var(--line-strong)"/><circle cx="240.8235294117647" cy="97.960784313726" r="2.6" fill="var(--line-strong)"/><circle cx="255.88235294117646" cy="119.84313725490195" r="2.6" fill="var(--line-strong)"/><circle cx="270.94117647058823" cy="110.11764705882406" r="2.6" fill="var(--line-strong)"/><circle cx="286" cy="132" r="2.6" fill="var(--line-strong)"/><path d="M30.0 17.7L45.1 15.3L60.1 20.8L75.2 23.0L90.2 29.6L105.3 30.9L120.4 38.5L135.4 45.5L150.5 47.7L165.5 56.6L180.6 60.9L195.6 69.5L210.7 73.6L225.8 82.1L240.8 86.1L255.9 94.5L270.9 98.4L286.0 106.8" fill="none" stroke="var(--chart-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="286" cy="106.81474116570531" r="4.5" fill="var(--chart-1)" stroke="var(--surface)" stroke-width="2"/><text class="strong" x="295" y="110.81474116570531">179.8</text><text x="30" y="156" text-anchor="start">Nov 27</text><text x="286" y="156" text-anchor="end">Dec 25</text></svg></div><div class="big-list"><div><span>Push Pull Legs<small>8 of 9 scheduled workouts done</small></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div><div><span>Personal records<small>6 new in 8 weeks</small></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div></div></div><div class="dock"><button class="btn huge soft"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Log weight</button></div><nav class="nav"><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></b>Today</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></b>Workouts</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg></b>Nutrition</span><span class="on"><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg></b>Progress</span><span class=""><b><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></b>Profile</span></nav></section></figure><figure><figcaption>Food search</figcaption><section class="phone" id="food-search" aria-label="Food search"><div class="pad"><h1>Add to lunch</h1><div class="big-list"><div><span>Greek yogurt, plain<small>Your recent food · 200 g · 146 kcal</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Yogurt, Greek, nonfat<small>USDA · 100 g · 59 kcal</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Strawberry yogurt drink with live cultures<small>Scanned product · 250 ml · 180 kcal</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div><div><span>Homemade yogurt<small>Your food · 1 cup · calories not reported</small></span><u><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></u></div></div></div><div class="dock"><div class="pair"><div class="field focus"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4"/></svg> yogurt</div><button class="btn huge soft"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></button></div></div></section></figure></div><section class="desk" id="desktop" aria-label="Desktop"><aside class="side"><h2>FitWorkoutFoodTracker</h2><span class="on"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</span><span class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Workouts</span><span class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg>Nutrition</span><span class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg>Progress</span><span class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</span></aside><main><div class="deskC"><div><div class="strip"><div class=" "><span>S</span><b>20</b></div><div class="done has"><span>M</span><b><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></b></div><div class=" "><span>T</span><b>22</b></div><div class="done has"><span>W</span><b><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></b></div><div class=" "><span>T</span><b>24</b></div><div class="today has"><span>F</span><b>25</b></div><div class=" "><span>S</span><b>26</b></div></div><div class="feature"><p>Today</p><h1>Push</h1><p>5 exercises · 15 sets</p><ul><li>Barbell Bench Press<em>3 × 8–10</em></li><li>Dumbbell Incline Press<em>3 × 8–10</em></li><li>Overhead Press<em>3 × 8–10</em></li><li>Single-Arm Cable Triceps Pushdown<em>3 × 10–12</em></li><li>Dumbbell Lateral Raise<em>3 × 12–15</em></li></ul><button class="btn huge"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg> Start Push</button></div></div><div><div class="pad"><h1>Progress</h1><div class="wins"><div><span>Bench</span><b>152 lb</b><em class="up">▲ 17 in 8 weeks</em></div><div><span>Squat</span><b>209 lb</b><em class="up">▲ 22 in 8 weeks</em></div></div><div class="card"><h2>Weight trend</h2><svg class="chart" viewBox="0 0 330 160" width="100%" role="img" aria-label="179.8"><line x1="30" x2="286" y1="127.13725490196104" y2="127.13725490196104" stroke="var(--chart-grid)"/><text x="24" y="131.13725490196106" text-anchor="end">179</text><line x1="30" x2="286" y1="78.50980392156885" y2="78.50980392156885" stroke="var(--chart-grid)"/><text x="24" y="82.50980392156885" text-anchor="end">181</text><line x1="30" x2="286" y1="29.882352941176627" y2="29.882352941176627" stroke="var(--chart-grid)"/><text x="24" y="33.88235294117663" text-anchor="end">183</text><circle cx="30" cy="17.725490196078574" r="2.6" fill="var(--line-strong)"/><circle cx="45.05882352941177" cy="8" r="2.6" fill="var(--line-strong)"/><circle cx="60.11764705882353" cy="37.176470588235745" r="2.6" fill="var(--line-strong)"/><circle cx="75.1764705882353" cy="29.882352941176627" r="2.6" fill="var(--line-strong)"/><circle cx="90.23529411764706" cy="49.33333333333379" r="2.6" fill="var(--line-strong)"/><circle cx="105.29411764705883" cy="34.74509803921558" r="2.6" fill="var(--line-strong)"/><circle cx="120.3529411764706" cy="61.49019607843184" r="2.6" fill="var(--line-strong)"/><circle cx="135.41176470588235" cy="66.3529411764708" r="2.6" fill="var(--line-strong)"/><circle cx="150.47058823529412" cy="54.19607843137274" r="2.6" fill="var(--line-strong)"/><circle cx="165.52941176470588" cy="83.37254901960779" r="2.6" fill="var(--line-strong)"/><circle cx="180.58823529411765" cy="73.64705882352989" r="2.6" fill="var(--line-strong)"/><circle cx="195.64705882352942" cy="95.52941176470584" r="2.6" fill="var(--line-strong)"/><circle cx="210.7058823529412" cy="85.80392156862794" r="2.6" fill="var(--line-strong)"/><circle cx="225.76470588235293" cy="107.6862745098039" r="2.6" fill="var(--line-strong)"/><circle cx="240.8235294117647" cy="97.960784313726" r="2.6" fill="var(--line-strong)"/><circle cx="255.88235294117646" cy="119.84313725490195" r="2.6" fill="var(--line-strong)"/><circle cx="270.94117647058823" cy="110.11764705882406" r="2.6" fill="var(--line-strong)"/><circle cx="286" cy="132" r="2.6" fill="var(--line-strong)"/><path d="M30.0 17.7L45.1 15.3L60.1 20.8L75.2 23.0L90.2 29.6L105.3 30.9L120.4 38.5L135.4 45.5L150.5 47.7L165.5 56.6L180.6 60.9L195.6 69.5L210.7 73.6L225.8 82.1L240.8 86.1L255.9 94.5L270.9 98.4L286.0 106.8" fill="none" stroke="var(--chart-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="286" cy="106.81474116570531" r="4.5" fill="var(--chart-1)" stroke="var(--surface)" stroke-width="2"/><text class="strong" x="295" y="110.81474116570531">179.8</text><text x="30" y="156" text-anchor="start">Nov 27</text><text x="286" y="156" text-anchor="end">Dec 25</text></svg></div><div class="big-list"><div><span>Push Pull Legs<small>8 of 9 scheduled workouts done</small></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div><div><span>Personal records<small>6 new in 8 weeks</small></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div></div></div></div></div></main></section></body></html>

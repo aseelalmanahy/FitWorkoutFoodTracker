@@ -11,7 +11,9 @@
  * Pure: used in the browser and in tests.
  */
 import { EXERCISE_ALIASES, type ExerciseAlias } from "./exercise-aliases";
+import { targetsOf } from "./exercise-targets";
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from "./labels";
+import { MUSCLES, muscleOf, targetName, type Target } from "./muscles";
 
 /** Abbreviations in plan and gym shorthand, each word to what it stands for. */
 export const ABBREVIATIONS: Record<string, string> = {
@@ -73,6 +75,23 @@ const termIn = (word: string, text: string, inside = false) => {
   return wordIn(word, text, inside && full === undefined) || (full !== undefined && full.split(" ").every((x) => wordIn(x, text)));
 };
 
+/**
+ * Exercise Explorer: the words typed that name one of these muscles ("rear delts", "pecs", "shins"), each with the
+ * muscle's name. Every word of a muscle's name must be typed, or begun with 3 letters, so "middle" or "back" alone never
+ * finds "Middle traps" or "Lower back".
+ */
+function muscleWords(words: readonly string[], targets: readonly Target[]): Map<string, string> {
+  const out = new Map<string, string>(), begins = (w: string, t: string) => w === t || (w.length >= 3 && t.startsWith(w));
+  for (const target of targets) {
+    const { label, terms = [] } = MUSCLES[muscleOf(target)];
+    for (const name of [targetName(target), label, ...terms]) {
+      const parts = normalizeExerciseName(name).split(" ");
+      if (parts.every((p) => words.some((w) => begins(w, p)))) for (const w of words) if (!out.has(w) && parts.some((p) => begins(w, p))) out.set(w, targetName(target));
+    }
+  }
+  return out;
+}
+
 export type Searchable = { name: string; userId: string | null; primaryMuscle?: string; equipment?: string };
 export type SearchHit<T> = { exercise: T; why: string | null };
 
@@ -82,7 +101,9 @@ export type SearchHit<T> = { exercise: T; why: string | null };
  *   2. one of a built-in exercise's aliases, said as "matches “RDL”";
  *   3. every word starting a word of the name;
  *   4. every word starting a word of the name, its aliases or its muscle and equipment labels, saying which;
- *   5. the same, with words found inside the name too ("pull down" for "Lat Pulldown").
+ *      A built-in exercise's main muscles count here too ("rear delts"), by the names of muscles.ts;
+ *   5. the same, with words found inside the name too ("pull down" for "Lat Pulldown");
+ *   6. the same as 4, with the other muscles it works, said as "also works Biceps".
  * Muscle and equipment filters narrow the list first. An empty search lists everything, in the order given.
  */
 export function searchExercises<T extends Searchable>(query: string, list: readonly T[], filters: { muscle?: string; equipment?: string } = {}, aliases: readonly ExerciseAlias[] = EXERCISE_ALIASES): SearchHit<T>[] {
@@ -98,15 +119,18 @@ export function searchExercises<T extends Searchable>(query: string, list: reado
     if (alias) { ranked.push({ exercise: e, why: `matches “${alias.text}”`, rank: 1, order: alias.targets.indexOf(e.name) }); continue; }
     if (words.every((w) => termIn(w, e.name))) { ranked.push({ exercise: e, why: null, rank: 2 }); continue; }
     const labels = [...own.map((a) => a.text), ...(e.primaryMuscle ? [MUSCLE_LABELS[e.primaryMuscle] ?? ""] : []), ...(e.equipment ? [EQUIPMENT_LABELS[e.equipment] ?? ""] : [])].filter(Boolean);
-    for (const inside of [false, true]) {
-      const via = new Set<string>();
+    const muscles = targetsOf(e), main = muscleWords(words, muscles?.primary ?? []), other = muscleWords(words, muscles?.secondary ?? []);
+    for (const [inside, also] of [[false, false], [true, false], [false, true]]) {
+      const via = new Set<string>(), works = new Set<string>();
       const all = words.every((w) => {
         if (termIn(w, e.name, inside)) return true;
         const by = labels.find((l) => termIn(w, l));
-        if (by) via.add(by);
-        return by !== undefined;
+        if (by) { via.add(by); return true; }
+        if (main.has(w)) { works.add(`mainly works ${main.get(w)}`); return true; }
+        if (also && other.has(w)) { works.add(`also works ${other.get(w)}`); return true; }
+        return false;
       });
-      if (all) { ranked.push({ exercise: e, why: via.size ? `matches ${[...via].map((v) => `“${v}”`).join(", ")}` : null, rank: inside ? 4 : 3 }); break; }
+      if (all) { ranked.push({ exercise: e, why: [...(via.size ? [`matches ${[...via].map((v) => `“${v}”`).join(", ")}`] : []), ...works].join(", ") || null, rank: also ? 5 : inside ? 4 : 3 }); break; }
     }
   }
   return ranked

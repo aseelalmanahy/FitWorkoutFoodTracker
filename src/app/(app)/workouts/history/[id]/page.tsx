@@ -8,9 +8,10 @@ import { compareToPrevious, computeRecords, summarizeSets } from "@/lib/overload
 import { PrDetails, PrHelp } from "@/components/pr-details";
 import { formatLocalDate } from "@/lib/time";
 import { contextKey } from "@/lib/movement-patterns";
-import { formatDuration, formatMass, formatVolume, massUnit, toDisplayMass } from "@/lib/units";
+import { formatLoad, formatVolume, massUnit, toDisplayMass } from "@/lib/units";
 import { Card, PageHeader, Stat, cx } from "@/components/ui";
-import { exerciseProgress, planTarget, progressSummary, setsText } from "@/lib/exercise-progress";
+import { workoutTimeText } from "@/lib/workout-time";
+import { exerciseProgress, progressSummary, recordedSetsText, summaryText } from "@/lib/exercise-progress";
 import { STATUS_TONE } from "@/components/workouts/status-tone";
 import { OverloadBadge } from "@/components/overload-badge";
 import { StartWorkoutButton } from "@/components/workouts/start-workout-button";
@@ -45,7 +46,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
   }));
   const prCount = [...prsByContext.values()].reduce((n, l) => n + l.length, 0);
   // CR-0026: each exercise's status by the same rules as the workout screen and Today; Not started ones are kept.
-  const progress = new Map(session.exercises.map((e) => [e.id, exerciseProgress(e.sets, planTarget(e, session.template), e.substitutedBy.length > 0)]));
+  const progress = new Map(session.exercises.map((e) => [e.id, exerciseProgress(e.sets, e.targetSets, e.substitutedBy.length > 0)]));
   const summary = progressSummary([...progress.values()]);
 
   return (
@@ -63,36 +64,40 @@ export default async function SessionDetailPage({ params, searchParams }: { para
         </Card>
       )}
       <Card className="grid grid-cols-4 gap-2 p-4 lg:max-w-3xl">
-        <Stat label="Time" value={formatDuration(sum.seconds)} />
+        <Stat label="Time" value={workoutTimeText(sum) ?? "—"} sub={sum.untimed ? "Not recorded" : undefined} />
         <Stat label="Sets" value={sum.sets} />
         <Stat label={`Vol (${massUnit(units)})`} value={Math.round(toDisplayMass(sum.volumeKg, units)).toLocaleString()} />
         <Stat label="PRs" value={prCount} />
       </Card>
 
-      <p className="mt-3 text-sm font-semibold" data-testid="history-summary">{summary.completed} of {summary.total} exercises completed</p>
+      <p className="mt-3 text-sm font-semibold" data-testid="history-summary">{summaryText(summary)}</p>
 
       <div className="mt-3 grid gap-3 md:grid-cols-2 md:items-start">
         {session.exercises.map((e) => {
           const key = contextKey(e.exerciseId, e.gymEquipmentId);
           const p = prev.get(key);
-          const cmp = compareToPrevious(p ? summarizeSets(p.sets) : null, summarizeSets(e.sets));
-          const prs = prsByContext.get(key) ?? [];
+          // An exercise done more than once here is one performance, as in Progress: compared and its records shown once.
+          const same = session.exercises.filter((x) => x.sets.length > 0 && contextKey(x.exerciseId, x.gymEquipmentId) === key);
+          const firstTime = same.length === 0 || same[0].id === e.id;
+          const cmp = compareToPrevious(p ? summarizeSets(p.times.flat()) : null, summarizeSets(same.flatMap((x) => x.sets)));
+          const prs = firstTime ? prsByContext.get(key) ?? [] : [];
+          const compared = firstTime && same.some((x) => x.sets.some((s) => !s.isWarmup));
           const st = progress.get(e.id)!;
           let n = 0;
           return (
             <Card key={e.id} className="p-4" data-testid="history-exercise" data-status={st.status}>
               <div className="flex items-start justify-between gap-2">
-                <Link href={`/progress/${e.exerciseId}`} className="font-bold hover:underline">{e.exercise.name}</Link>
-                {st.done > 0 && <OverloadBadge status={cmp.status} />}
+                <Link href={`/progress/${e.exerciseId}${e.gymEquipmentId ? `?machine=${e.gymEquipmentId}` : ""}`} className="font-bold hover:underline">{e.exercise.name}</Link>
+                {compared && <OverloadBadge status={cmp.status} />}
               </div>
               <p className="mt-1 flex items-center gap-2">
                 <span className={cx("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS_TONE[st.status])} data-testid="history-status">{st.label}</span>
-                <span className="num text-xs text-muted" data-testid="history-sets">{setsText(st)}</span>
+                <span className="num text-xs text-muted" data-testid="history-sets">{recordedSetsText(st)}</span>
               </p>
               {e.plannedExercise && <p className="text-xs font-medium text-accent-ink" data-testid="history-swapped-in">Swapped in for {e.plannedExercise.name}</p>}
               {e.substitutedBy.length > 0 && e.sets.length > 0 && <p className="text-xs font-medium text-muted" data-testid="history-swapped-out">Swapped out partway; these sets are kept</p>}
               {e.machine?.name && <p className="text-xs text-muted" data-testid="history-machine">On {e.machine.name}: compared with this machine only</p>}
-              {st.done > 0 && <p className="mt-0.5 text-xs text-muted">{cmp.headline}{p && <> · vs {formatLocalDate(p.date, profile.timezone)}</>}</p>}
+              {compared && <p className="mt-0.5 text-xs text-muted">{cmp.headline}{p && <> · vs {formatLocalDate(p.date, profile.timezone)}</>}</p>}
               {prs.length > 0 && (
                 <PrDetails details={prs} units={units} />
               )}
@@ -100,7 +105,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
                 {e.sets.map((s) => (
                   <li key={s.id} className="num flex items-center justify-between text-sm">
                     <span className={s.isWarmup ? "text-info" : "text-muted"}>{s.isWarmup ? "Warm-up" : `Set ${++n}`}</span>
-                    <span className="font-semibold">{s.weightKg > 0 ? `${formatMass(s.weightKg, units)} × ${s.reps}` : `${s.reps} reps`}</span>
+                    <span className="font-semibold">{s.weightKg > 0 ? `${formatLoad(s.weightKg, units)} × ${s.reps}` : `${s.reps} reps`}</span>
                   </li>
                 ))}
               </ul>

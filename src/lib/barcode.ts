@@ -44,14 +44,18 @@ export function productCode(raw: string, format?: string): string | null {
 }
 
 /**
- * Camera frames: a code is accepted once the same valid value is read in two frames in a row, so a single blurred,
- * misread frame can't pick a product. Returns the accepted code, or null to keep looking.
+ * Camera frames: a code is accepted once the same valid value is read in two frames, so a single blurred, misread
+ * frame can't pick a product. A frame where nothing was found (null) doesn't count either way: on a phone a barcode
+ * at the edge of focus is found in some frames and not others, and starting over on each of those meant it could
+ * never be accepted (NUT-SCAN-2). A frame that reads something else, or a code with a wrong check digit, still starts
+ * over. Returns the accepted code, or null to keep looking.
  */
 export function createStableReader(needed = 2) {
   let last: string | null = null;
   let streak = 0;
   return (raw: string | null, format?: string): string | null => {
-    const code = raw === null ? null : productCode(raw, format);
+    if (raw === null) return null;
+    const code = productCode(raw, format);
     if (code === null) { last = null; streak = 0; return null; }
     streak = code === last ? streak + 1 : 1;
     last = code;

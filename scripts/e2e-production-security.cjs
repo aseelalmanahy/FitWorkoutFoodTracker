@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const playwright = require("playwright");
 const { PrismaClient } = require("@prisma/client");
 const { createSignedInUser, addSession } = require("./lib/test-users.cjs");
+const { trackRefreshes } = require("./lib/e2e-settled.cjs");
 const target = require("./lib/test-target-guard.cjs").requireSafeTarget();
 
 const BASE = target.baseUrl;
@@ -38,6 +39,7 @@ async function inBrowser(name) {
     document.addEventListener("securitypolicyviolation", (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI} from ${e.sourceFile}:${e.lineNumber}:${e.columnNumber}`));
   });
   const page = await ctx.newPage();
+  const settled = trackRefreshes(page);
   // Zod tries eval once in a try/catch, to see if it can compile validators, and carries on without it.
   // The policy blocks that, as it should, so it isn't a fault. The test below shows eval stays blocked.
   const zodProbe = (text) => /\beval\b/i.test(text);
@@ -73,7 +75,10 @@ async function inBrowser(name) {
   step("login works under the policy");
 
   for (const path of PAGES) {
+    // CR-0036: Add food loads the recent foods once it's open. Leaving before they arrive makes WebKit report a page error.
+    const recent = path === "/nutrition/add" ? page.waitForResponse((r) => r.url().endsWith("/api/foods/recent")) : null;
     await goto(page, `${BASE}${path}`);
+    if (recent) await (await recent).finished();
     await page.waitForFunction(() => document.readyState === "complete");
     await page.waitForTimeout(150);
     await collect();
@@ -100,6 +105,7 @@ async function inBrowser(name) {
   await page.getByText("Saved. New targets apply from today.").waitFor();
   await collect();
   step("client navigation and saving work");
+  await settled(); // CR-0036: the refresh after that save, before leaving
 
   await goto(page, `${BASE}/account`);
   const open = page.getByRole("button", { name: "Download my data" });

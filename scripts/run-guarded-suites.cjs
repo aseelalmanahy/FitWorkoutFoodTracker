@@ -148,6 +148,8 @@ const SUITES = {
   "guard-browser": () => runNode(nodeTest("test-target-guard.browser.test.cjs"), { DATABASE_URL: "" }, 300_000),
   // RC-02: no database or app; stand-in processes only.
   "server-lifecycle": () => runNode(nodeTest("server-lifecycle.test.cjs"), { DATABASE_URL: "" }, 120_000),
+  // E2E-1218-3: what the shared-catalogue cleanup may remove; no database.
+  "catalogue-cleanup": () => runNode(nodeTest("catalogue-cleanup.test.cjs"), { DATABASE_URL: "" }, 60_000),
   units: () => runNode(nodeTest("live-check.units.test.cjs"), {}, 120_000),
   "live-identity": () => withoutMarkerWrite(() => runNode(nodeTest("live-check.identity.test.cjs"), {}, 300_000)),
   "nutrition-api": () => withApp("nutrition-api", { appEnv: MANY }, ({ url, stubUrl, serverLog }) => runNode(nodeTest("nutrition-api.test.cjs"), { BASE_URL: url, FDC_BASE_URL: `${stubUrl}/fdc/v1`, SERVER_LOG_FILE: serverLog }, 300_000)),
@@ -193,8 +195,23 @@ const SUITES = {
   // Every page in three engines, under the real CSP: no violation, with a positive control. An administrator, so the review page is included.
   "csp-e2e": () => { const id = `c${require("node:crypto").randomBytes(12).toString("hex")}`; return withApp("csp-e2e", { appEnv: { ADMIN_USER_IDS: id } }, ({ url }) => runNode([script("e2e-csp.cjs")], { BASE_URL: url, CSP_ADMIN_ID: id }, 590_000)); },
   "gyms-e2e": () => withApp("gyms-e2e", {}, ({ url }) => runNode([script("e2e-gyms.cjs")], { BASE_URL: url }, 590_000)),
+  // Phase 3, step 1: the exercise picker's muscle, equipment and gym filters, by keyboard, touch and accessibility tree.
+  "exercise-explorer-e2e": () => withApp("exercise-explorer-e2e", {}, ({ url }) => runNode([script("e2e-exercise-explorer.cjs")], { BASE_URL: url, SHOTS_DIR: process.env.SHOTS_DIR || LOGS }, 590_000)),
+  // Phase 3, step 2: the Exercises page and its body map.
+  "exercises-page-e2e": () => withApp("exercises-page-e2e", {}, ({ url }) => runNode([script("e2e-exercises-page.cjs")], { BASE_URL: url, SHOTS_DIR: process.env.SHOTS_DIR || LOGS }, 590_000)),
+  // Every place an exercise is added or chosen: the body map is there, works, and the choice is saved.
+  "exercise-entry-points-e2e": () => withApp("exercise-entry-points-e2e", {}, ({ url }) => runNode([script("e2e-exercise-entry-points.cjs")], { BASE_URL: url, SHOTS_DIR: process.env.SHOTS_DIR || LOGS }, 590_000)),
   "ux-e2e": () => withApp("ux-e2e", {}, ({ url }) => runNode([script("e2e-ux.cjs")], { BASE_URL: url }, 590_000)),
+  // QA17-9: a workout keeps the number of sets it was started with, whatever happens to its plan.
+  "session-targets": () => withApp("session-targets", {}, ({ url }) => runNode(nodeTest("session-targets.test.cjs"), { BASE_URL: url }, 300_000)),
+  // BH-1219: plan saves and deletions, workout starts, program changes and account deletion take turns.
+  "plan-concurrency": () => withApp("plan-concurrency", {}, ({ url }) => runNode(nodeTest("plan-concurrency.test.cjs"), { BASE_URL: url }, 300_000)),
+  // BH-1219: the screens the bug hunt changed, at a phone's and a desktop's size.
+  "bug-hunt-e2e": () => withApp("bug-hunt-e2e", {}, ({ url }) => runNode([script("e2e-bug-hunt.cjs")], { BASE_URL: url }, 590_000)),
   "workout-sets": () => withApp("workout-sets", {}, ({ url }) => runNode(nodeTest("workout-sets.test.cjs"), { BASE_URL: url }, 300_000)),
+  // CR-0036: one workout in progress per person, under real concurrent requests; and workouts that were left open.
+  "workout-lifecycle": () => withApp("workout-lifecycle", {}, ({ url }) => runNode(nodeTest("workout-lifecycle.test.cjs"), { BASE_URL: url }, 300_000)),
+  "workout-lifecycle-e2e": () => withApp("workout-lifecycle-e2e", {}, ({ url }) => runNode([script("e2e-workout-lifecycle.cjs")], { BASE_URL: url, SHOTS_DIR: LOGS }, 590_000)),
   "readiness-performance": () => withApp("readiness-performance", {}, ({ url }) => runNode(nodeTest("readiness-performance.test.cjs"), { BASE_URL: url }, 300_000)),
   "readiness-e2e": () => withApp("readiness-e2e", {}, ({ url }) => runNode([script("e2e-readiness.cjs")], { BASE_URL: url, SHOTS_DIR: LOGS }, 590_000)),
   "account-data-e2e": () => withApp("account-data-e2e", {}, ({ url }) => runNode([script("e2e-account-data.cjs")], { BASE_URL: url }, 590_000)),
@@ -262,6 +279,28 @@ async function removeSuiteAccounts(before, since) {
   } finally { await db.$disconnect(); }
 }
 
+// E2E-1218-3: suites that make shared-catalogue foods of their own (no owner, so account cleanup can't reach them).
+// Each suite removes its own in an after() hook. Here, after the suite, whatever happened to it (passed, failed, timed
+// out or killed): the gate fails the suite if the shared catalogue grew, which means its own cleanup left something;
+// then the backstop removes only rows matching that suite's signature, made since it started. Nothing older is touched.
+const CATALOGUE = require("./lib/catalogue-cleanup.cjs");
+async function withDb(fn) {
+  const { PrismaClient } = require("@prisma/client");
+  const db = new PrismaClient({ datasources: { db: { url: DB } } });
+  try { return await fn(db); } finally { await db.$disconnect(); }
+}
+const testAccountEmail = (email) => TEST_ADDRESS.test(email) && !KEEP_EMAILS.has(email.toLowerCase()) && !NEVER_REMOVED.test(email);
+async function catalogueCheck(name, before, since) {
+  return withDb(async (db) => {
+    const left = await CATALOGUE.sharedCatalogueCounts(db);
+    const grew = left.foods > before.foods || left.servings > before.servings;
+    const where = { ...CATALOGUE.SIGNATURES[name], createdAt: { gte: new Date(since - 60_000) } };
+    const { removed, kept } = await CATALOGUE.removeRunFoods(db, { where, isRunUser: testAccountEmail });
+    const after = await CATALOGUE.sharedCatalogueCounts(db);
+    return { before, left, after, grew, removed, kept };
+  });
+}
+
 (async () => {
   const asked = process.argv.slice(2);
   const unknown = asked.filter((n) => !SUITES[n]);
@@ -280,6 +319,7 @@ async function removeSuiteAccounts(before, since) {
     // RC-08: each suite's guard proxy traces its connections to this run's log folder (no headers or bodies).
     process.env.FIT_GUARD_PROXY_TRACE = path.join(LOGS, `${name}.proxy.jsonl`);
     const before = await accountIds();
+    const catalogueBefore = CATALOGUE.SIGNATURES[name] ? await withDb(CATALOGUE.sharedCatalogueCounts) : null;
     try { ok = report(name, await SUITES[name](), Date.now() - t0) && ok; } catch (e) {
       ok = false;
       console.log(`FAIL  ${name.padEnd(24)} ${scrub(e.message).slice(0, 240)}`);
@@ -290,6 +330,18 @@ async function removeSuiteAccounts(before, since) {
         fs.appendFileSync(path.join(LOGS, "cleanup.log"), `${name}: removed ${c.removed} test account(s) and ${c.links} sign-up link(s); kept ${c.kept}
 `);
       } catch (e) { ok = false; console.log(`FAIL  ${name.padEnd(24)} cleanup: ${scrub(e.message).slice(0, 200)}`); }
+      if (catalogueBefore) {
+        try {
+          const c = await catalogueCheck(name, catalogueBefore, t0);
+          const kept = c.kept.length ? `, kept ${c.kept.length} logged by others` : "";
+          const line = `shared catalogue ${c.before.foods} foods/${c.before.servings} servings before, ${c.left.foods}/${c.left.servings} after the suite, ${c.after.foods}/${c.after.servings} after the backstop (backstop removed ${c.removed.length}${kept})`;
+          fs.appendFileSync(path.join(LOGS, "cleanup.log"), `${name}: ${line}\n`);
+          if (c.grew) {
+            ok = false;
+            console.log(`FAIL  ${name.padEnd(24)} catalogue: its own cleanup left shared foods behind; ${line}`);
+          } else console.log(`      ${name}: ${line}`);
+        } catch (e) { ok = false; console.log(`FAIL  ${name.padEnd(24)} catalogue: ${scrub(e.message).slice(0, 200)}`); }
+      }
     }
   }
   console.log(`FOOD_RESOLVER_V2: ${RESOLVER_V2.FOOD_RESOLVER_V2 === "1" ? "on for every app" : "off except where a suite sets it"}`);

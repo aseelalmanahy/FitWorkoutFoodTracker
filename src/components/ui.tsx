@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BackLink } from "./back-link";
 import type { ComponentProps, ReactNode } from "react";
+import { ChevronRight, SearchIcon } from "./icons";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -74,8 +75,9 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
-const inputBase =
-  "w-full rounded-xl border border-line-strong bg-surface-2 px-3.5 text-[15px] text-fg placeholder:text-muted focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+const inputShape =
+  "w-full rounded-xl border px-3.5 text-[15px] text-fg placeholder:text-muted focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+const inputBase = `${inputShape} border-line-strong bg-surface-2`;
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cx(inputBase, "h-11", className)} {...props} />;
@@ -83,6 +85,52 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
 export function Select({ className, ...props }: ComponentProps<"select">) {
   return <select className={cx(inputBase, "h-11 appearance-none", className)} {...props} />;
 }
+
+/*
+ * Phase 4's shared parts. The Exercises page and the exercise picker use them first; each other screen moves to them in
+ * its own approved stage, so nothing above changes how those screens look now.
+ */
+
+/** A search field, with the icon that says so. */
+export function SearchInput({ className, ...props }: ComponentProps<"input">) {
+  return (
+    <span className="relative block">
+      <SearchIcon width={20} height={20} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+      <input className={cx(inputShape, "h-12 border-line-strong bg-surface pl-11", className)} {...props} />
+    </span>
+  );
+}
+
+/** A menu that looks like one. `active`: it's set to something, shown by its border and weight as well as its colour. */
+export function MenuSelect({ active = false, className, ...props }: ComponentProps<"select"> & { active?: boolean }) {
+  return (
+    <span className="relative block">
+      <select className={cx(inputShape, "h-11 appearance-none truncate pr-9", active ? "border-accent bg-accent-soft font-semibold" : "border-line-strong bg-surface", className)} {...props} />
+      <ChevronRight width={18} height={18} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rotate-90 text-muted" />
+    </span>
+  );
+}
+
+/** A row in a list: at least 56px high, a line between rows instead of a card for each. Used on the <li> and its button. */
+export const LIST_ITEM = "mx-1 border-b border-line last:border-b-0";
+export const LIST_ROW = "flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2";
+/** A heading over part of a list: sentence case, in the text colour. */
+export const LIST_HEADING = "px-3 pt-4 pb-1 text-[15px] font-semibold text-fg";
+
+/** Loading: grey rows where the list will be, and the words for a screen reader. */
+export function LoadingRows({ label, rows = 6 }: { label: string; rows?: number }) {
+  return (
+    <div role="status">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} aria-hidden className="mx-3 flex h-14 animate-pulse flex-col justify-center gap-2 border-b border-line last:border-b-0 motion-reduce:animate-none">
+          <span className="h-3.5 w-2/5 rounded bg-surface-2" /><span className="h-3 w-1/4 rounded bg-surface-2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cx(inputBase, "min-h-20 py-2.5", className)} {...props} />;
 }

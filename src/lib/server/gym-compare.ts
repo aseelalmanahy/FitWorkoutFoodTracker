@@ -17,10 +17,18 @@ export async function exerciseAtGyms(userId: string, exerciseId: string): Promis
       sets: { orderBy: { setNumber: "asc" }, select: { setNumber: true, reps: true, weightKg: true, isWarmup: true } },
     },
   });
-  return rows.flatMap((r) => (r.session.gym ? [{
+  const sides = rows.flatMap((r) => (r.session.gym ? [{
     sessionId: r.session.id, date: r.session.startedAt, gymId: r.session.gym.id, gymName: r.session.gym.name,
     machine: r.machine?.name ? { id: r.machine.id, name: r.machine.name } : null, equipment: r.exercise.equipment, sets: r.sets,
   }] : []));
+  // The exercise twice in one workout, on the same equipment, is one performance, as in Progress.
+  const out: CmpSide[] = [];
+  for (const s of sides) {
+    const same = out.find((x) => x.sessionId === s.sessionId && (x.machine?.id ?? null) === (s.machine?.id ?? null));
+    if (same) same.sets = [...same.sets, ...s.sets];
+    else out.push(s);
+  }
+  return out;
 }
 
 /** How many gyms the exercise was done at, for showing the Compare gyms link only when there are two or more. */

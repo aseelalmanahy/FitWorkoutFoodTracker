@@ -51,10 +51,15 @@ export default async function ScanLabelPage({ searchParams }: { searchParams: Pr
 
   // Without `correct`, this is the plain scan it has always been: nothing below applies.
   if (sp.correct === undefined) {
+    // From Add food, the day and meal it was opened for are kept. Opened by itself, it has neither, as before.
+    const { profile } = await requireProfile();
+    const today = localToday(profile.timezone);
+    const destination = typeof sp.date === "string" && isIsoDate(sp.date) && sp.date <= addDays(today, 1) && typeof sp.meal === "string" && (MEAL_TYPES as readonly string[]).includes(sp.meal)
+      ? { date: sp.date, meal: sp.meal as MealType } : null;
     return (
       <>
-        <PageHeader title="Scan a label" subtitle="The app reads what's printed. You check every value." back="/nutrition" />
-        <LabelScanner processing={labelProcessing()} />
+        <PageHeader title="Scan a label" subtitle="The app reads what's printed. You check every value." back={destination ? `/nutrition/add?${new URLSearchParams(destination)}` : "/nutrition"} />
+        <LabelScanner processing={labelProcessing()} destination={destination} />
       </>
     );
   }

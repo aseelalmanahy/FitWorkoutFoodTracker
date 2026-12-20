@@ -16,8 +16,42 @@ const NO_ANSWER = "Couldn't reach the server. Check your connection and try agai
 /** Long enough for a save that has to refresh a food from its source first. */
 export const SAVE_TIMEOUT_MS = 30_000;
 
+/**
+ * CR-0036: finishing a workout, then asking whether it was, so the screen is usable again within half a minute whatever
+ * happens. The first is longer than the server waits for a workout another request holds.
+ */
+export const FINISH_TIMEOUT_MS = 20_000;
+export const CHECK_TIMEOUT_MS = 10_000;
+
 /** For every sign-in, sign-up and password call. */
 export const AUTH_TIMEOUT_MS = 15_000;
+
+const FIELD_LABELS: Record<string, string> = {
+  weightKg: "Weight", currentWeightKg: "Current weight", goalWeightKg: "Goal weight", heightCm: "Height", birthDate: "Date of birth", mealType: "Meal",
+  perServing: "Nutrition values", servingAmount: "Serving size", servingLabel: "Serving name", servingsPerContainer: "Servings per container", restSeconds: "Rest",
+  proteinG: "Protein", fatG: "Fat", kcal: "Calories", unitSystem: "Units", timezone: "Time zone", workoutDaysPerWeek: "Workout days", templateIds: "Workouts", q: "Search",
+};
+const fieldLabel = (key: string) => FIELD_LABELS[key] ?? (key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, (c) => ` ${c.toLowerCase()}`));
+
+/**
+ * A field's problem in words. A message written for people is shown as it is, and the validator's own ("Too big:
+ * expected number to be <=1000") as what it means. No limit is named, as limits are in stored units, not the person's.
+ */
+export function fieldMessage(key: string, message: string): string {
+  const label = fieldLabel(key);
+  const size = /^Too (big|small)(?:: expected (string|array))?/.exec(message);
+  if (size) return `${label} is too ${size[2] === "string" ? (size[1] === "big" ? "long" : "short") : size[2] === "array" ? (size[1] === "big" ? "long" : "short") : size[1] === "big" ? "high" : "low"}.`;
+  if (/^Invalid\b/.test(message)) return `${label} isn't valid. Check it and try again.`;
+  return /^Required$/i.test(message) ? `${label} is required.` : message;
+}
+
+/** Ends a request, and the reading of its answer, after this long. Older Safari has no AbortSignal.timeout. */
+function deadline(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
 
 export async function api<T = unknown>(method: string, url: string, body?: unknown, options: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
@@ -31,8 +65,7 @@ export async function api<T = unknown>(method: string, url: string, body?: unkno
       headers: Object.keys(headers).length ? headers : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: "same-origin",
-      // Older Safari lacks this. A save there just has no client deadline, and the browser's own applies.
-      ...(options.timeoutMs && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
+      ...(options.timeoutMs ? { signal: deadline(options.timeoutMs) } : {}),
     });
   } catch {
     throw new ApiError(0, NO_ANSWER);
@@ -42,7 +75,7 @@ export async function api<T = unknown>(method: string, url: string, body?: unkno
   if (!res.ok) {
     const fieldErrors = data?.details?.fieldErrors as Record<string, string[]> | undefined;
     const first = fieldErrors && Object.entries(fieldErrors).find(([, v]) => v?.length);
-    const msg = first ? `${first[0]}: ${first[1][0]}` : data?.error ?? `Request failed (${res.status})`;
+    const msg = first ? fieldMessage(first[0], first[1][0]) : data?.error ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, msg, data?.details);
   }
   // Every route answers with JSON, so a success with a cut-off body says nothing about the outcome.

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cx } from "@/components/ui";
+import { E1RM_MAX_REPS } from "@/lib/overload";
 
 export interface ChartPoint {
   date: string; // ISO
@@ -53,7 +54,7 @@ export function ExerciseChart({ data, unit, bodyweight }: { data: ChartPoint[]; 
         </ResponsiveContainer>
       </div>
       {metric === "e1rm" && (
-        <p className="mt-2 text-xs text-muted">Estimated with the Epley formula from sets of 12 reps or fewer. It is a prediction, not a tested max.</p>
+        <p className="mt-2 text-xs text-muted">Estimated with the Epley formula from sets of {E1RM_MAX_REPS} reps or fewer. It is a prediction, not a tested max.</p>
       )}
     </div>
   );

@@ -30,6 +30,15 @@ export function expandUpcE(code: string): string | null {
   return `${body}${c}`;
 }
 
+/** The UPC-E codes that expand to this UPC-A (none for most): what a small package prints for the same product. */
+export function compressToUpcE(upcA: string): string[] {
+  const m = /^([01])(\d{5})(\d{5})(\d)$/.exec(upcA);
+  if (!m) return [];
+  const [, n, maker, item, c] = m;
+  return [`${maker.slice(0, 2)}${item.slice(2)}${maker[2]}`, `${maker.slice(0, 3)}${item.slice(3)}3`, `${maker.slice(0, 4)}${item[4]}4`, `${maker}${item[4]}`]
+    .map((six) => `${n}${six}${c}`).filter((code, i, all) => all.indexOf(code) === i && expandUpcE(code) === upcA);
+}
+
 const KINDS: Record<number, GtinKind> = { 8: "GTIN-8", 12: "UPC-A", 13: "EAN-13", 14: "GTIN-14" };
 
 /** The check digit for the digits before it (GS1 mod-10). */
@@ -57,6 +66,19 @@ export function checkGtin(input: string): GtinCheck {
 }
 
 /**
+ * An 8-digit code starting with 0 or 1 can be a valid EAN-8 and a valid UPC-E at once (their check digits agree for
+ * about half of such codes, e.g. 01234565). `checkGtin` calls it GTIN-8; this is its UPC-E reading, as a 14-digit GTIN,
+ * when that reading is valid too. Null otherwise. Without it, such a UPC-E was never matched to its UPC-A / EAN-13 form.
+ */
+export function upcEReading(code: string): string | null {
+  const upcA = code.length === 8 ? expandUpcE(code) : null;
+  return upcA && gtinCheckDigit(upcA.slice(0, -1)) === Number(upcA.at(-1)) ? upcA.padStart(14, "0") : null;
+}
+
+/** The 12-, 13- and 14-digit forms of a 14-digit GTIN that the leading zeros allow. */
+const longForms = (gtin14: string) => [12, 13, 14].flatMap((length) => (gtin14.startsWith("0".repeat(14 - length)) ? [gtin14.slice(14 - length)] : []));
+
+/**
  * The forms a valid GTIN is stored under by the sources this app reads: as given, and as UPC-A / EAN-13 when the
  * leading zeros allow it (Open Food Facts keys US products by their 13-digit form, packages print 12). Nothing for an
  * invalid code.
@@ -65,19 +87,26 @@ export function gtinForms(input: string): string[] {
   const c = checkGtin(input);
   if (!c.valid) return [];
   const forms = new Set([c.code]);
-  if (c.kind === "GTIN-8") return [...forms]; // its own numbering space: never the same product as a longer code
-  // UPC-E: the printed 8 digits, plus its UPC-A, EAN-13 and GTIN-14 forms.
-  for (const length of [12, 13, 14]) {
-    const extra = 14 - length;
-    if (c.gtin14.slice(0, extra) === "0".repeat(extra)) forms.add(c.gtin14.slice(extra));
+  if (c.kind === "GTIN-8") {
+    // Its own numbering space, never the same product as a longer code, unless it also reads as a valid UPC-E: then the
+    // UPC-E's longer forms are looked up too (both readings; the record found says which product it is).
+    const upcE = upcEReading(c.code);
+    if (upcE) for (const f of longForms(upcE)) forms.add(f);
+    return [...forms];
   }
+  // UPC-E: the printed 8 digits, plus its UPC-A, EAN-13 and GTIN-14 forms.
+  for (const f of longForms(c.gtin14)) forms.add(f);
   return [...forms];
 }
 
 /** Two codes name the same retail product. */
 export const sameGtin = (a: string, b: string) => {
   const x = checkGtin(a), y = checkGtin(b);
-  return x.valid && y.valid && (x.kind === "GTIN-8") === (y.kind === "GTIN-8") && x.gtin14 === y.gtin14;
+  if (!x.valid || !y.valid) return false;
+  if ((x.kind === "GTIN-8") === (y.kind === "GTIN-8")) return x.gtin14 === y.gtin14;
+  // One is a GTIN-8: the same product only through its UPC-E reading.
+  const [short, long] = x.kind === "GTIN-8" ? [x, y] : [y, x];
+  return upcEReading(short.code) === long.gtin14;
 };
 
 /** A person's own code for a custom food: 6 to 14 digits, no check digit required (the existing rule). */

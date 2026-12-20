@@ -164,3 +164,9 @@ describe("CR-0018 (product review): what's offered and linked", () => {
     for (const forged of ["Correction:USDA:abc", "Correction:OPEN_FOOD_FACTS:123<script>", "correction:USDA:1", "Custom", "", null]) expect(correctionOf(forged)).toBeNull();
   });
 });
+
+describe("BH-1219: an amount agrees with its total", () => {
+  it.each([[0.25, 60, "0.25 × 1 cup (240 g) = 60 g"], [1.25, 300, "1.25 × 1 cup (240 g) = 300 g"], [0.04, 9.6, "0.04 × 1 cup (240 g) = 9.6 g"]])("%d servings", (quantity, amount, text) => {
+    expect(entryAmountText({ basisUnit: "G", per100: { kcal: 100, protein: 1, carbs: 1, fat: 1, fiber: null }, servingLabel: "1 cup (240 g)", servingAmount: 240, quantity, amount })).toContain(text);
+  });
+});

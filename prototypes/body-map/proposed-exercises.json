@@ -1,0 +1,3452 @@
+[
+  {
+    "name": "Barbell Shrug",
+    "aliases": [
+      "BB Shrug"
+    ],
+    "group": "BACK",
+    "equipment": "BARBELL",
+    "equipmentDetail": null,
+    "pattern": "new:shrug",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "trapezius:upper"
+      ],
+      "secondary": [
+        "forearm_flexors"
+      ]
+    },
+    "instructions": [
+      "Stand tall and hold the bar in front of your thighs.",
+      "Lift both shoulders straight up towards your ears.",
+      "Pause for a moment at the top.",
+      "Lower slowly until your shoulders are fully down."
+    ],
+    "mistakes": [
+      "Rolling the shoulders in circles",
+      "Bending the elbows to lift the bar",
+      "Bouncing the weight with the knees"
+    ],
+    "safety": [
+      "Use a load you can lower under control.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Dumbbell Shrug"
+    ],
+    "sources": [
+      {
+        "title": "Surface electromyographic analysis of exercises for the trapezius and serratus anterior muscles (Ekstrom, 2003)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/12774999/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The library has no shrug, and no exercise that mainly trains the upper traps."
+  },
+  {
+    "name": "Dumbbell Shrug",
+    "aliases": [
+      "DB Shrug"
+    ],
+    "group": "BACK",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:shrug",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "trapezius:upper"
+      ],
+      "secondary": [
+        "forearm_flexors"
+      ]
+    },
+    "instructions": [
+      "Stand tall with a dumbbell at each side.",
+      "Lift your shoulders straight up as high as you can.",
+      "Hold the top for a moment.",
+      "Lower slowly to the start."
+    ],
+    "mistakes": [
+      "Pushing the head forward",
+      "Using half the range because the load is too heavy"
+    ],
+    "safety": [
+      "Keep your neck relaxed and look ahead.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Barbell Shrug"
+    ],
+    "sources": [
+      {
+        "title": "Surface electromyographic analysis of exercises for the trapezius and serratus anterior muscles (Ekstrom, 2003)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/12774999/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "No shrug exists. Different equipment from the barbell shrug."
+  },
+  {
+    "name": "Prone Dumbbell Y Raise",
+    "aliases": [
+      "Incline Dumbbell Y Raise",
+      "Prone Y Raise"
+    ],
+    "group": "BACK",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "trapezius:lower"
+      ],
+      "secondary": [
+        "deltoid_posterior",
+        "rotator_cuff"
+      ]
+    },
+    "instructions": [
+      "Lie face down on a low incline bench with light dumbbells hanging down.",
+      "Point your thumbs up.",
+      "Raise your arms up and out so your body makes a Y shape.",
+      "Stop in line with your body, then lower slowly."
+    ],
+    "mistakes": [
+      "Shrugging towards the ears",
+      "Swinging the weights up",
+      "Going too heavy"
+    ],
+    "safety": [
+      "Start very light.",
+      "Stay in a range that is comfortable for your shoulders."
+    ],
+    "alternatives": [
+      "Rear Delt Fly",
+      "Reverse Pec Deck",
+      "Face Pull"
+    ],
+    "sources": [
+      {
+        "title": "Surface electromyographic analysis of exercises for the trapezius and serratus anterior muscles (Ekstrom, 2003)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/12774999/"
+      },
+      {
+        "title": "Integrating shoulder and core exercises when rehabilitating athletes performing overhead activities (Brumitt, 2009)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953337/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The arms go overhead in line with the lower trap fibres. Rear delt flies go straight out to the side."
+  },
+  {
+    "name": "Chest-Supported Dumbbell Row",
+    "aliases": [
+      "Incline Dumbbell Row",
+      "Incline Bench Dumbbell Row"
+    ],
+    "group": "BACK",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "horizontal_pull",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "latissimus_dorsi",
+        "trapezius:middle"
+      ],
+      "secondary": [
+        "rhomboids",
+        "deltoid_posterior",
+        "deltoid_lateral",
+        "biceps_brachii",
+        "brachialis"
+      ]
+    },
+    "instructions": [
+      "Lie with your chest on an incline bench, a dumbbell in each hand.",
+      "Let your arms hang straight down.",
+      "Pull your elbows up and back.",
+      "Squeeze your shoulder blades, then lower slowly."
+    ],
+    "mistakes": [
+      "Lifting the chest off the bench",
+      "Jerking the weight up",
+      "Shrugging while pulling"
+    ],
+    "safety": [
+      "Set the bench firmly before you lie down.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Chest-Supported Row",
+      "One-Arm Dumbbell Row",
+      "Seated Cable Row",
+      "Inverted Row"
+    ],
+    "sources": [
+      {
+        "title": "ACE ProSource: Dynamite Delts: ACE Research Identifies Top Shoulder Exercises",
+        "url": "https://www.acefitness.org/continuing-education/prosource/september-2014/4972/dynamite-delts-ace-research-identifies-top-shoulder-exercises/"
+      },
+      {
+        "title": "Integrating shoulder and core exercises when rehabilitating athletes performing overhead activities (Brumitt, 2009)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953337/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The existing Chest-Supported Row is a machine. This one uses two dumbbells and a bench."
+  },
+  {
+    "name": "Barbell Upright Row",
+    "aliases": [
+      "BB Upright Row"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "BARBELL",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "deltoid_lateral",
+        "trapezius:upper"
+      ],
+      "secondary": [
+        "deltoid_anterior",
+        "deltoid_posterior",
+        "biceps_brachii"
+      ]
+    },
+    "instructions": [
+      "Stand with the bar at your thighs, hands at least shoulder width apart.",
+      "Pull the bar up close to your body, elbows leading.",
+      "Stop when your elbows reach shoulder height or lower.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Using a very narrow grip",
+      "Pulling the elbows far above the shoulders",
+      "Leaning back to lift"
+    ],
+    "safety": [
+      "Use a shorter range, or another exercise, if your shoulders feel pinched.",
+      "Start light."
+    ],
+    "alternatives": [
+      "Dumbbell Lateral Raise",
+      "Cable Lateral Raise",
+      "Barbell Shrug"
+    ],
+    "sources": [
+      {
+        "title": "Effect of grip width on electromyographic activity during the upright row (McAllister, 2013)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/22362088/"
+      },
+      {
+        "title": "ACE ProSource: Dynamite Delts: ACE Research Identifies Top Shoulder Exercises",
+        "url": "https://www.acefitness.org/continuing-education/prosource/september-2014/4972/dynamite-delts-ace-research-identifies-top-shoulder-exercises/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "A vertical pull along the body that no built-in has. Evidence is mixed: one ACE study found it weak for the delts."
+  },
+  {
+    "name": "Cable External Rotation",
+    "aliases": [
+      "Standing Cable External Rotation"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "CABLE",
+    "equipmentDetail": null,
+    "pattern": "new:shoulder_external_rotation",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rotator_cuff"
+      ],
+      "secondary": [
+        "deltoid_posterior"
+      ]
+    },
+    "instructions": [
+      "Set the pulley at elbow height and stand side-on to it.",
+      "Hold the handle with the far hand, elbow bent and tucked to your side.",
+      "Turn your forearm outwards away from the machine.",
+      "Return slowly across your body."
+    ],
+    "mistakes": [
+      "Letting the elbow drift away from the side",
+      "Turning the whole body",
+      "Using too much weight"
+    ],
+    "safety": [
+      "Use a light load and slow reps.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Side-Lying Dumbbell External Rotation",
+      "Face Pull"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic analysis of the rotator cuff and deltoid musculature during common shoulder external rotation exercises (Reinold, 2004)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/15296366/"
+      },
+      {
+        "title": "Electromyographic Analysis of the Shoulder Girdle Musculature During External Rotation Exercises (Alizadehkhaiyat, 2015)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26740950/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "Nothing in the library trains shoulder rotation."
+  },
+  {
+    "name": "Side-Lying Dumbbell External Rotation",
+    "aliases": [
+      "Side-Lying External Rotation"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:shoulder_external_rotation",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rotator_cuff"
+      ],
+      "secondary": [
+        "deltoid_posterior",
+        "trapezius:middle"
+      ]
+    },
+    "instructions": [
+      "Lie on your side with a light dumbbell in your top hand.",
+      "Bend that elbow to a right angle and rest it on your side.",
+      "Turn your forearm up towards the ceiling.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Lifting the elbow off the body",
+      "Rolling the body backwards",
+      "Rushing the lowering"
+    ],
+    "safety": [
+      "Start with a very light dumbbell.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Cable External Rotation",
+      "Face Pull"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic analysis of the rotator cuff and deltoid musculature during common shoulder external rotation exercises (Reinold, 2004)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/15296366/"
+      },
+      {
+        "title": "Electromyographic Analysis of the Shoulder Girdle Musculature During External Rotation Exercises (Alizadehkhaiyat, 2015)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26740950/"
+      },
+      {
+        "title": "Integrating shoulder and core exercises when rehabilitating athletes performing overhead activities (Brumitt, 2009)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953337/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "Nothing in the library trains shoulder rotation. Different equipment and position from the cable version."
+  },
+  {
+    "name": "Cable Internal Rotation",
+    "aliases": [
+      "Standing Cable Internal Rotation"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "CABLE",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rotator_cuff"
+      ],
+      "secondary": [
+        "pectoralis_major",
+        "latissimus_dorsi"
+      ]
+    },
+    "instructions": [
+      "Set the pulley at elbow height and stand side-on to it.",
+      "Hold the handle with the near hand, elbow bent and tucked to your side.",
+      "Turn your forearm inwards across your belly.",
+      "Return slowly."
+    ],
+    "mistakes": [
+      "Pulling with the chest and shoulder instead of turning the arm",
+      "Letting the elbow swing forward"
+    ],
+    "safety": [
+      "Keep the load light and the end range comfortable.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Cable External Rotation"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic analysis of shoulder girdle muscles during common internal rotation exercises (Alizadehkhaiyat, 2015)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26491615/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The opposite rotation to external rotation, so it balances that exercise and has no true stand-in. The study covers standing internal rotation; its summary gives no figure for this arm position."
+  },
+  {
+    "name": "Dumbbell Scaption Raise",
+    "aliases": [
+      "Full Can Raise",
+      "Scaption"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "lateral_raise",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "deltoid_lateral",
+        "rotator_cuff"
+      ],
+      "secondary": [
+        "deltoid_anterior",
+        "serratus_anterior",
+        "trapezius:upper"
+      ]
+    },
+    "instructions": [
+      "Stand with light dumbbells at your sides, thumbs up.",
+      "Raise your arms halfway between the front and the side.",
+      "Stop at about shoulder height.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Turning the thumbs down",
+      "Swinging the body",
+      "Shrugging at the start"
+    ],
+    "safety": [
+      "Keep your thumbs up and the load light.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Dumbbell Lateral Raise",
+      "Cable Lateral Raise",
+      "Dumbbell Front Raise"
+    ],
+    "sources": [
+      {
+        "title": "Integrating shoulder and core exercises when rehabilitating athletes performing overhead activities (Brumitt, 2009)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953337/"
+      },
+      {
+        "title": "Serratus anterior muscle activity during selected rehabilitation exercises (Decker, 1999)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/10569366/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "needs-decision",
+    "reason": "Blocked by the variant rule: it could be read as an angle variant of the lateral raise. It trains the supraspinatus, so the owner should choose between a record and an alias."
+  },
+  {
+    "name": "Push-Up Plus",
+    "aliases": [
+      "Scapular Push-Up Plus"
+    ],
+    "group": "CHEST",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "new:scapular_protraction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "serratus_anterior",
+        "pectoralis_major"
+      ],
+      "secondary": [
+        "triceps_brachii",
+        "deltoid_anterior"
+      ]
+    },
+    "instructions": [
+      "Start in a push-up position with your body in a straight line.",
+      "Do a normal push-up.",
+      "At the top, push the floor away so your shoulder blades spread apart.",
+      "Let them come back together, then start the next rep."
+    ],
+    "mistakes": [
+      "Skipping the extra push at the top",
+      "Letting the hips sag",
+      "Rounding only the neck"
+    ],
+    "safety": [
+      "Do it on your knees if you lose the straight line.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Lying Dumbbell Serratus Punch",
+      "Push-Up"
+    ],
+    "sources": [
+      {
+        "title": "Relative balance of serratus anterior and upper trapezius muscle activity during push-up exercises (Ludewig, 2004)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/14977678/"
+      },
+      {
+        "title": "Serratus anterior muscle activity during selected rehabilitation exercises (Decker, 1999)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/10569366/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The added shoulder-blade push is the trained movement, and a push-up doesn't ask for it. The library has nothing aimed at the serratus."
+  },
+  {
+    "name": "Lying Dumbbell Serratus Punch",
+    "aliases": [
+      "Serratus Punch",
+      "Supine Serratus Punch"
+    ],
+    "group": "CHEST",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:scapular_protraction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "serratus_anterior"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Lie on your back holding dumbbells above your chest, arms straight.",
+      "Push the weights a few centimetres closer to the ceiling without bending your elbows.",
+      "Let your shoulder blades sink back to the bench or floor.",
+      "Repeat slowly."
+    ],
+    "mistakes": [
+      "Bending the elbows, which makes it a press",
+      "Moving too fast for such a short range"
+    ],
+    "safety": [
+      "Keep a firm grip with your thumbs around the handles.",
+      "Choose a load you can hold steady above you."
+    ],
+    "alternatives": [
+      "Push-Up Plus"
+    ],
+    "sources": [
+      {
+        "title": "Serratus anterior or pectoralis minor: Which muscle has the upper hand during protraction exercises? (Castelein, 2016)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26749459/"
+      },
+      {
+        "title": "Serratus anterior muscle activity during selected rehabilitation exercises (Decker, 1999)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/10569366/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The elbows stay straight and only the shoulder blades move, so it isn't a press."
+  },
+  {
+    "name": "Decline Dumbbell Fly",
+    "aliases": [
+      "Decline Dumbbell Chest Fly"
+    ],
+    "group": "CHEST",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "chest_fly",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "pectoralis_major:lower"
+      ],
+      "secondary": [
+        "deltoid_anterior"
+      ]
+    },
+    "instructions": [
+      "Lie on a slightly declined bench with your feet secured.",
+      "Hold the dumbbells above your chest, elbows slightly bent.",
+      "Open your arms wide until you feel a light stretch.",
+      "Bring them back together in the same arc."
+    ],
+    "mistakes": [
+      "Going too deep at the bottom",
+      "Straightening and bending the elbows like a press",
+      "Using too much decline"
+    ],
+    "safety": [
+      "Have someone hand you the dumbbells if they are heavy.",
+      "Sit up slowly afterwards."
+    ],
+    "alternatives": [
+      "Cable Fly",
+      "Pec Deck Fly",
+      "Dumbbell Chest Fly"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic activity of the pectoralis major in bench press variants: systematic review (Applied Sciences, 2023)",
+        "url": "https://www.mdpi.com/2076-3417/13/8/5203"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Flat and incline dumbbell flies are separate built-ins, and this completes the set. The lower lean is inferred from decline presses, not from a fly study."
+  },
+  {
+    "name": "Decline Machine Chest Press",
+    "aliases": [
+      "Machine Decline Press"
+    ],
+    "group": "CHEST",
+    "equipment": "MACHINE",
+    "equipmentDetail": null,
+    "pattern": "horizontal_press",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "pectoralis_major:lower"
+      ],
+      "secondary": [
+        "deltoid_anterior",
+        "triceps_brachii"
+      ]
+    },
+    "instructions": [
+      "Set the seat so the handles line up with your lower chest.",
+      "Keep your back against the pad.",
+      "Press the handles away and slightly down.",
+      "Return slowly until you feel a light stretch."
+    ],
+    "mistakes": [
+      "Setting the seat too low",
+      "Locking the elbows hard",
+      "Letting the weight stack slam"
+    ],
+    "safety": [
+      "Check the seat and pins before you start.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Decline Barbell Bench Press",
+      "Decline Dumbbell Press",
+      "Machine Chest Press"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic activity of the pectoralis major in bench press variants: systematic review (Applied Sciences, 2023)",
+        "url": "https://www.mdpi.com/2076-3417/13/8/5203"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Flat and incline machines exist, but no decline one. The source covers decline bench presses, not machines."
+  },
+  {
+    "name": "Machine Lateral Raise",
+    "aliases": [
+      "Lateral Raise Machine"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "MACHINE",
+    "equipmentDetail": null,
+    "pattern": "lateral_raise",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "deltoid_lateral"
+      ],
+      "secondary": [
+        "trapezius:upper",
+        "deltoid_anterior"
+      ]
+    },
+    "instructions": [
+      "Sit with your arms against the pads, elbows bent.",
+      "Raise your arms out to the sides, leading with the elbows.",
+      "Stop at about shoulder height.",
+      "Lower slowly without resting the stack."
+    ],
+    "mistakes": [
+      "Shrugging the weight up",
+      "Pushing with the hands",
+      "Dropping the weight"
+    ],
+    "safety": [
+      "Line your shoulders up with the machine's pivot.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Dumbbell Lateral Raise",
+      "Cable Lateral Raise"
+    ],
+    "sources": [
+      {
+        "title": "Dumbbell versus cable lateral raises for lateral deltoid hypertrophy: an experimental study (Larsen, 2025)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12277279/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Dumbbell and cable versions exist; a machine is a third kind of equipment. The cited trial tested dumbbells and cables."
+  },
+  {
+    "name": "Zottman Curl",
+    "aliases": [
+      "Dumbbell Zottman Curl"
+    ],
+    "group": "BICEPS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "elbow_flexion",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "biceps_brachii"
+      ],
+      "secondary": [
+        "brachioradialis",
+        "brachialis",
+        "forearm_extensors"
+      ]
+    },
+    "instructions": [
+      "Hold dumbbells at your sides with your palms forward.",
+      "Curl them up.",
+      "At the top, turn your palms to face down.",
+      "Lower slowly with palms down, then turn them back."
+    ],
+    "mistakes": [
+      "Turning the hands too early",
+      "Dropping the weight on the way down",
+      "Swinging the elbows"
+    ],
+    "safety": [
+      "Use less weight than for a normal curl.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Dumbbell Curl",
+      "Hammer Curl",
+      "Reverse Curl"
+    ],
+    "sources": [
+      {
+        "title": "Biceps Brachii and Brachioradialis Excitation in Biceps Curl Exercise: Different Handgrips, Different Synergy (Coratella, 2023)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/36976950/"
+      },
+      {
+        "title": "Differences in electromyographic activity of biceps brachii and brachioradialis while performing three variants of curl (Marcolin, 2018)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6047503/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The grip turns within each rep: palms up to lift, palms down to lower. That is a different movement, not a fixed grip variant. The sources cover its two halves, not the whole."
+  },
+  {
+    "name": "Cable Reverse Curl",
+    "aliases": [
+      "Reverse Grip Cable Curl"
+    ],
+    "group": "FOREARMS",
+    "equipment": "CABLE",
+    "equipmentDetail": null,
+    "pattern": "elbow_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "brachioradialis",
+        "brachialis"
+      ],
+      "secondary": [
+        "biceps_brachii",
+        "forearm_extensors"
+      ]
+    },
+    "instructions": [
+      "Attach a straight bar to a low pulley and hold it palms down.",
+      "Keep your elbows at your sides.",
+      "Curl the bar up without bending your wrists.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Letting the wrists bend back",
+      "Moving the elbows forward",
+      "Leaning back"
+    ],
+    "safety": [
+      "Use an EZ attachment if a straight bar bothers your wrists.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Reverse Curl",
+      "Cable Rope Hammer Curl",
+      "Hammer Curl"
+    ],
+    "sources": [
+      {
+        "title": "Biceps Brachii and Brachioradialis Excitation in Biceps Curl Exercise: Different Handgrips, Different Synergy (Coratella, 2023)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/36976950/"
+      },
+      {
+        "title": "Differences in electromyographic activity of biceps brachii and brachioradialis while performing three variants of curl (Marcolin, 2018)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6047503/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The existing Reverse Curl uses a barbell. A palms-down grip lowers biceps activity, but studies disagree on whether it raises the brachioradialis."
+  },
+  {
+    "name": "Wrist Roller",
+    "aliases": [
+      "Forearm Roller"
+    ],
+    "group": "FOREARMS",
+    "equipment": "OTHER",
+    "equipmentDetail": "a wrist roller",
+    "pattern": null,
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "forearm_flexors",
+        "forearm_extensors"
+      ],
+      "secondary": [
+        "brachioradialis"
+      ]
+    },
+    "instructions": [
+      "Hold the roller in front of you with the weight hanging down.",
+      "Turn it with one hand after the other to wind the cord up.",
+      "Wind it down again slowly.",
+      "Count one full trip up and down as one rep."
+    ],
+    "mistakes": [
+      "Letting the weight drop",
+      "Raising the shoulders",
+      "Counting each hand turn as a rep"
+    ],
+    "safety": [
+      "Keep your feet clear of the hanging weight.",
+      "Rest your forearms on a rack if your shoulders tire first."
+    ],
+    "alternatives": [
+      "Wrist Curl",
+      "Reverse Wrist Curl"
+    ],
+    "sources": [
+      {
+        "title": "Wikipedia: Wrist roller",
+        "url": "https://en.wikipedia.org/wiki/Wrist_roller"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The only candidate that trains both sides of the forearm in one lift. The source is weak: an encyclopedia article, as no study was found."
+  },
+  {
+    "name": "Dumbbell Wrist Curl",
+    "aliases": [
+      "DB Wrist Curl"
+    ],
+    "group": "FOREARMS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:wrist_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "forearm_flexors"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Sit and rest your forearms on your thighs, palms up.",
+      "Let your wrists bend back over your knees.",
+      "Curl the dumbbells up with your wrists only.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Lifting the forearms off the thighs",
+      "Bending the elbows",
+      "Using fast, short reps"
+    ],
+    "safety": [
+      "Start light, because the wrist is a small joint.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Wrist Curl"
+    ],
+    "sources": [
+      {
+        "title": "Effect of 12 weeks of wrist and forearm training on high school baseball players (Szymanski, 2004)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/15320673/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The existing Wrist Curl uses a barbell. With this one, the pattern has two members."
+  },
+  {
+    "name": "Dumbbell Reverse Wrist Curl",
+    "aliases": [
+      "DB Reverse Wrist Curl"
+    ],
+    "group": "FOREARMS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:wrist_extension",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "forearm_extensors"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Sit and rest your forearms on your thighs, palms down.",
+      "Let your hands hang over your knees.",
+      "Lift the backs of your hands towards you.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Going as heavy as a palms-up wrist curl",
+      "Lifting the forearms"
+    ],
+    "safety": [
+      "Use a light load.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Reverse Wrist Curl"
+    ],
+    "sources": [
+      {
+        "title": "Effect of 12 weeks of wrist and forearm training on high school baseball players (Szymanski, 2004)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/15320673/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The existing Reverse Wrist Curl uses a barbell. With this one, the pattern has two members."
+  },
+  {
+    "name": "Dead Hang",
+    "aliases": [
+      "Bar Hang",
+      "Passive Hang"
+    ],
+    "group": "FOREARMS",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "forearm_flexors"
+      ],
+      "secondary": [
+        "latissimus_dorsi"
+      ]
+    },
+    "instructions": [
+      "Hold a pull-up bar with both hands, thumbs around it.",
+      "Step off and hang with straight arms.",
+      "Keep breathing and hold for the planned time.",
+      "Step down; don't drop."
+    ],
+    "mistakes": [
+      "Letting go without a step under you",
+      "Holding your breath"
+    ],
+    "safety": [
+      "Use a box to get on and off.",
+      "Stop before your grip fails."
+    ],
+    "alternatives": [
+      "Wrist Curl",
+      "Wrist Roller"
+    ],
+    "sources": [
+      {
+        "title": "Exploring forearm muscle coordination and training applications of various grip positions during maximal isometric finger dead-hangs in rock climbers (Ferrer-Uris, 2023)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10249616/"
+      },
+      {
+        "title": "Stronger by Science: grip training",
+        "url": "https://www.strongerbyscience.com/grip/"
+      }
+    ],
+    "measure": "time",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "needs-decision",
+    "reason": "Not a duplicate: the library has no grip exercise. Blocked because it is measured in seconds. The evidence is from climbers hanging from finger holds."
+  },
+  {
+    "name": "Plate Pinch Hold",
+    "aliases": [
+      "Plate Pinch"
+    ],
+    "group": "FOREARMS",
+    "equipment": "OTHER",
+    "equipmentDetail": "weight plates",
+    "pattern": null,
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "forearm_flexors"
+      ],
+      "secondary": [
+        "forearm_extensors"
+      ]
+    },
+    "instructions": [
+      "Stand next to a smooth plate set on its edge.",
+      "Grip it between your thumb and fingers.",
+      "Lift it just off the floor and hold.",
+      "Put it down before it slips."
+    ],
+    "mistakes": [
+      "Hooking the fingers through a hole",
+      "Holding until it falls"
+    ],
+    "safety": [
+      "Keep your feet out from under the plate.",
+      "Start with a light plate."
+    ],
+    "alternatives": [
+      "Wrist Roller",
+      "Wrist Curl"
+    ],
+    "sources": [
+      {
+        "title": "Stronger by Science: grip training",
+        "url": "https://www.strongerbyscience.com/grip/"
+      }
+    ],
+    "measure": "time",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "needs-decision",
+    "reason": "A thumb and finger pinch, unlike any bar hold. Blocked because it is measured in seconds. The source is a coaching article."
+  },
+  {
+    "name": "Farmer's Carry",
+    "aliases": [
+      "Farmer's Walk",
+      "Farmer Walk"
+    ],
+    "group": "FULL_BODY",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:loaded_carry",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "forearm_flexors",
+        "erector_spinae"
+      ],
+      "secondary": [
+        "trapezius:upper",
+        "obliques",
+        "rectus_abdominis"
+      ]
+    },
+    "instructions": [
+      "Stand between two dumbbells and lift them with a flat back.",
+      "Stand tall with your arms at your sides.",
+      "Walk with short, steady steps.",
+      "Stop, then set the weights down with control."
+    ],
+    "mistakes": [
+      "Leaning forward",
+      "Taking long, fast steps",
+      "Letting the weights swing"
+    ],
+    "safety": [
+      "Clear your path first.",
+      "Put the weights down before your grip gives out."
+    ],
+    "alternatives": [
+      "Dumbbell Shrug",
+      "Suitcase Carry"
+    ],
+    "sources": [
+      {
+        "title": "The Quantification of Muscle Activation During the Loaded Carry Movement Pattern (Ellestad, 2024)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11042841/"
+      },
+      {
+        "title": "NSCA Coach: Increase Hip and Trunk Stability with Loaded Carries for Injury Prevention, Rehabilitation, and Performance",
+        "url": "https://www.nsca.com/education/articles/nsca-coach/increase-hip-and-trunk-stability-with-loaded-carries/"
+      }
+    ],
+    "measure": "distance",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "needs-decision",
+    "reason": "Not a duplicate: no carry exists. Blocked because it is measured in distance or time."
+  },
+  {
+    "name": "Suitcase Carry",
+    "aliases": [
+      "One-Sided Farmer's Carry"
+    ],
+    "group": "CORE",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "new:loaded_carry",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "obliques",
+        "erector_spinae"
+      ],
+      "secondary": [
+        "forearm_flexors",
+        "rectus_abdominis",
+        "gluteus_medius_minimus"
+      ]
+    },
+    "instructions": [
+      "Hold one dumbbell at your side like a suitcase.",
+      "Stand tall with level shoulders.",
+      "Walk slowly without leaning to either side.",
+      "Turn around, swap hands and repeat."
+    ],
+    "mistakes": [
+      "Leaning away from the weight",
+      "Hiking one shoulder up",
+      "Walking too fast"
+    ],
+    "safety": [
+      "Start light enough to stay upright.",
+      "Clear your path first."
+    ],
+    "alternatives": [
+      "Farmer's Carry",
+      "Pallof Press",
+      "Dumbbell Side Bend"
+    ],
+    "sources": [
+      {
+        "title": "The Quantification of Muscle Activation During the Loaded Carry Movement Pattern (Ellestad, 2024)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11042841/"
+      },
+      {
+        "title": "NSCA Coach: Increase Hip and Trunk Stability with Loaded Carries for Injury Prevention, Rehabilitation, and Performance",
+        "url": "https://www.nsca.com/education/articles/nsca-coach/increase-hip-and-trunk-stability-with-loaded-carries/"
+      }
+    ],
+    "measure": "distance",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "needs-decision",
+    "reason": "One-sided, so the trunk resists side bending, unlike the two-handed carry. Blocked because it is measured in distance or time."
+  },
+  {
+    "name": "Back Extension",
+    "aliases": [
+      "Hyperextension",
+      "45-Degree Back Extension",
+      "Roman Chair Back Extension"
+    ],
+    "group": "BACK",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": "a back extension bench",
+    "pattern": "new:back_extension",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "erector_spinae",
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "hamstrings"
+      ]
+    },
+    "instructions": [
+      "Set the pad just below your hip crease and hook your feet in.",
+      "Cross your arms on your chest.",
+      "Lower your upper body with a straight back.",
+      "Lift until your body is in one line."
+    ],
+    "mistakes": [
+      "Arching hard past straight",
+      "Swinging up",
+      "Setting the pad too high"
+    ],
+    "safety": [
+      "Move slowly and stop in a straight line.",
+      "Hold a plate only once bodyweight is easy."
+    ],
+    "alternatives": [
+      "Machine Back Extension",
+      "Prone Back Extension",
+      "Reverse Hyperextension",
+      "Good Morning"
+    ],
+    "sources": [
+      {
+        "title": "Comparison of Muscle Activity in Three Single-Joint, Hip Extension Exercises in Resistance-Trained Women (Andersen, 2021)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8057707/"
+      },
+      {
+        "title": "Electromyographical Differences Between the Hyperextension and Reverse-Hyperextension (Cuthbert, 2021)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/34027916/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "No back extension exists, and the lower back is only trained through deadlifts and hinges."
+  },
+  {
+    "name": "Machine Back Extension",
+    "aliases": [
+      "Seated Back Extension Machine"
+    ],
+    "group": "BACK",
+    "equipment": "MACHINE",
+    "equipmentDetail": null,
+    "pattern": "new:back_extension",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "erector_spinae"
+      ],
+      "secondary": [
+        "gluteus_maximus",
+        "hamstrings"
+      ]
+    },
+    "instructions": [
+      "Sit with the pad across your upper back.",
+      "Fix your feet and brace your middle.",
+      "Push back until you are just past upright.",
+      "Return slowly."
+    ],
+    "mistakes": [
+      "Throwing your weight back",
+      "Using too large a range",
+      "Letting the stack slam"
+    ],
+    "safety": [
+      "Set the range stop if the machine has one.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Back Extension",
+      "Prone Back Extension"
+    ],
+    "sources": [
+      {
+        "title": "Comparison of Muscle Activity in Three Single-Joint, Hip Extension Exercises in Resistance-Trained Women (Andersen, 2021)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8057707/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "A seated stack machine. It worked the glutes and hamstrings less than the bench version in the cited study."
+  },
+  {
+    "name": "Prone Back Extension",
+    "aliases": [
+      "Superman",
+      "Floor Back Extension"
+    ],
+    "group": "BACK",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "new:back_extension",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "erector_spinae"
+      ],
+      "secondary": [
+        "gluteus_maximus",
+        "hamstrings"
+      ]
+    },
+    "instructions": [
+      "Lie face down with your arms by your sides or ahead of you.",
+      "Lift your chest, and your legs if you like, a little off the floor.",
+      "Pause for a moment.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Lifting as high as possible",
+      "Throwing the head back",
+      "Rushing"
+    ],
+    "safety": [
+      "Keep the lift small and comfortable.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Back Extension",
+      "Machine Back Extension",
+      "Bird Dog"
+    ],
+    "sources": [
+      {
+        "title": "Core Muscle Activity During Physical Fitness Exercises: A Systematic Review (Oliva-Lozano, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7345922/"
+      },
+      {
+        "title": "Neuromuscular Evaluation of Trunk-Training Exercises (Konrad, 2001)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC155519/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "A floor exercise that needs no bench. The bench version bends at the hip with the feet fixed."
+  },
+  {
+    "name": "Reverse Hyperextension",
+    "aliases": [
+      "Reverse Hyper"
+    ],
+    "group": "GLUTES",
+    "equipment": "MACHINE",
+    "equipmentDetail": "a reverse hyperextension machine",
+    "pattern": "new:back_extension",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "gluteus_maximus",
+        "hamstrings"
+      ],
+      "secondary": [
+        "erector_spinae"
+      ]
+    },
+    "instructions": [
+      "Lie face down on the pad with your hips at its edge.",
+      "Hold the handles.",
+      "Lift your legs behind you until they are in line with your body.",
+      "Lower them slowly."
+    ],
+    "mistakes": [
+      "Swinging the legs",
+      "Over-arching the lower back at the top"
+    ],
+    "safety": [
+      "Control the swing on the way down.",
+      "Start with no added load."
+    ],
+    "alternatives": [
+      "Back Extension",
+      "Cable Pull-Through",
+      "Hip Thrust"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographical Differences Between the Hyperextension and Reverse-Hyperextension (Cuthbert, 2021)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/34027916/"
+      },
+      {
+        "title": "Biomechanical Comparison of the Reverse Hyperextension Machine and the Hyperextension Exercise (Lawrence, 2019)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/30946266/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "The trunk stays still and the legs move, the reverse of a back extension. Two studies disagree on which of the two works the glutes more."
+  },
+  {
+    "name": "Cable Hip Flexion",
+    "aliases": [
+      "Standing Cable Hip Flexion",
+      "Cable Knee Raise"
+    ],
+    "group": "OTHER",
+    "equipment": "CABLE",
+    "equipmentDetail": null,
+    "pattern": "new:hip_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "rectus_abdominis"
+      ]
+    },
+    "instructions": [
+      "Fix an ankle strap to a low pulley and stand facing away from it.",
+      "Hold on to something steady.",
+      "Lift your knee up and forward to about hip height.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Leaning back to lift",
+      "Swinging the leg",
+      "Turning the hips"
+    ],
+    "safety": [
+      "Hold a stable support throughout.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Hanging Knee Raise",
+      "Captain's Chair Knee Raise",
+      "Band Hip Flexion"
+    ],
+    "sources": [
+      {
+        "title": "Hip Flexor Muscle Activation During Common Rehabilitation and Strength Exercises (Juan, 2024)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11546833/"
+      },
+      {
+        "title": "Large strengthening effect of a hip-flexor training programme: a randomized controlled trial (Thorborg, 2016)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/25796586/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "Only leg raises load the hip flexors today, and those are filed as abdominal exercises. The sources cover standing hip flexion and band training, not the cable itself."
+  },
+  {
+    "name": "Band Hip Flexion",
+    "aliases": [
+      "Banded Hip Flexion",
+      "Band Psoas March"
+    ],
+    "group": "OTHER",
+    "equipment": "BAND",
+    "equipmentDetail": null,
+    "pattern": "new:hip_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "rectus_abdominis"
+      ]
+    },
+    "instructions": [
+      "Fix a band low behind you and loop it round one ankle or foot.",
+      "Stand tall and hold a support.",
+      "Lift your knee to about hip height.",
+      "Return slowly."
+    ],
+    "mistakes": [
+      "Letting the band snap the leg back",
+      "Leaning back"
+    ],
+    "safety": [
+      "Check the band for tears and that the anchor holds.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Cable Hip Flexion",
+      "Hanging Knee Raise"
+    ],
+    "sources": [
+      {
+        "title": "Large strengthening effect of a hip-flexor training programme: a randomized controlled trial (Thorborg, 2016)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/25796586/"
+      },
+      {
+        "title": "Hip Flexor Muscle Activation During Common Rehabilitation and Strength Exercises (Juan, 2024)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11546833/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "needs-decision",
+    "reason": "A trial supports band training for hip flexor strength. Blocked because a band has no honest load in kg."
+  },
+  {
+    "name": "Hanging Knee Raise",
+    "aliases": [
+      "Hanging Knee Tuck"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "trunk_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rectus_abdominis",
+        "hip_flexors"
+      ],
+      "secondary": [
+        "obliques",
+        "forearm_flexors"
+      ]
+    },
+    "instructions": [
+      "Hang from a bar with straight arms.",
+      "Bend your knees and lift them towards your chest.",
+      "Curl your hips up a little at the top.",
+      "Lower slowly without swinging."
+    ],
+    "mistakes": [
+      "Swinging to get the knees up",
+      "Only lifting the thighs",
+      "Dropping the legs"
+    ],
+    "safety": [
+      "Use a box to reach the bar.",
+      "Stop before your grip fails."
+    ],
+    "alternatives": [
+      "Hanging Leg Raise",
+      "Lying Leg Raise",
+      "Reverse Crunch"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic analysis of traditional and nontraditional abdominal exercises: implications for rehabilitation and training (Escamilla, 2006)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/16649890/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The knees stay bent, so it is clearly easier than the straight-leg built-in, and mixing the two would blur one history."
+  },
+  {
+    "name": "Captain's Chair Knee Raise",
+    "aliases": [
+      "Vertical Knee Raise",
+      "Roman Chair Knee Raise"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": "a captain's chair",
+    "pattern": "trunk_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rectus_abdominis",
+        "obliques"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ]
+    },
+    "instructions": [
+      "Rest your forearms on the pads with your back against the rest.",
+      "Let your legs hang.",
+      "Lift your knees towards your chest.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Swinging the legs",
+      "Arching off the back pad",
+      "Shrugging into the shoulders"
+    ],
+    "safety": [
+      "Step on and off with care.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Hanging Knee Raise",
+      "Hanging Leg Raise",
+      "Bicycle Crunch"
+    ],
+    "sources": [
+      {
+        "title": "American Council on Exercise (ACE)-sponsored Study Reveals Best and Worst Abdominal Exercises",
+        "url": "https://www.acefitness.org/about-ace/press-room/press-releases/246/american-council-on-exercise-ace-sponsored-study"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Different equipment from hanging: the forearms carry the body, so grip isn't the limit."
+  },
+  {
+    "name": "Crunch",
+    "aliases": [
+      "Abdominal Crunch",
+      "Floor Crunch",
+      "Ab Crunch"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "trunk_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rectus_abdominis"
+      ],
+      "secondary": [
+        "obliques"
+      ]
+    },
+    "instructions": [
+      "Lie on your back with your knees bent.",
+      "Place your hands lightly by your ears or on your chest.",
+      "Curl your shoulder blades off the floor.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Pulling on the neck",
+      "Sitting all the way up",
+      "Rushing the reps"
+    ],
+    "safety": [
+      "Keep your neck relaxed.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Cable Crunch",
+      "Decline Crunch",
+      "Reverse Crunch"
+    ],
+    "sources": [
+      {
+        "title": "Core muscle activation during Swiss ball and traditional abdominal exercises (Escamilla, 2010)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/20436242/"
+      },
+      {
+        "title": "An electromyographic analysis of commercial and common abdominal exercises: implications for rehabilitation and training (Escamilla, 2006)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/16494072/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The basic floor crunch is missing. Only cable, decline, reverse and bicycle versions exist."
+  },
+  {
+    "name": "Sit-Up",
+    "aliases": [
+      "Bent-Knee Sit-Up"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "trunk_flexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "rectus_abdominis",
+        "hip_flexors"
+      ],
+      "secondary": [
+        "obliques"
+      ]
+    },
+    "instructions": [
+      "Lie on your back with your knees bent and feet flat.",
+      "Curl up and keep going until you are sitting.",
+      "Keep your arms across your chest.",
+      "Roll back down slowly."
+    ],
+    "mistakes": [
+      "Throwing the arms forward",
+      "Pulling on the neck",
+      "Dropping back down"
+    ],
+    "safety": [
+      "Choose a crunch instead if your lower back is uncomfortable.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Crunch",
+      "Decline Crunch",
+      "Lying Leg Raise"
+    ],
+    "sources": [
+      {
+        "title": "Core muscle activation during Swiss ball and traditional abdominal exercises (Escamilla, 2010)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/20436242/"
+      },
+      {
+        "title": "An electromyographic analysis of commercial and common abdominal exercises: implications for rehabilitation and training (Escamilla, 2006)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/16494072/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "The hips bend all the way up, which a crunch doesn't do, and the hip flexors work harder."
+  },
+  {
+    "name": "Tibialis Raise",
+    "aliases": [
+      "Tib Raise",
+      "Wall Tibialis Raise"
+    ],
+    "group": "CALVES",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "new:ankle_dorsiflexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "tibialis_anterior"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Lean your back on a wall with your feet a step in front.",
+      "Keep your legs straight and heels down.",
+      "Pull your toes up towards your shins.",
+      "Lower them slowly."
+    ],
+    "mistakes": [
+      "Bending the knees",
+      "Only curling the toes",
+      "Dropping the feet"
+    ],
+    "safety": [
+      "Use a non-slip floor.",
+      "Move your feet closer to the wall to make it easier."
+    ],
+    "alternatives": [
+      "Tib Bar Raise"
+    ],
+    "sources": [
+      {
+        "title": "Hinge Health: How to Do Tibialis Raises",
+        "url": "https://www.hingehealth.com/gb/en/resources/articles/tibialis-raises/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "No built-in trains the front of the shin."
+  },
+  {
+    "name": "Tib Bar Raise",
+    "aliases": [
+      "Tibialis Bar Raise"
+    ],
+    "group": "CALVES",
+    "equipment": "OTHER",
+    "equipmentDetail": "a tib bar",
+    "pattern": "new:ankle_dorsiflexion",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "tibialis_anterior"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Sit on a bench and slide your feet into the bar.",
+      "Let your toes point down.",
+      "Pull your toes up towards your shins.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Swinging the bar",
+      "Cutting the bottom of the range short"
+    ],
+    "safety": [
+      "Lock the plate with a collar.",
+      "Start with a very small plate."
+    ],
+    "alternatives": [
+      "Tibialis Raise"
+    ],
+    "sources": [
+      {
+        "title": "StrengthLog: How to Train Your Tibialis Anterior: Exercises and Workout",
+        "url": "https://www.strengthlog.com/tibialis-anterior-exercises-workout/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "The loaded version, with its own equipment, so progress can be logged in kg. Few gyms have one, and the source is a coaching article."
+  },
+  {
+    "name": "Dumbbell Seated Calf Raise",
+    "aliases": [
+      "DB Seated Calf Raise"
+    ],
+    "group": "CALVES",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "calf_raise",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "soleus"
+      ],
+      "secondary": [
+        "gastrocnemius"
+      ]
+    },
+    "instructions": [
+      "Sit on a bench with the balls of your feet on a low step.",
+      "Rest the dumbbells on your thighs near your knees.",
+      "Push up onto your toes.",
+      "Lower your heels slowly below the step."
+    ],
+    "mistakes": [
+      "Bouncing at the bottom",
+      "Helping with the hands",
+      "Using a short range"
+    ],
+    "safety": [
+      "Put a towel under the dumbbells if they dig in.",
+      "Keep the step from sliding."
+    ],
+    "alternatives": [
+      "Seated Calf Raise",
+      "Standing Calf Raise",
+      "Dumbbell Standing Calf Raise"
+    ],
+    "sources": [
+      {
+        "title": "Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training (Kinoshita, 2023)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10753835/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The existing seated calf raise is a machine. This gives a soleus-leaning option without one. The cited trial used machines."
+  },
+  {
+    "name": "Bodyweight Standing Calf Raise",
+    "aliases": [
+      "Bodyweight Calf Raise",
+      "Heel Raise"
+    ],
+    "group": "CALVES",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "calf_raise",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "gastrocnemius",
+        "soleus"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Stand with the balls of your feet on a step and hold a support.",
+      "Let your heels drop a little.",
+      "Push up onto your toes.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Bouncing",
+      "Bending the knees to help",
+      "Rolling onto the outer toes"
+    ],
+    "safety": [
+      "Hold a wall or rail for balance.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Dumbbell Standing Calf Raise",
+      "Single-Leg Standing Calf Raise",
+      "Standing Calf Raise"
+    ],
+    "sources": [
+      {
+        "title": "Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training (Kinoshita, 2023)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10753835/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "All existing calf raises are machine or dumbbell records. This needs no equipment. The cited trial used machines."
+  },
+  {
+    "name": "Copenhagen Adduction",
+    "aliases": [
+      "Copenhagen Adductor Exercise",
+      "Copenhagen Side Plank Raise"
+    ],
+    "group": "OTHER",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "new:hip_adduction",
+    "difficulty": "advanced",
+    "targets": {
+      "primary": [
+        "hip_adductors"
+      ],
+      "secondary": [
+        "obliques",
+        "gluteus_medius_minimus"
+      ]
+    },
+    "instructions": [
+      "Lie on your side with your top leg on a bench and your forearm on the floor.",
+      "Lift your hips so your body is straight.",
+      "Bring your lower leg up to meet the bench.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Letting the hips sag",
+      "Starting with the ankle on the bench too early",
+      "Dropping the lower leg"
+    ],
+    "safety": [
+      "Start with your knee, not your ankle, on the bench.",
+      "Build up slowly, as it can make the inner thighs very sore."
+    ],
+    "alternatives": [
+      "Cable Hip Adduction",
+      "Machine Hip Adduction",
+      "Side-Lying Hip Adduction"
+    ],
+    "sources": [
+      {
+        "title": "EMG evaluation of hip adduction exercises for soccer players: implications for exercise selection in prevention and treatment of groin injuries (Serner, 2014)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/23511698/"
+      },
+      {
+        "title": "The Neuromuscular Effects of the Copenhagen Adductor Exercise: A Systematic Review (Schaber, 2021)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/34631242/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The adductors have only one built-in, a machine. This is counted in reps, not held."
+  },
+  {
+    "name": "Cable Hip Adduction",
+    "aliases": [
+      "Standing Cable Adduction"
+    ],
+    "group": "OTHER",
+    "equipment": "CABLE",
+    "equipmentDetail": null,
+    "pattern": "new:hip_adduction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "hip_adductors"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Fix an ankle strap to a low pulley and stand side-on, near leg strapped.",
+      "Hold a support and step away a little.",
+      "Pull the strapped leg in and slightly across the other.",
+      "Return slowly."
+    ],
+    "mistakes": [
+      "Leaning to swing the leg",
+      "Turning the hips",
+      "Letting the weight yank the leg out"
+    ],
+    "safety": [
+      "Hold a support the whole time.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Machine Hip Adduction",
+      "Copenhagen Adduction",
+      "Side-Lying Hip Adduction"
+    ],
+    "sources": [
+      {
+        "title": "EMG evaluation of hip adduction exercises for soccer players: implications for exercise selection in prevention and treatment of groin injuries (Serner, 2014)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/23511698/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The existing adduction is a machine. The cited study tested an elastic-band version of the movement."
+  },
+  {
+    "name": "Side-Lying Hip Adduction",
+    "aliases": [
+      "Side-Lying Inner Thigh Raise"
+    ],
+    "group": "OTHER",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "new:hip_adduction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "hip_adductors"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Lie on your side with your top leg bent and that foot in front of you.",
+      "Keep your lower leg straight.",
+      "Lift the lower leg off the floor.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Rolling backwards",
+      "Bending the lower knee",
+      "Swinging the leg"
+    ],
+    "safety": [
+      "Rest your head on your arm.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Machine Hip Adduction",
+      "Cable Hip Adduction",
+      "Copenhagen Adduction"
+    ],
+    "sources": [
+      {
+        "title": "Adductor longus activation during common hip exercises (Delmore, 2014)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/23945760/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "A beginner floor option. It had the highest adductor longus activity of six exercises in the cited study."
+  },
+  {
+    "name": "Dumbbell Side Lunge",
+    "aliases": [
+      "Dumbbell Lateral Lunge"
+    ],
+    "group": "QUADS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "single_leg",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "quadriceps",
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "hip_adductors",
+        "gluteus_medius_minimus"
+      ]
+    },
+    "instructions": [
+      "Stand tall with a dumbbell in each hand or one at your chest.",
+      "Take a wide step to one side.",
+      "Sit back over that foot and keep the other leg straight.",
+      "Push back to the start."
+    ],
+    "mistakes": [
+      "Letting the knee fall inwards",
+      "Lifting the heel",
+      "Stepping too narrow"
+    ],
+    "safety": [
+      "Try it without weight first.",
+      "Only go as deep as is comfortable."
+    ],
+    "alternatives": [
+      "Forward Lunge",
+      "Reverse Lunge",
+      "Split Squat",
+      "Step-Up"
+    ],
+    "sources": [
+      {
+        "title": "Adductor longus activation during common hip exercises (Delmore, 2014)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/23945760/"
+      },
+      {
+        "title": "ACE Exercise Library: Side Lunge",
+        "url": "https://www.acefitness.org/resources/everyone/exercise-library/50/side-lunge/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "All existing lunges go forward or back. One study supports the adductor claim; ACE lists hips and thighs, without naming muscles."
+  },
+  {
+    "name": "Side-Lying Hip Abduction",
+    "aliases": [
+      "Side-Lying Leg Raise"
+    ],
+    "group": "GLUTES",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "hip_abduction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "gluteus_medius_minimus"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Lie on your side with your legs straight and stacked.",
+      "Keep your top hip facing forward.",
+      "Lift your top leg, heel first.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Rolling the hip backwards",
+      "Pointing the toes up",
+      "Lifting too high"
+    ],
+    "safety": [
+      "Bend the lower leg for balance.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Machine Hip Abduction",
+      "Cable Hip Abduction",
+      "Pelvic Drop"
+    ],
+    "sources": [
+      {
+        "title": "A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments (Moore, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410/"
+      },
+      {
+        "title": "An examination of the gluteal muscle activity associated with dynamic hip abduction and hip external rotation exercise: a systematic review (Macadam, 2015)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4595911/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "Existing abductions need a machine or cable. This one needs nothing."
+  },
+  {
+    "name": "Pelvic Drop",
+    "aliases": [
+      "Hip Hitch",
+      "Hip Hike"
+    ],
+    "group": "GLUTES",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "hip_abduction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "gluteus_medius_minimus"
+      ],
+      "secondary": []
+    },
+    "instructions": [
+      "Stand sideways on a step with one foot hanging off.",
+      "Keep your standing leg straight.",
+      "Let the free hip drop a little.",
+      "Lift it back up using the standing hip."
+    ],
+    "mistakes": [
+      "Bending the standing knee",
+      "Leaning the body sideways",
+      "Pushing with the free foot"
+    ],
+    "safety": [
+      "Hold a rail or wall.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Side-Lying Hip Abduction",
+      "Cable Hip Abduction",
+      "Machine Hip Abduction"
+    ],
+    "sources": [
+      {
+        "title": "A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments (Moore, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The standing leg does the work while the pelvis moves. A review found high activity in every part of both side glutes."
+  },
+  {
+    "name": "Lateral Step-Up",
+    "aliases": [
+      "Side Step-Up",
+      "Dumbbell Lateral Step-Up"
+    ],
+    "group": "QUADS",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": "single_leg",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "quadriceps",
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "gluteus_medius_minimus",
+        "hamstrings"
+      ]
+    },
+    "instructions": [
+      "Stand beside a low box with one foot on it.",
+      "Push through that foot and stand up.",
+      "Touch the other foot lightly on top.",
+      "Lower slowly to the same side."
+    ],
+    "mistakes": [
+      "Pushing off the floor leg",
+      "Letting the knee fall inwards",
+      "Using too high a box"
+    ],
+    "safety": [
+      "Check that the box doesn't slide.",
+      "Start with a low box and no weight."
+    ],
+    "alternatives": [
+      "Step-Up",
+      "Split Squat",
+      "Dumbbell Side Lunge"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic activity in the gluteus medius, gluteus maximus, biceps femoris, vastus lateralis, vastus medialis and rectus femoris during the Monopodal Squat, Forward Lunge and Lateral Step-Up exercises (Muyor, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7112217/"
+      },
+      {
+        "title": "A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments (Moore, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410/"
+      },
+      {
+        "title": "Gluteus Maximus Activation during Common Strength and Hypertrophy Exercises: A Systematic Review (Neto, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The step is sideways and the working leg starts beside the body, unlike the forward Step-Up. Studies measure the two separately."
+  },
+  {
+    "name": "Lateral Band Walk",
+    "aliases": [
+      "Banded Side Step",
+      "Banded Lateral Walk"
+    ],
+    "group": "GLUTES",
+    "equipment": "BAND",
+    "equipmentDetail": null,
+    "pattern": "hip_abduction",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "gluteus_medius_minimus"
+      ],
+      "secondary": [
+        "gluteus_maximus"
+      ]
+    },
+    "instructions": [
+      "Place a loop band above your knees or ankles.",
+      "Bend your knees slightly.",
+      "Step sideways and keep tension on the band.",
+      "Take the same number of steps back."
+    ],
+    "mistakes": [
+      "Letting the knees fall in",
+      "Dragging the feet together",
+      "Rocking side to side"
+    ],
+    "safety": [
+      "Check the band for tears.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Side-Lying Hip Abduction",
+      "Pelvic Drop",
+      "Cable Hip Abduction"
+    ],
+    "sources": [
+      {
+        "title": "A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments (Moore, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "needs-decision",
+    "reason": "Not a duplicate, and one study reported very high side glute activity. Blocked because a band has no honest load in kg."
+  },
+  {
+    "name": "Side Plank Hip Abduction",
+    "aliases": [
+      "Side Plank Leg Raise",
+      "Side Plank with Leg Lift"
+    ],
+    "group": "GLUTES",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "hip_abduction",
+    "difficulty": "advanced",
+    "targets": {
+      "primary": [
+        "gluteus_medius_minimus",
+        "obliques"
+      ],
+      "secondary": [
+        "gluteus_maximus"
+      ]
+    },
+    "instructions": [
+      "Set up in a side plank on your forearm.",
+      "Keep your body in one line.",
+      "Lift your top leg.",
+      "Lower it slowly without dropping your hips."
+    ],
+    "mistakes": [
+      "Letting the hips sag",
+      "Rolling forwards",
+      "Bending the top leg"
+    ],
+    "safety": [
+      "Master a plain side plank first.",
+      "Stop if your shoulder hurts."
+    ],
+    "alternatives": [
+      "Side-Lying Hip Abduction",
+      "Side Plank",
+      "Pelvic Drop"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic analysis of gluteus medius and gluteus maximus during rehabilitation exercises (Boren, 2011)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/22034614/"
+      },
+      {
+        "title": "An examination of the gluteal muscle activity associated with dynamic hip abduction and hip external rotation exercise: a systematic review (Macadam, 2015)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4595911/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "The leg lifts are counted as reps, unlike a held side plank. It had the highest side glute activity of 18 exercises in one study."
+  },
+  {
+    "name": "Cable Woodchop",
+    "aliases": [
+      "Cable Wood Chop",
+      "Cable Chop",
+      "High-to-Low Woodchop"
+    ],
+    "group": "CORE",
+    "equipment": "CABLE",
+    "equipmentDetail": null,
+    "pattern": "new:trunk_rotation",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "rectus_abdominis",
+        "transverse_abdominis"
+      ]
+    },
+    "instructions": [
+      "Set the pulley high and stand side-on to it.",
+      "Hold the handle with both hands, arms nearly straight.",
+      "Pull down and across your body as your chest and hips turn.",
+      "Return slowly."
+    ],
+    "mistakes": [
+      "Pulling with the arms only",
+      "Twisting the back while the hips stay locked",
+      "Using too much weight"
+    ],
+    "safety": [
+      "Let your back foot turn with you.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Machine Torso Rotation",
+      "Pallof Press",
+      "Russian Twist"
+    ],
+    "sources": [
+      {
+        "title": "ACE Exercise Library: Kneeling Wood Chop",
+        "url": "https://www.acefitness.org/resources/everyone/exercise-library/340/kneeling-wood-chop/"
+      },
+      {
+        "title": "Core Muscle Activity, Exercise Preference, and Perceived Exertion during Core Exercise with Elastic Resistance versus Machine (Vinstrup, 2015)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26557405/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "The Pallof press resists rotation; this one makes it against a load. ACE lists the chop only as full body, so the oblique claim rests on loaded torso twists."
+  },
+  {
+    "name": "Machine Torso Rotation",
+    "aliases": [
+      "Torso Rotation Machine",
+      "Rotary Torso"
+    ],
+    "group": "CORE",
+    "equipment": "MACHINE",
+    "equipmentDetail": null,
+    "pattern": "new:trunk_rotation",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "erector_spinae"
+      ]
+    },
+    "instructions": [
+      "Sit tall and set the start position to one side.",
+      "Hold the pads or handles.",
+      "Turn smoothly to the other side.",
+      "Return slowly, then switch sides after the set."
+    ],
+    "mistakes": [
+      "Starting from too far round",
+      "Jerking into the turn",
+      "Moving the hips off the seat"
+    ],
+    "safety": [
+      "Choose a start position with no strain.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Cable Woodchop",
+      "Russian Twist",
+      "Pallof Press"
+    ],
+    "sources": [
+      {
+        "title": "Core Muscle Activity, Exercise Preference, and Perceived Exertion during Core Exercise with Elastic Resistance versus Machine (Vinstrup, 2015)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/26557405/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "No rotation machine exists in the library."
+  },
+  {
+    "name": "Dumbbell Side Bend",
+    "aliases": [
+      "DB Side Bend",
+      "Standing Side Bend"
+    ],
+    "group": "CORE",
+    "equipment": "DUMBBELL",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "erector_spinae",
+        "forearm_flexors"
+      ]
+    },
+    "instructions": [
+      "Stand tall with one dumbbell at your side.",
+      "Bend sideways towards it a little way.",
+      "Use the other side of your waist to stand up straight.",
+      "Finish the set, then swap hands."
+    ],
+    "mistakes": [
+      "Holding a dumbbell in both hands, which cancels the load",
+      "Leaning forward",
+      "Using a big, fast range"
+    ],
+    "safety": [
+      "Keep the movement slow and small.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Suitcase Carry",
+      "Pallof Press",
+      "Cable Woodchop"
+    ],
+    "sources": [
+      {
+        "title": "Neuromuscular Evaluation of Trunk-Training Exercises (Konrad, 2001)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC155519/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "No built-in bends sideways. The source tested lateral flexion without a dumbbell."
+  },
+  {
+    "name": "Side Plank",
+    "aliases": [
+      "Side Bridge",
+      "Forearm Side Plank"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "gluteus_medius_minimus",
+        "erector_spinae",
+        "transverse_abdominis"
+      ]
+    },
+    "instructions": [
+      "Lie on your side with your elbow under your shoulder.",
+      "Stack or stagger your feet.",
+      "Lift your hips into a straight line.",
+      "Hold, breathing normally, then swap sides."
+    ],
+    "mistakes": [
+      "Letting the hips drop",
+      "Rolling the chest to the floor",
+      "Holding your breath"
+    ],
+    "safety": [
+      "Bend your knees to make it easier.",
+      "Stop if your shoulder hurts."
+    ],
+    "alternatives": [
+      "Plank",
+      "Pallof Press",
+      "Dumbbell Side Bend"
+    ],
+    "sources": [
+      {
+        "title": "Core Muscle Activity During Physical Fitness Exercises: A Systematic Review (Oliva-Lozano, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7345922/"
+      }
+    ],
+    "measure": "time",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "needs-decision",
+    "reason": "One side works at a time, so it isn't the plank. Already postponed because it is measured in seconds."
+  },
+  {
+    "name": "Abdominal Hollowing",
+    "aliases": [
+      "Abdominal Drawing-In",
+      "Drawing-In Maneuver"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "transverse_abdominis"
+      ],
+      "secondary": [
+        "obliques"
+      ]
+    },
+    "instructions": [
+      "Lie on your back with your knees bent.",
+      "Breathe out gently.",
+      "Draw your lower belly in towards your spine.",
+      "Hold while breathing normally, then relax."
+    ],
+    "mistakes": [
+      "Holding your breath",
+      "Moving the pelvis",
+      "Sucking in as hard as possible"
+    ],
+    "safety": [
+      "Keep it gentle.",
+      "Stop if you feel dizzy."
+    ],
+    "alternatives": [
+      "Dead Bug",
+      "Bird Dog"
+    ],
+    "sources": [
+      {
+        "title": "Medical Science Monitor, clinical research on abdominal hollowing and bracing (17 April 2026)",
+        "url": "https://medscimonit.com/abstract/full/idArt/952117"
+      }
+    ],
+    "measure": "time",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "needs-decision",
+    "reason": "The only candidate aimed mainly at the deep abs. Blocked because it is a timed hold with no load."
+  },
+  {
+    "name": "Stability Ball Rollout",
+    "aliases": [
+      "Swiss Ball Rollout"
+    ],
+    "group": "CORE",
+    "equipment": "OTHER",
+    "equipmentDetail": "a stability ball",
+    "pattern": "anti_extension",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "rectus_abdominis",
+        "obliques"
+      ],
+      "secondary": [
+        "latissimus_dorsi",
+        "transverse_abdominis"
+      ]
+    },
+    "instructions": [
+      "Kneel with your forearms on the ball.",
+      "Brace your middle.",
+      "Roll the ball forward as far as you can without your hips sagging.",
+      "Pull it back."
+    ],
+    "mistakes": [
+      "Letting the lower back sag",
+      "Moving only the hips",
+      "Rolling out too far"
+    ],
+    "safety": [
+      "Use a ball that is firm and undamaged.",
+      "Start with a short roll."
+    ],
+    "alternatives": [
+      "Ab Wheel Rollout",
+      "Dead Bug",
+      "Plank"
+    ],
+    "sources": [
+      {
+        "title": "Core muscle activation during Swiss ball and traditional abdominal exercises (Escamilla, 2010)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/20436242/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Different equipment from the ab wheel, and easier to start with."
+  },
+  {
+    "name": "Stir the Pot",
+    "aliases": [
+      "Stability Ball Stir the Pot"
+    ],
+    "group": "CORE",
+    "equipment": "OTHER",
+    "equipmentDetail": "a stability ball",
+    "pattern": "anti_extension",
+    "difficulty": "advanced",
+    "targets": {
+      "primary": [
+        "obliques",
+        "rectus_abdominis"
+      ],
+      "secondary": [
+        "transverse_abdominis"
+      ]
+    },
+    "instructions": [
+      "Take a plank position with your forearms on a ball.",
+      "Keep your hips still.",
+      "Draw small circles with your forearms.",
+      "Do the same number each way."
+    ],
+    "mistakes": [
+      "Moving the hips in circles",
+      "Letting the back sag",
+      "Making the circles too large"
+    ],
+    "safety": [
+      "Hold a steady plank on the ball first.",
+      "Keep the ball on a non-slip floor."
+    ],
+    "alternatives": [
+      "Stability Ball Rollout",
+      "Ab Wheel Rollout",
+      "Plank"
+    ],
+    "sources": [
+      {
+        "title": "Core Muscle Activity During Physical Fitness Exercises: A Systematic Review (Oliva-Lozano, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7345922/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "Counted in circles, not seconds. The load keeps changing direction, unlike in a rollout."
+  },
+  {
+    "name": "Hollow Body Hold",
+    "aliases": [
+      "Hollow Hold"
+    ],
+    "group": "CORE",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "anti_extension",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "rectus_abdominis"
+      ],
+      "secondary": [
+        "obliques",
+        "hip_flexors",
+        "transverse_abdominis"
+      ]
+    },
+    "instructions": [
+      "Lie on your back and press your lower back into the floor.",
+      "Lift your shoulders and legs a little.",
+      "Stretch your arms overhead.",
+      "Hold while breathing."
+    ],
+    "mistakes": [
+      "Letting the lower back lift",
+      "Raising the legs too high",
+      "Holding your breath"
+    ],
+    "safety": [
+      "Bend your knees to make it easier.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Plank",
+      "Dead Bug",
+      "Lying Leg Raise"
+    ],
+    "sources": [
+      {
+        "title": "Core Muscle Activity During Physical Fitness Exercises: A Systematic Review (Oliva-Lozano, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7345922/"
+      }
+    ],
+    "measure": "time",
+    "unilateral": false,
+    "priority": "P3",
+    "decision": "needs-decision",
+    "reason": "A face-up hold that no built-in has. Already postponed because it is measured in seconds. The review covers the similar V-sit, not this hold."
+  },
+  {
+    "name": "Kettlebell Clean",
+    "aliases": [
+      "KB Clean",
+      "Single-Arm Kettlebell Clean"
+    ],
+    "group": "FULL_BODY",
+    "equipment": "KETTLEBELL",
+    "equipmentDetail": null,
+    "pattern": "hip_hinge_ballistic",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "gluteus_maximus",
+        "hamstrings"
+      ],
+      "secondary": [
+        "obliques",
+        "erector_spinae",
+        "forearm_flexors",
+        "quadriceps"
+      ]
+    },
+    "instructions": [
+      "Start with the bell in front of you and hike it back between your legs.",
+      "Drive your hips forward.",
+      "Keep your elbow close as the bell comes up.",
+      "Turn your hand around it and catch it at your chest."
+    ],
+    "mistakes": [
+      "Letting the bell swing far out",
+      "Banging it on the forearm",
+      "Pulling with the arm"
+    ],
+    "safety": [
+      "Learn the swing first.",
+      "Keep the space around you clear."
+    ],
+    "alternatives": [
+      "Kettlebell Swing",
+      "Kettlebell Snatch"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographical Comparison of Muscle Activation Patterns Across Three Commonly Performed Kettlebell Exercises (Lyons, 2017)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/28394829/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "Ends at the shoulder, not in a swing. An EMG study concluded that the swing, clean and snatch place different demands on the body."
+  },
+  {
+    "name": "Kettlebell Snatch",
+    "aliases": [
+      "KB Snatch",
+      "Single-Arm Kettlebell Snatch"
+    ],
+    "group": "FULL_BODY",
+    "equipment": "KETTLEBELL",
+    "equipmentDetail": null,
+    "pattern": "hip_hinge_ballistic",
+    "difficulty": "advanced",
+    "targets": {
+      "primary": [
+        "gluteus_maximus",
+        "hamstrings"
+      ],
+      "secondary": [
+        "obliques",
+        "erector_spinae",
+        "deltoid_anterior",
+        "forearm_flexors"
+      ]
+    },
+    "instructions": [
+      "Hike the bell back between your legs with one hand.",
+      "Drive your hips forward hard.",
+      "Guide the bell up close to your body.",
+      "Punch your hand through and lock it out overhead."
+    ],
+    "mistakes": [
+      "Letting the bell flop onto the wrist",
+      "Pressing it up at the end",
+      "Rounding the back"
+    ],
+    "safety": [
+      "Learn the swing and clean first.",
+      "Keep the space around you clear."
+    ],
+    "alternatives": [
+      "Kettlebell Swing",
+      "Kettlebell Clean"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographical Comparison of Muscle Activation Patterns Across Three Commonly Performed Kettlebell Exercises (Lyons, 2017)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/28394829/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P3",
+    "decision": "add",
+    "reason": "One movement from the hinge to overhead, unlike the clean or swing."
+  },
+  {
+    "name": "Turkish Get-Up",
+    "aliases": [
+      "Kettlebell Turkish Get-Up",
+      "TGU"
+    ],
+    "group": "FULL_BODY",
+    "equipment": "KETTLEBELL",
+    "equipmentDetail": null,
+    "pattern": null,
+    "difficulty": "advanced",
+    "targets": {
+      "primary": [
+        "deltoid_anterior",
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "rotator_cuff",
+        "triceps_brachii",
+        "obliques",
+        "quadriceps"
+      ]
+    },
+    "instructions": [
+      "Lie on your back and press the bell up with one arm.",
+      "Roll onto your other elbow, then your hand.",
+      "Sweep your leg back into a kneel, then stand up.",
+      "Reverse each step to lie down."
+    ],
+    "mistakes": [
+      "Bending the arm that holds the bell",
+      "Skipping steps",
+      "Rushing"
+    ],
+    "safety": [
+      "Practise with no weight first.",
+      "Keep your eyes on the bell until you kneel."
+    ],
+    "alternatives": [
+      "Kettlebell Shoulder Press",
+      "Standing Dumbbell Shoulder Press"
+    ],
+    "sources": [
+      {
+        "title": "A descriptive analysis of shoulder muscle activities during individual stages of the Turkish Get-Up exercise (St-Onge, 2019)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/30691756/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "No built-in goes from lying to standing under load. The study measured shoulder muscles only; the glutes, quads and obliques are inferred from the movement."
+  },
+  {
+    "name": "Kettlebell Shoulder Press",
+    "aliases": [
+      "KB Shoulder Press",
+      "KB Press",
+      "Kettlebell Overhead Press"
+    ],
+    "group": "SHOULDERS",
+    "equipment": "KETTLEBELL",
+    "equipmentDetail": null,
+    "pattern": "vertical_press",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "deltoid_anterior"
+      ],
+      "secondary": [
+        "deltoid_lateral",
+        "triceps_brachii",
+        "serratus_anterior",
+        "trapezius:upper"
+      ]
+    },
+    "instructions": [
+      "Hold the bell at your shoulder with a straight wrist.",
+      "Brace your middle and glutes.",
+      "Press the bell up until your arm is straight.",
+      "Lower it slowly to the shoulder."
+    ],
+    "mistakes": [
+      "Leaning back",
+      "Letting the wrist bend back",
+      "Pressing out in front"
+    ],
+    "safety": [
+      "Bring the bell to your shoulder with care.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Standing Dumbbell Shoulder Press",
+      "Seated Dumbbell Shoulder Press",
+      "Overhead Press"
+    ],
+    "sources": [
+      {
+        "title": "Electromyographic analysis of shoulder-complex muscles performing overhead presses with dumbbell, kettlebell, and bottom-up kettlebell (Busch, 2024)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/38432822/"
+      },
+      {
+        "title": "ACE ProSource: Dynamite Delts: ACE Research Identifies Top Shoulder Exercises",
+        "url": "https://www.acefitness.org/continuing-education/prosource/september-2014/4972/dynamite-delts-ace-research-identifies-top-shoulder-exercises/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "Barbell, dumbbell and machine presses exist, but no kettlebell one."
+  },
+  {
+    "name": "Kettlebell Row",
+    "aliases": [
+      "KB Row",
+      "Single-Arm Kettlebell Row"
+    ],
+    "group": "BACK",
+    "equipment": "KETTLEBELL",
+    "equipmentDetail": null,
+    "pattern": "horizontal_pull",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "latissimus_dorsi",
+        "trapezius:middle"
+      ],
+      "secondary": [
+        "rhomboids",
+        "deltoid_posterior",
+        "biceps_brachii",
+        "brachialis"
+      ]
+    },
+    "instructions": [
+      "Put one hand on a bench and hinge forward.",
+      "Let the bell hang from the other hand.",
+      "Pull it towards your hip.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Twisting the body to lift",
+      "Shrugging",
+      "Rounding the back"
+    ],
+    "safety": [
+      "Keep your back flat and supported.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "One-Arm Dumbbell Row",
+      "Chest-Supported Dumbbell Row",
+      "Single-Arm Cable Row"
+    ],
+    "sources": [
+      {
+        "title": "Comparison of different rowing exercises: trunk muscle activation and lumbar spine motion, load, and stiffness (Fenwick, 2009)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/19197209/"
+      },
+      {
+        "title": "Integrating shoulder and core exercises when rehabilitating athletes performing overhead activities (Brumitt, 2009)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953337/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The same movement as the dumbbell row with other equipment, which the library keeps separate. The sources cover rows in general."
+  },
+  {
+    "name": "Kettlebell Deadlift",
+    "aliases": [
+      "KB Deadlift"
+    ],
+    "group": "BACK",
+    "equipment": "KETTLEBELL",
+    "equipmentDetail": null,
+    "pattern": "hip_hinge",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "gluteus_maximus",
+        "hamstrings",
+        "erector_spinae"
+      ],
+      "secondary": [
+        "quadriceps",
+        "forearm_flexors"
+      ]
+    },
+    "instructions": [
+      "Stand with the bell between your feet.",
+      "Push your hips back and hold the handle with both hands.",
+      "Push the floor away and stand up.",
+      "Lower it by pushing your hips back again."
+    ],
+    "mistakes": [
+      "Squatting straight down",
+      "Rounding the back",
+      "Leaning back at the top"
+    ],
+    "safety": [
+      "Keep the bell close to you.",
+      "Start light to learn the hinge."
+    ],
+    "alternatives": [
+      "Deadlift",
+      "Trap-Bar Deadlift",
+      "Dumbbell Romanian Deadlift"
+    ],
+    "sources": [
+      {
+        "title": "Gluteus Maximus Activation during Common Strength and Hypertrophy Exercises: A Systematic Review (Neto, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033/"
+      },
+      {
+        "title": "Core Muscle Activity During Physical Fitness Exercises: A Systematic Review (Oliva-Lozano, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7345922/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P1",
+    "decision": "add",
+    "reason": "A natural first step before a swing, and the library has no kettlebell hinge from the floor. The sources cover barbell deadlifts."
+  },
+  {
+    "name": "Belt Squat",
+    "aliases": [
+      "Hip Belt Squat",
+      "Belt Squat Machine"
+    ],
+    "group": "QUADS",
+    "equipment": "MACHINE",
+    "equipmentDetail": "a belt squat machine",
+    "pattern": "squat",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "quadriceps"
+      ],
+      "secondary": [
+        "gluteus_maximus",
+        "hamstrings"
+      ]
+    },
+    "instructions": [
+      "Fasten the belt round your hips and clip it to the machine.",
+      "Stand with your feet about shoulder width apart.",
+      "Release the safety and squat down.",
+      "Stand up without locking your knees hard."
+    ],
+    "mistakes": [
+      "Letting the knees fall in",
+      "Pulling on the handles",
+      "Cutting the depth short"
+    ],
+    "safety": [
+      "Set the safety catch before you unclip.",
+      "Check the belt clip each set."
+    ],
+    "alternatives": [
+      "Hack Squat",
+      "Leg Press",
+      "Smith Machine Squat"
+    ],
+    "sources": [
+      {
+        "title": "Activity of Trunk and Lower Extremity Musculature: Comparison Between Parallel Back Squats and Belt Squats (Joseph, 2020)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/32269663/"
+      },
+      {
+        "title": "Gluteus Maximus Activation during Common Strength and Hypertrophy Exercises: A Systematic Review (Neto, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "The load hangs from the hips, so the trunk and glutes worked less than in a back squat in the cited study."
+  },
+  {
+    "name": "Barbell Lunge",
+    "aliases": [
+      "BB Lunge",
+      "Barbell Forward Lunge"
+    ],
+    "group": "QUADS",
+    "equipment": "BARBELL",
+    "equipmentDetail": null,
+    "pattern": "single_leg",
+    "difficulty": "intermediate",
+    "targets": {
+      "primary": [
+        "quadriceps",
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "gluteus_medius_minimus",
+        "hamstrings",
+        "hip_adductors"
+      ]
+    },
+    "instructions": [
+      "Rest the bar on your upper back.",
+      "Step forward.",
+      "Lower until both knees are bent.",
+      "Push back to the start."
+    ],
+    "mistakes": [
+      "Leaning far forward",
+      "Taking a short step",
+      "Letting the front knee fall in"
+    ],
+    "safety": [
+      "Use a rack to load and unload the bar.",
+      "Learn it with no weight first."
+    ],
+    "alternatives": [
+      "Forward Lunge",
+      "Reverse Lunge",
+      "Bulgarian Split Squat"
+    ],
+    "sources": [
+      {
+        "title": "Gluteus Maximus Activation during Common Strength and Hypertrophy Exercises: A Systematic Review (Neto, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033/"
+      },
+      {
+        "title": "Electromyographic activity in the gluteus medius, gluteus maximus, biceps femoris, vastus lateralis, vastus medialis and rectus femoris during the Monopodal Squat, Forward Lunge and Lateral Step-Up exercises (Muyor, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7112217/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Every existing lunge is a dumbbell record."
+  },
+  {
+    "name": "Bodyweight Reverse Lunge",
+    "aliases": [
+      "Bodyweight Lunge"
+    ],
+    "group": "QUADS",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "single_leg",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "quadriceps",
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "gluteus_medius_minimus",
+        "hamstrings",
+        "hip_adductors"
+      ]
+    },
+    "instructions": [
+      "Stand tall with your hands on your hips.",
+      "Step back with one foot.",
+      "Lower until both knees are bent.",
+      "Push through the front foot to stand."
+    ],
+    "mistakes": [
+      "Stepping back too narrow",
+      "Pushing off the back foot",
+      "Leaning to one side"
+    ],
+    "safety": [
+      "Hold a wall if you lose balance.",
+      "Only go as deep as is comfortable."
+    ],
+    "alternatives": [
+      "Reverse Lunge",
+      "Split Squat",
+      "Bodyweight Squat"
+    ],
+    "sources": [
+      {
+        "title": "Gluteus Maximus Activation during Common Strength and Hypertrophy Exercises: A Systematic Review (Neto, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033/"
+      },
+      {
+        "title": "Electromyographic activity in the gluteus medius, gluteus maximus, biceps femoris, vastus lateralis, vastus medialis and rectus femoris during the Monopodal Squat, Forward Lunge and Lateral Step-Up exercises (Muyor, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7112217/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "No single-leg squat or lunge is available without dumbbells. The sources cover lunges in general."
+  },
+  {
+    "name": "Single-Leg Glute Bridge",
+    "aliases": [
+      "One-Leg Glute Bridge"
+    ],
+    "group": "GLUTES",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": null,
+    "pattern": "hip_extension",
+    "difficulty": "beginner",
+    "targets": {
+      "primary": [
+        "gluteus_maximus"
+      ],
+      "secondary": [
+        "gluteus_medius_minimus",
+        "hamstrings"
+      ]
+    },
+    "instructions": [
+      "Lie on your back with one foot flat and the other leg lifted.",
+      "Push through the flat foot to lift your hips.",
+      "Pause when your body is in line.",
+      "Lower slowly."
+    ],
+    "mistakes": [
+      "Letting one hip drop",
+      "Arching the lower back",
+      "Pushing from the toes"
+    ],
+    "safety": [
+      "Do the two-leg bridge first.",
+      "Stop if you feel sharp pain."
+    ],
+    "alternatives": [
+      "Glute Bridge",
+      "Single-Leg Hip Thrust",
+      "Hip Thrust"
+    ],
+    "sources": [
+      {
+        "title": "A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments (Moore, 2020)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": true,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "One side instead of both, and on the floor, unlike the single-leg hip thrust on a bench."
+  },
+  {
+    "name": "Glute-Ham Raise",
+    "aliases": [
+      "GHR"
+    ],
+    "group": "HAMSTRINGS",
+    "equipment": "BODYWEIGHT",
+    "equipmentDetail": "a glute-ham bench",
+    "pattern": "knee_flexion",
+    "difficulty": "advanced",
+    "targets": {
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "gluteus_maximus",
+        "gastrocnemius",
+        "erector_spinae"
+      ]
+    },
+    "instructions": [
+      "Set your knees on or just behind the pad and lock your feet in.",
+      "Start upright with a straight body.",
+      "Lower yourself forward slowly.",
+      "Pull back up with your hamstrings."
+    ],
+    "mistakes": [
+      "Bending at the hips",
+      "Dropping fast",
+      "Pushing off with the hands every rep"
+    ],
+    "safety": [
+      "Use your hands to help while you learn it.",
+      "Start with few reps, as it can make you very sore."
+    ],
+    "alternatives": [
+      "Nordic Hamstring Curl",
+      "Lying Leg Curl",
+      "Seated Leg Curl"
+    ],
+    "sources": [
+      {
+        "title": "Muscle activation during various hamstring exercises (McAllister, 2014)",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/24149748/"
+      }
+    ],
+    "measure": "reps",
+    "unilateral": false,
+    "priority": "P2",
+    "decision": "add",
+    "reason": "Has its own bench. The footplate and pad give a different range from the Nordic curl on the floor."
+  }
+]

@@ -4,9 +4,8 @@
 // `tailscale serve` (private to the owner's tailnet; never Funnel). The server listens on 127.0.0.1 only: Tailscale
 // Serve ends HTTPS on the machine's *.ts.net name and forwards to it. localhost:3400 is never touched.
 //
-//   node scripts/qa-phone-preview.cjs --create-account
-//       One disposable QA account, made through the app's own sign-up on 127.0.0.1 (sign-up is closed once a real
-//       origin is set). Its email and password are written to qa-test-accounts.local.md (git-ignored), never printed.
+//   Sign in with one of fitdb_test's two permanent accounts (scripts/lib/permanent-accounts.cjs). CR-0036: --create-account,
+//   which left a third account behind, is retired, and refused.
 //   node scripts/qa-phone-preview.cjs --origin=https://<machine>.<tailnet>.ts.net [--port=3410] [--open-signup]
 //       The preview. APP_ORIGIN is that address, so every change (POST, PATCH, DELETE) must come from exactly it.
 //
@@ -25,10 +24,8 @@ const fs = require("fs");
 const path = require("path");
 const net = require("net");
 const { spawn } = require("child_process");
-const crypto = require("crypto");
 
 const ROOT = path.resolve(__dirname, "..");
-const ACCOUNT_FILE = path.join(ROOT, "qa-test-accounts.local.md");
 const TAILNET_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net$/;
 const refuse = (msg) => { console.error(`REFUSED: ${msg}`); process.exit(2); };
 const read = (file, key) => { const m = new RegExp(`^${key}="?([^"\\n]*)"?`, "m").exec(fs.readFileSync(path.join(ROOT, file), "utf8")); return m ? m[1].trim() : ""; };
@@ -36,10 +33,10 @@ const read = (file, key) => { const m = new RegExp(`^${key}="?([^"\\n]*)"?`, "m"
 const args = process.argv.slice(2);
 const originArg = args.find((a) => a.startsWith("--origin="));
 const portArg = args.find((a) => a.startsWith("--port="));
-const create = args.includes("--create-account");
+if (args.includes("--create-account")) refuse("--create-account is retired: fitdb_test keeps only its two permanent accounts, me@fit.test and wife@fit.test. Sign in as one of those.");
 const openSignup = args.includes("--open-signup");
-if (args.some((a) => a !== originArg && a !== portArg && a !== "--create-account" && a !== "--open-signup") || (create === !!originArg) || (openSignup && !originArg)) {
-  refuse("use --create-account, or --origin=https://<machine>.<tailnet>.ts.net [--port=3410] [--open-signup].");
+if (args.some((a) => a !== originArg && a !== portArg && a !== "--open-signup") || !originArg) {
+  refuse("use --origin=https://<machine>.<tailnet>.ts.net [--port=3410] [--open-signup].");
 }
 const port = portArg ? Number(portArg.slice("--port=".length)) : 3410;
 if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === 3400) refuse("--port must be a free port other than 3400.");
@@ -115,40 +112,9 @@ function printLinks(dir) {
   }, 1000).unref();
 }
 
-async function waitReady(base) {
-  for (let i = 0; i < 160; i++) { try { if ((await fetch(`${base}/login`)).status === 200) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 250)); }
-  throw new Error("the server didn't start");
-}
-
 (async () => {
   if (await portInUse(port)) refuse(`port ${port} is in use. Stop what's using it, or add --port=<number>.`);
   const build = fs.readFileSync(path.join(ROOT, ".next/BUILD_ID"), "utf8").trim();
-
-  if (create) {
-    if (fs.existsSync(ACCOUNT_FILE)) refuse(`${path.basename(ACCOUNT_FILE)} already exists; that account is still usable.`);
-    const mail = fs.mkdtempSync(path.join(require("os").tmpdir(), "qa-phone-mail-"));
-    const base = `http://127.0.0.1:${port}`;
-    const child = start(serverEnv({ FIT_TEST_OPEN_REGISTRATION: "1", MAIL_STUB_DIR: mail }));
-    try {
-      await waitReady(base);
-      process.env.MAIL_STUB_DIR = mail;
-      const { signUpWithApi } = require("./lib/signup.cjs");
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-      const email = `qa-phone-${stamp}@example.test`;
-      // Lowercase words and digits 2–9 (PHONE-2): typed by hand on a phone, so nothing to confuse (l/I/1, O/0) and no case
-      // switching. Still unguessable enough for a disposable account on a private tailnet behind the login throttle.
-      const WORDS = ["maple", "river", "stone", "cedar", "amber", "pepper", "harbor", "violet", "garden", "silver", "meadow", "copper", "orchid", "canyon", "walnut", "tundra", "falcon", "cobalt"];
-      const word = () => WORDS[crypto.randomInt(WORDS.length)];
-      const password = `${word()}-${word()}-${word()}-${crypto.randomInt(2, 10)}${crypto.randomInt(2, 10)}${crypto.randomInt(2, 10)}`;
-      const { cookie } = await signUpWithApi(base, email, password);
-      const profile = await fetch(`${base}/api/profile`, { method: "PUT", headers: { "Content-Type": "application/json", Origin: base, Cookie: cookie },
-        body: JSON.stringify({ name: "QA Phone", birthDate: "1990-01-01", sex: "MALE", heightCm: 175, currentWeightKg: 75, goalWeightKg: null, goal: "MAINTENANCE", activityLevel: "MODERATE", experience: "BEGINNER", workoutDaysPerWeek: 3, unitSystem: "METRIC", timezone: "America/Toronto", calorieTargetOverride: null }) });
-      if (profile.status !== 200) throw new Error(`profile: HTTP ${profile.status}`);
-      fs.writeFileSync(ACCOUNT_FILE, `# Disposable QA account for physical-phone testing (git-ignored; never commit)\n\n- Database: fitdb_test (shared test database)\n- Email: ${email}\n- Password: ${password}\n- Made: ${new Date().toISOString()} through the app's sign-up, onboarding completed\n- Remove it when done: Account → Delete my account (on the preview)\n`);
-      console.log(`Disposable QA account made: ${email}. Its password is in ${path.basename(ACCOUNT_FILE)} (git-ignored), not printed here.`);
-    } finally { child.kill(); }
-    return;
-  }
 
   let signup = {};
   if (openSignup) {

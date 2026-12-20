@@ -9,5 +9,8 @@ export default defineConfig({
       "server-only": path.resolve(__dirname, "src/test/server-only-stub.ts"),
     },
   },
-  test: { include: ["src/**/*.test.ts"], environment: "node" },
+  // The app's OCR code reads its data relative to the working folder; tests run from the project folder whatever folder
+  // they were started from (src/test/working-folder-setup.ts). That changes the working folder, which only a separate
+  // process may do (worker threads refuse process.chdir), so the forks pool is pinned rather than left to the default.
+  test: { include: ["src/**/*.test.ts"], environment: "node", pool: "forks", setupFiles: [path.resolve(__dirname, "src/test/working-folder-setup.ts")] },
 });

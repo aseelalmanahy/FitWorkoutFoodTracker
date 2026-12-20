@@ -7,7 +7,8 @@ import { Button, ErrorText, Field, Input } from "@/components/ui";
 
 const LINK = "font-semibold text-fg underline-offset-4 hover:underline";
 
-export function RegisterForm() {
+/** `closed`: sign-up isn't open on this server, so no form is offered that the server would refuse. */
+export function RegisterForm({ closed = false }: { closed?: boolean } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -44,8 +45,11 @@ export function RegisterForm() {
           </>
         )}
       </div>
-      {!sent && (
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      {closed && (
+        <p role="status" className="rounded-xl bg-surface-2 px-4 py-3 text-sm" data-testid="signup-closed">Sign-up isn&apos;t open yet. If you already have an account, log in.</p>
+      )}
+      {!sent && !closed && (
+        <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
           <Field label="Email">
             <Input name="email" type="email" autoComplete="email" required inputMode="email" />
           </Field>

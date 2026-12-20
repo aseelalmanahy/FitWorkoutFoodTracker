@@ -9,6 +9,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateImage } from "@/lib/server/images/validate";
 import { ALTERNATIVE_MIN_PROBABILITY, classifyMealPhoto, localMealModelProblem } from "../local-clip";
+import { REPO_ROOT } from "@/test/paths";
 
 type Photo = { path: string; set: string; category: string; expected: "dish" | "no-dish" | "either"; accept?: string[]; what?: string };
 const MANIFEST = process.env.MEAL_EVAL_MANIFEST;
@@ -19,7 +20,7 @@ describe.runIf(Boolean(MANIFEST) && localMealModelProblem() === null)("meal reco
     const rows = ["set\tcategory\tpath\texpected\twhat\toutcome\tkind\tdish1\tp1\tdish2\tp2\tsecondPass\tidentification\tdish3\tp3\tshown\textras\tparts"];
     let read = 0;
     for (const p of photos) {
-      const file = path.join(process.cwd(), p.path);
+      const file = path.join(REPO_ROOT, p.path);
       if (!existsSync(file)) { rows.push(`${p.set}\t${p.category}\t${p.path}\t${p.expected}\t${p.what ?? ""}\tmissing\t\t\t\t\t\t\t`); continue; }
       const v = await validateImage(new Uint8Array(readFileSync(file)));
       if (!v.ok) { rows.push(`${p.set}\t${p.category}\t${p.path}\t${p.expected}\t${p.what ?? ""}\trefused:${v.code}\t\t\t\t\t\t\t`); continue; }

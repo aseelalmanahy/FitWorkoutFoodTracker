@@ -1,19 +1,19 @@
 import { RECORD_HELP, RECORD_LABELS, type PrDetail, type RecordKind } from "@/lib/overload";
-import { formatMass, formatVolume, massUnit, toDisplayMass, type UnitSystem } from "@/lib/units";
+import { formatLoad, formatMass, formatVolume, massUnit, toDisplayLoad, type UnitSystem } from "@/lib/units";
 import { PrBadge } from "@/components/overload-badge";
 
 /** A recorded set, as "175 lb × 8 reps" (or "12 reps" with no added weight). */
 const setText = (s: { weightKg: number; reps: number }, units: UnitSystem) =>
-  s.weightKg > 0 ? `${toDisplayMass(s.weightKg, units)} ${massUnit(units)} × ${s.reps} rep${s.reps === 1 ? "" : "s"}` : `${s.reps} reps`;
+  s.weightKg > 0 ? `${toDisplayLoad(s.weightKg, units)} ${massUnit(units)} × ${s.reps} rep${s.reps === 1 ? "" : "s"}` : `${s.reps} reps`;
 
 function line(d: PrDetail, units: UnitSystem) {
   switch (d.kind) {
     case "heaviestWeight":
-      return { change: `${formatMass(d.previous, units)} → ${formatMass(d.value, units)}`, how: d.set ? `Recorded set: ${setText(d.set, units)}` : null };
+      return { change: `${formatLoad(d.previous, units)} → ${formatLoad(d.value, units)}`, how: d.set ? `Recorded set: ${setText(d.set, units)}` : null };
     case "bestE1rm":
       return { change: `${formatMass(d.previous, units)} → ${formatMass(d.value, units)}`, how: d.set ? `Recorded set: ${setText(d.set, units)} · ${d.method === "single" ? "a 1-rep set: its actual weight" : "Epley formula"}` : null };
     case "mostReps":
-      return { change: `${d.previous} → ${d.value} reps${d.set && d.set.weightKg > 0 ? ` at ${formatMass(d.set.weightKg, units)}` : ""}`, how: "Same weight as the earlier best" };
+      return { change: `${d.previous} → ${d.value} reps${d.set && d.set.weightKg > 0 ? ` at ${formatLoad(d.set.weightKg, units)}` : ""}`, how: "Same weight as the earlier best" };
     case "bestVolume":
       return { change: `${formatVolume(d.previous, units)} → ${formatVolume(d.value, units)}`, how: d.sets ? `Weight × reps over ${d.sets} working set${d.sets === 1 ? "" : "s"}` : null };
   }

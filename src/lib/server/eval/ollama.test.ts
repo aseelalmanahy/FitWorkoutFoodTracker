@@ -7,6 +7,7 @@ import { parseLabelExtraction } from "@/lib/label-extraction";
 import { parseMealIdentification } from "@/lib/meal-identification";
 import { goodLabel } from "@/test/label-fixtures";
 import { createOllamaLabelExtractor, createOllamaMealIdentifier, LABEL_USER_PROMPT, MEAL_USER_PROMPT, ollamaUrlProblem } from "./ollama";
+import { REPO_ROOT } from "@/test/paths";
 
 const image = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), mediaType: "image/jpeg" };
 let server: http.Server, url = "";
@@ -59,8 +60,8 @@ describe("Ollama evaluation adapter", () => {
     expect(() => createOllamaLabelExtractor({ model: "m; rm -rf", url })).toThrow(/model name/);
   });
   it("uses the provider adapters' user prompts word for word", () => {
-    const labels = readFileSync(path.join(process.cwd(), "src/lib/server/labels/anthropic.ts"), "utf8");
-    const meals = readFileSync(path.join(process.cwd(), "src/lib/server/meals/anthropic.ts"), "utf8");
+    const labels = readFileSync(path.join(REPO_ROOT, "src/lib/server/labels/anthropic.ts"), "utf8");
+    const meals = readFileSync(path.join(REPO_ROOT, "src/lib/server/meals/anthropic.ts"), "utf8");
     expect(labels).toContain(`const LABEL_USER_PROMPT = ${JSON.stringify(LABEL_USER_PROMPT)};`);
     expect(meals).toContain(`const MEAL_USER_PROMPT = ${JSON.stringify(MEAL_USER_PROMPT)};`);
   });
@@ -70,7 +71,7 @@ describe("the evaluation code stays out of the app", () => {
   it("no application file imports src/lib/server/eval, so the inventory's note that it handles no user data holds", async () => {
     const { readdirSync, statSync } = await import("node:fs");
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const f = path.join(d, n); return statSync(f).isDirectory() ? walk(f) : [f]; });
-    const app = walk(path.join(process.cwd(), "src")).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${path.sep}eval${path.sep}`));
+    const app = walk(path.join(REPO_ROOT, "src")).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${path.sep}eval${path.sep}`));
     const importers = app.filter((f) => /server\/eval\b|["']\.\.?\/eval\//.test(readFileSync(f, "utf8")));
     expect(app.length).toBeGreaterThan(50);
     expect(importers).toEqual([]);

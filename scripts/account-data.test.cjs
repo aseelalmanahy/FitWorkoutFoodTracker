@@ -8,6 +8,7 @@ const { createSignedInUser, addSession } = require("./lib/test-users.cjs");
 const dataMap = require("../src/lib/account-data-map.json");
 const target = require("./lib/test-target-guard.cjs").requireSafeTarget();
 const { signUpWithApi } = require("./lib/signup.cjs");
+const { SIGNATURES, removeRunFoods } = require("./lib/catalogue-cleanup.cjs");
 
 const BASE = target.baseUrl;
 const ORIGIN = new URL(BASE).origin;
@@ -50,10 +51,25 @@ before(async () => {
   });
 });
 after(async () => {
-  // Links seeded for people this run left in place. Nothing else removes a sign-up link until it expires.
-  await prisma.accountToken.deleteMany({ where: { email: { endsWith: `x${run}@test.dev` } } });
-  await prisma.$disconnect();
+  try {
+    // Links seeded for people this run left in place. Nothing else removes a sign-up link until it expires.
+    await prisma.accountToken.deleteMany({ where: { email: { endsWith: `x${run}@test.dev` } } });
+  } finally {
+    // E2E-1218-3: this run's shared food, and only it (by its id and this run's sourceId), with its serving. node:test
+    // runs this hook whether the tests passed or failed; if the process is killed, the runner's backstop removes it.
+    try {
+      if (sharedFood) {
+        const { kept } = await removeRunFoods(prisma, { where: { ...SIGNATURES["account-data"], id: sharedFood.id, sourceId: `acct-shared-${run}` }, isRunUser: (email) => email.endsWith(`x${run}@test.dev`) });
+        if (kept.length) console.log(`kept shared food ${kept.join(", ")}: logged by someone outside this run`);
+      }
+    } finally {
+      await prisma.$disconnect();
+    }
+  }
 });
+
+// E2E-1218-3: proves the cleanup above also runs when a test fails. Only with FIT_CLEANUP_PROBE=fail, never in normal runs.
+if (process.env.FIT_CLEANUP_PROBE === "fail") test("cleanup probe: fails on purpose", () => assert.fail("cleanup probe (FIT_CLEANUP_PROBE=fail)"));
 
 /** One row in every model the person can own, with their tag in every text field that takes one. */
 async function seed({ user, tag }) {

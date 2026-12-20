@@ -47,13 +47,34 @@ function tzOffsetMs(date: Date, timeZone: string): number {
   return asUtc - Math.floor(date.getTime() / 1000) * 1000;
 }
 
-/** UTC instant of local midnight for the given local calendar date. */
+/**
+ * UTC instant at which the given local calendar date starts. That's midnight, except where clocks skip it (Santiago,
+ * Havana and the Azores change at midnight): the day then starts at 1:00. Where midnight comes twice, it's the first.
+ */
 export function zonedMidnight(year: number, month: number, day: number, timeZone: string): Date {
   const guess = Date.UTC(year, month - 1, day);
-  let ts = guess - tzOffsetMs(new Date(guess), timeZone);
-  // Re-evaluate once in case a DST transition lies between guess and result.
-  ts = guess - tzOffsetMs(new Date(ts), timeZone);
-  return new Date(ts);
+  // The offsets a day before and after cover both sides of any change that night. The earlier instant that is on the
+  // date asked for is its start.
+  const at = [guess - 86400000, guess + 86400000].map((t) => guess - tzOffsetMs(new Date(t), timeZone)).sort((a, b) => a - b);
+  const onDate = at.find((t) => { const p = localParts(new Date(t), timeZone); return p.year === year && p.month === month && p.day === day; });
+  return new Date(onDate ?? at[1]);
+}
+
+/** An instant as a datetime-local input's value, "YYYY-MM-DDTHH:mm", on clocks in `timeZone`. */
+export const toLocalInput = (date: Date, timeZone: string): string => new Date(Math.floor(date.getTime() / 1000) * 1000 + tzOffsetMs(date, timeZone)).toISOString().slice(0, 16);
+
+/**
+ * The reverse. Null for text that isn't a date and time, and for a time that clocks skip there (daylight saving). A time
+ * that comes twice, when clocks go back, is the first one, or the first one later than `after`.
+ */
+export function fromLocalInput(value: string, timeZone: string, after?: Date): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const guess = Date.parse(`${value}:00Z`);
+  if (Number.isNaN(guess)) return null;
+  // The offsets a day before and after cover both sides of any change, so both times a clock shows it are found.
+  const times = [guess - 86400000, guess + 86400000].map((t) => new Date(guess - tzOffsetMs(new Date(t), timeZone)))
+    .filter((t) => toLocalInput(t, timeZone) === value).sort((a, b) => a.getTime() - b.getTime());
+  return (after && times.find((t) => t > after)) || times[0] || null;
 }
 
 export function startOfLocalDay(date: Date, timeZone: string): Date {

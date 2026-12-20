@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError, api, isUncertainFailure } from "@/lib/client/api";
+import { forgetNextGym } from "@/lib/client/next-gym";
 import { Sheet } from "@/components/nutrition/sheet";
 import { Button, Card, ErrorText, Field, Input, SectionTitle } from "@/components/ui";
 import { DataReport } from "./data-report";
@@ -125,6 +126,7 @@ export function AccountDataControls({ email }: { email: string }) {
     setBusy(true);
     try {
       await api("POST", "/api/account/delete", { password, confirmation: word }, { timeoutMs: LONG_TIMEOUT_MS });
+      forgetNextGym();
       router.replace("/account-deleted");
       router.refresh();
     } catch (err) {
@@ -151,7 +153,7 @@ export function AccountDataControls({ email }: { email: string }) {
 
       {(open === "export" || open === "report") && (
         <Sheet open title={open === "report" ? "Your data as a PDF report" : "Download your data"} locked={busy} onClose={close}>
-          <form onSubmit={runExport} className="space-y-3" noValidate>
+          <form method="post" onSubmit={runExport} className="space-y-3" noValidate>
             <p className="text-sm text-muted">Enter your password to confirm it&apos;s you. The file holds personal information, so keep it somewhere safe.</p>
             <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <ErrorText>{error}</ErrorText>
@@ -164,7 +166,7 @@ export function AccountDataControls({ email }: { email: string }) {
 
       {open === "delete" && (
         <Sheet open title="Delete your account?" locked={busy} onClose={close}>
-          <form onSubmit={runDelete} className="space-y-3" noValidate>
+          <form method="post" onSubmit={runDelete} className="space-y-3" noValidate>
             <p className="text-sm font-semibold">This is permanent, and can&apos;t be undone.</p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               <li>Your account, sign-in and profile</li>

@@ -71,8 +71,8 @@ function ItemCard({ item, selected, logged: record, onRename, onChoose, onAccept
   );
 }
 
-/** `processing`: where this server reads a photo (RC-07), or null when identification isn't set up. */
-export function MealPhoto({ today, processing }: { today: string; processing: ImageProcessing | null }) {
+/** `date` and `initialMeal`: the day, and the meal if one was chosen, the foods are for. `processing`: where this server reads a photo (RC-07), or null when identification isn't set up. */
+export function MealPhoto({ date, today, initialMeal = null, processing }: { date: string; today: string; initialMeal?: MealType | null; processing: ImageProcessing | null }) {
   const [stage, setStage] = useState<Stage>("pick");
   const [opened, setOpened] = useState<Opened | null>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
@@ -80,7 +80,7 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [finding, setFinding] = useState<string | null>(null);
   // No default: a photo says nothing about which meal it was. Starts empty, then holds the person's last choice.
-  const [meal, setMeal] = useState<MealType | null>(null);
+  const [meal, setMeal] = useState<MealType | null>(initialMeal);
   const [loggedTo, setLoggedTo] = useState<Record<string, LoggedRecord>>({});
   const [error, setError] = useState<string | null>(null);
   const urls = useRef(new Set<string>());
@@ -88,6 +88,9 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
   const cameraInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const identifying = useRef(false);
+  // NUT-AUD-O6: each photo chosen gets a number; a slower, earlier one that finishes decoding later is dropped, so it
+  // can't replace the photo chosen after it (and be the one sent).
+  const pickRun = useRef(0);
 
   useEffect(() => {
     const all = urls.current;
@@ -95,13 +98,14 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
   }, []);
 
   const reset = () => {
+    pickRun.current++;
     for (const url of urls.current) URL.revokeObjectURL(url);
     urls.current.clear();
     setOpened(null);
     setPrepared(null);
     setItems([]);
     setFinding(null);
-    setMeal(null);
+    setMeal(initialMeal);
     setLoggedTo({});
     setError(null);
     setStage("pick");
@@ -110,18 +114,23 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
   const pick = async (file: File | undefined) => {
     if (!file) return;
     reset();
+    const run = pickRun.current;
+    const latest = () => run === pickRun.current;
     const kind = sniffFileKind(new Uint8Array(await file.slice(0, 32).arrayBuffer()));
+    if (!latest()) return;
     if (kind === "unknown" || kind === "pdf") {
       setError(OPEN_FAILED);
       return;
     }
     const url = track(URL.createObjectURL(file));
     const image = new Image();
-    image.onerror = () => setError(kind === "heic" ? HEIC_HELP : OPEN_FAILED);
+    image.onerror = () => { if (latest()) setError(kind === "heic" ? HEIC_HELP : OPEN_FAILED); };
     image.onload = async () => {
+      if (!latest()) return;
       const next: Opened = { file, url, kind, image, width: image.naturalWidth, height: image.naturalHeight };
       try {
         const result = await prepare(next, FULL_CROP);
+        if (!latest()) { if (!("error" in result)) URL.revokeObjectURL(result.url); return; }
         if ("error" in result) {
           setError(result.error);
           return;
@@ -131,7 +140,7 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
         setPrepared(result);
         setStage("check");
       } catch {
-        setError(PREPARE_FAILED);
+        if (latest()) setError(PREPARE_FAILED);
       }
     };
     image.src = url;
@@ -251,7 +260,7 @@ export function MealPhoto({ today, processing }: { today: string; processing: Im
                   <div className="mt-3">
                     <FoodSearch
                       key={`${findingItem.id}:${query}:${meal}`}
-                      date={today}
+                      date={date}
                       today={today}
                       initialMeal={meal}
                       embedded={{ initialQuery: query, onLogged: (chosen, food) => { setItems((all) => markLogged(all, findingItem.id)); setLoggedTo((all) => ({ ...all, [findingItem.id]: { meal: chosen, food } })); setMeal(chosen); setFinding(null); } }}

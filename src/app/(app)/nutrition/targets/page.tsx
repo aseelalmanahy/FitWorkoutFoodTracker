@@ -1,6 +1,10 @@
 import { requireProfile } from "@/lib/server/profile";
 import { getTargets, localToday } from "@/lib/server/nutrition/targets";
-import { fmtMacroTarget, targetForDate } from "@/lib/nutrition";
+import { fmtKcal, fmtMacroTarget, targetForDate } from "@/lib/nutrition";
+import { formatLocalDate } from "@/lib/time";
+
+/** A target's start day (YYYY-MM-DD), written as the rest of the app writes dates. */
+const day = (iso: string) => formatLocalDate(new Date(`${iso}T00:00:00Z`), "UTC", { month: "short", day: "numeric", year: "numeric" });
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { TargetsEditor } from "@/components/nutrition/targets-editor";
 import { Page } from "@/components/page";
@@ -24,10 +28,10 @@ export default async function TargetsPage() {
           <Card className="num divide-y divide-line text-sm">
             {[...targets].reverse().map((t) => (
               <div key={t.effectiveFrom} className="flex justify-between gap-3 px-4 py-2.5">
-                <span className="text-muted">from {t.effectiveFrom}{t.source === "SUGGESTED" && " · Set automatically earlier"}</span>
+                <span className="text-muted">from {day(t.effectiveFrom)}{t.source === "SUGGESTED" && " · Set automatically earlier"}</span>
                 {t.kcal === null
                   ? <span>Stopped</span>
-                  : <span>{t.kcal} kcal · P {fmtMacroTarget(t.proteinG)} · C {fmtMacroTarget(t.carbsG)} · F {fmtMacroTarget(t.fatG)}</span>}
+                  : <span>{fmtKcal(t.kcal)} kcal · P {fmtMacroTarget(t.proteinG)} · C {fmtMacroTarget(t.carbsG)} · F {fmtMacroTarget(t.fatG)}</span>}
               </div>
             ))}
           </Card>

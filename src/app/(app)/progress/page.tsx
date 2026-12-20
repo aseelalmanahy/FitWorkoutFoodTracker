@@ -6,7 +6,7 @@ import { overviewByExercise } from "@/lib/progress-overview";
 import { groupProgressByProgram, type ProgressExerciseRow } from "@/lib/progress-programs";
 import { compareToPrevious, summarizeSets, type ExerciseSummary } from "@/lib/overload";
 import { formatLocalDate } from "@/lib/time";
-import { formatMass, formatVolume, type UnitSystem } from "@/lib/units";
+import { formatLoad, formatVolume, type UnitSystem } from "@/lib/units";
 import { MUSCLE_LABELS } from "@/lib/labels";
 import { ButtonLink, Card, EmptyState, PageHeader, cx } from "@/components/ui";
 import { OverloadBadge } from "@/components/overload-badge";
@@ -136,7 +136,7 @@ async function ProgramsView({ userId, timeZone, unitSystem }: { userId: string; 
 }
 
 const summaryLine = (m: ExerciseSummary, unitSystem: UnitSystem) =>
-  m.workingSets === 0 ? "No working sets" : `${m.workingSets} set${m.workingSets === 1 ? "" : "s"}${m.topWeightKg > 0 ? ` · top ${formatMass(m.topWeightKg, unitSystem)} × ${m.repsAtTopWeight}` : ` · ${m.totalReps} reps`}`;
+  m.workingSets === 0 ? "No working sets" : `${m.workingSets} set${m.workingSets === 1 ? "" : "s"}${m.topWeightKg > 0 ? ` · top ${formatLoad(m.topWeightKg, unitSystem)} × ${m.repsAtTopWeight}` : ` · ${m.totalReps} reps`}`;
 
 const signed = (n: number, text: string) => (n > 0 ? `+${text}` : n < 0 ? `−${text.replace(/^-/, "")}` : text);
 
@@ -161,7 +161,7 @@ function ExerciseRow({ e, date, timeZone, unitSystem }: { e: ProgressExerciseRow
             <ol className="num mt-1 space-y-0.5">
               {e.sets.map((st, i) => (
                 <li key={i}>
-                  Set {i + 1}: {st.weightKg > 0 ? `${formatMass(st.weightKg, unitSystem)} × ${st.reps}` : `${st.reps} reps`}
+                  Set {i + 1}: {st.weightKg > 0 ? `${formatLoad(st.weightKg, unitSystem)} × ${st.reps}` : `${st.reps} reps`}
                   {st.isWarmup && <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted">Warm-up</span>}
                 </li>
               ))}
@@ -174,7 +174,7 @@ function ExerciseRow({ e, date, timeZone, unitSystem }: { e: ProgressExerciseRow
                 <p className="num mt-1">{formatLocalDate(e.previous.date, timeZone)}: {summaryLine(e.previous.summary, unitSystem)}</p>
                 <p className="mt-1 text-xs text-muted">{e.comparison.headline}</p>
                 <ul className="num mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
-                  <li>Top weight {signed(d.weightKg, formatMass(d.weightKg, unitSystem))}</li>
+                  <li>Top weight {signed(d.weightKg, formatLoad(d.weightKg, unitSystem))}</li>
                   <li>Reps at top weight {d.reps === null ? "n/a (weight changed)" : signed(d.reps, String(d.reps))}</li>
                   <li>Volume {signed(d.volumeKg, formatVolume(d.volumeKg, unitSystem))}</li>
                   <li>Sets {signed(d.sets, String(d.sets))}</li>
@@ -220,14 +220,16 @@ async function ExercisesView({ userId, timeZone, unitSystem }: { userId: string;
     .map(({ exercise }) => {
       const o = overview.get(exercise.id);
       const h = o?.history ?? [];
-      const last = h.at(-1);
-      const prevS = h.at(-2);
+      // Workouts with only warm-ups count as sessions, but aren't a result to show or compare.
+      const performances = h.filter((x) => summarizeSets(x.sets).workingSets > 0);
+      const last = performances.at(-1);
+      const prevS = performances.at(-2);
       const lastSum = last ? summarizeSets(last.sets) : null;
       return {
         exercise,
         context: o?.latestContext ?? null,
         sessions: o?.sessions ?? 0,
-        lastDate: last?.date,
+        lastDate: h.at(-1)?.date,
         lastSum,
         status: lastSum ? compareToPrevious(prevS ? summarizeSets(prevS.sets) : null, lastSum).status : null,
       };
@@ -246,7 +248,7 @@ async function ExercisesView({ userId, timeZone, unitSystem }: { userId: string;
                 <p className="truncate font-semibold">{r.exercise.name}</p>
                 <p className="num truncate text-xs text-muted">
                   {MUSCLE_LABELS[r.exercise.primaryMuscle]} · {r.sessions} session{r.sessions === 1 ? "" : "s"}
-                  {r.lastSum && r.lastSum.topWeightKg > 0 && <> · top {formatMass(r.lastSum.topWeightKg, unitSystem)} × {r.lastSum.repsAtTopWeight}</>}
+                  {r.lastSum && r.lastSum.topWeightKg > 0 && <> · top {formatLoad(r.lastSum.topWeightKg, unitSystem)} × {r.lastSum.repsAtTopWeight}</>}
                   {r.lastDate && <> · {formatLocalDate(r.lastDate, timeZone)}</>}
                 </p>
               </div>

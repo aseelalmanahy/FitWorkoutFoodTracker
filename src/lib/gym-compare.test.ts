@@ -27,3 +27,10 @@ describe("gym comparison", () => {
     expect(weightDifference(side("a", "x", m("A")), side("b", "y", m("B")))).toHaveProperty("reason");
   });
 });
+
+describe("BH-1219", () => {
+  it("a set of 0 reps is never the best one", () => {
+    expect(bestSet([set(0, 100), set(5, 80)])).toMatchObject({ reps: 5, weightKg: 80 });
+    expect(bestSet([set(0, 100)])).toBeNull();
+  });
+});

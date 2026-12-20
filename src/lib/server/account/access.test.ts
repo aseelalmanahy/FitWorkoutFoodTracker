@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAttempts, hashPassword } from "@/lib/server/auth";
-import { _resetLoginThrottle, acquirePasswordCheck } from "@/lib/server/login-throttle";
+import { _resetLoginThrottle, _setLoginSleep, acquirePasswordCheck } from "@/lib/server/login-throttle";
 import { JOB_DEADLINE_MS, _accountJobsIdle, _accountJobsWaiting, enqueueAccountJob } from "@/lib/server/mail/queue";
 import { MailRejected, type MailMessage } from "@/lib/server/mail/transport";
 import { NOTICE } from "@/lib/legal/notice";
@@ -703,6 +703,17 @@ describe("password reset", () => {
     expect(f.cookies.has("fit_session")).toBe(false);
     expect(f.cookieDeletes).toContain("fit_device");
     expect((await post("login", { email: user.email, password: PASSWORD })).status).toBe(401);
+    expect((await post("login", { email: user.email, password: NEW_PASSWORD })).status).toBe(200);
+  });
+
+  it("QA17-14: failed sign-ins before the reset don't lock the new password out", async () => {
+    const user = await makeUser();
+    _setLoginSleep(async () => {});
+    let last = 0;
+    for (let i = 0; i < 40 && last !== 429; i++) last = (await post("login", { email: user.email, password: "wrong wrong wrong" })).status;
+    expect(last).toBe(429);
+    const token = await askReset(user.email);
+    expect((await post("reset", { token, password: NEW_PASSWORD })).status).toBe(200);
     expect((await post("login", { email: user.email, password: NEW_PASSWORD })).status).toBe(200);
   });
 

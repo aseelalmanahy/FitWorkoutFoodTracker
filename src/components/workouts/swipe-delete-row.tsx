@@ -51,6 +51,7 @@ export function SwipeDeleteRow({ sessionId, name, href, children, className }: {
         style={{ transform: `translateX(${offset}px)`, transition: drag.current?.horizontal ? "none" : "transform 180ms ease", touchAction: "pan-y", position: "relative" }}
         onPointerDown={(e) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
+          suppressClick.current = false; // touch browsers send no click after a swipe, so it mustn't wait for one
           drag.current = { x: e.clientX, y: e.clientY, base: open ? -ACTION : 0, horizontal: null, moved: false };
         }}
         onPointerMove={(e) => {

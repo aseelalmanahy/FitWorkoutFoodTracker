@@ -88,7 +88,14 @@ fi
 
 # The proxy waits for a healthy app, so a release that can't start fails here: that's a rollback, not an abort.
 compose "$TAG" up -d app proxy || rollback "the new app didn't start"
+# Compose doesn't notice that a mounted file's contents changed, so an edited Caddyfile needs a new proxy container.
+CADDY_SUM=$(cat Caddyfile ${DEPLOY_EXTRA_COMPOSE:+"$DEPLOY_EXTRA_COMPOSE"} | sha256sum | cut -d' ' -f1)
+if [ "$(cat .deployed-proxy 2>/dev/null || true)" != "$CADDY_SUM" ]; then
+  log "the proxy's configuration changed: recreating it"
+  compose "$TAG" up -d --force-recreate --no-deps proxy || rollback "the proxy didn't start"
+fi
 wait_healthy "$TAG" || rollback "the new app didn't become healthy"
 smoke_settled || rollback "the smoke test failed"
 echo "$TAG" > "$STATE"
+echo "$CADDY_SUM" > .deployed-proxy
 log "DEPLOYED $TAG"

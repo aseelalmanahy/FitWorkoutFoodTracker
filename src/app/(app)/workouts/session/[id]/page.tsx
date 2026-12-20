@@ -11,8 +11,8 @@ import { Page } from "@/components/page";
 
 export const metadata = { title: "Log workout" };
 
-const pickSet = (s: { id: string; setNumber: number; reps: number; weightKg: number; isWarmup: boolean }) => ({
-  id: s.id, setNumber: s.setNumber, reps: s.reps, weightKg: s.weightKg, isWarmup: s.isWarmup,
+const pickSet = (s: { id: string; setNumber: number; reps: number; weightKg: number; isWarmup: boolean; createdAt: Date }) => ({
+  id: s.id, setNumber: s.setNumber, reps: s.reps, weightKg: s.weightKg, isWarmup: s.isWarmup, createdAt: s.createdAt.toISOString(),
 });
 
 export default async function SessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ setup?: string }> }) {
@@ -28,19 +28,23 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
     getPreviousPerformances(user.id, session.exercises.map((e) => ({ exerciseId: e.exerciseId, gymEquipmentId: e.gymEquipmentId })), { excludeSessionId: id }),
     listGyms(user.id),
   ]);
-  // The plan entry each row was started from (as Today and History read it, CR-0026), else the plan's entry for its exercise.
+  // Reps and weight to aim for aren't kept with a workout, so they're shown only while the plan still has the very entry the
+  // row was started from. Saving a plan replaces its entries, so today's plan never stands in for the one used then (QA17-9).
   const tplRows = session.template?.exercises ?? [];
-  const entryFor = (e: { templateExerciseId: string | null; plannedExerciseId: string | null; exerciseId: string }) =>
-    tplRows.find((t) => t.id === e.templateExerciseId) ?? tplRows.find((t) => t.exerciseId === (e.plannedExerciseId ?? e.exerciseId));
   const gyms: LoggerGym[] = gymRows.map((g) => ({
     id: g.id, name: g.name,
     machines: g.equipment.flatMap((m) => (m.name ? [{ id: m.id, name: m.name, exerciseId: m.exerciseId }] : [])),
   }));
 
-  const initial: LoggerExercise[] = session.exercises.map((e) => {
-    const p = prev.get(contextKey(e.exerciseId, e.gymEquipmentId));
+  const initial: LoggerExercise[] = session.exercises.map((e, i) => {
+    const key = contextKey(e.exerciseId, e.gymEquipmentId);
+    const p = prev.get(key);
+    const nth = session.exercises.slice(0, i).filter((x) => contextKey(x.exerciseId, x.gymEquipmentId) === key).length;
+    const original = e.substitutesId ? session.exercises.find((x) => x.id === e.substitutesId) : undefined;
+    const planNotes = tplRows.find((x) => x.id === e.templateExerciseId)?.notes ?? null;
+    // The number of sets is the one it was started with (QA17-9), and an exercise started without one isn't given one.
     // A swapped-in exercise keeps the plan's sets and reps for what it replaced, but not its weight (WT-04).
-    const t = entryFor(e);
+    const t = e.targetSets !== null ? tplRows.find((x) => x.id === e.templateExerciseId) : undefined;
     const swappedIn = e.plannedExerciseId != null && e.plannedExerciseId !== e.exerciseId;
     return {
       id: e.id,
@@ -48,10 +52,13 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
       notes: e.notes,
       restSeconds: e.restSeconds,
       sets: e.sets.map(pickSet),
-      prev: p ? { date: p.date.toISOString(), sets: p.sets.map(pickSet) } : null,
-      target: targetForExercise(t ? { sets: t.targetSets, repsMin: t.targetRepsMin, repsMax: t.targetRepsMax, weightKg: t.targetWeightKg } : null, { swappedIn }),
+      prev: p ? { date: p.date.toISOString(), sets: p.times[Math.min(nth, p.times.length - 1)].map(pickSet) } : null,
+      targetSets: e.targetSets,
+      target: targetForExercise(t ? { sets: e.targetSets!, repsMin: t.targetRepsMin, repsMax: t.targetRepsMax, weightKg: t.targetWeightKg } : null, { swappedIn }),
       machine: e.machine?.name ? { id: e.machine.id, name: e.machine.name } : null,
-      planned: e.plannedExercise ? { name: e.plannedExercise.name } : null,
+      planned: e.plannedExercise ? { name: e.plannedExercise.name, canRevert: e.substitutesId !== null, backTo: original?.exercise.name } : null,
+      added: e.templateExerciseId === null && e.substitutesId === null,
+      planNotes,
       swappedOut: e.substitutedBy.length > 0,
     };
   });
@@ -67,7 +74,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   // The logger stays one focused column on every screen: it's a task, and wider wouldn't help.
   return (
     <Page width="focused">
-      <WorkoutLogger sessionId={id} name={session.name} startedAt={session.startedAt.toISOString()} units={profile.unitSystem} initial={initial} initialNotes={session.notes}
+      <WorkoutLogger sessionId={id} name={session.name} startedAt={session.startedAt.toISOString()} timeZone={profile.timezone} units={profile.unitSystem} initial={initial} initialNotes={session.notes}
         gyms={gyms} gymId={session.gymLocationId} fromPlan={Boolean(session.templateId)} setup={setup} />
     </Page>
   );

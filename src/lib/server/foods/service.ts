@@ -7,7 +7,7 @@ import { MAX_SERVING_AMOUNT, NUTRIENT_KEYS, sanitizePer100, type Nutrients } fro
 import { getUsdaFood, searchUsda, usdaOrigin } from "./usda";
 import { getOffProduct, offOrigin, searchOff } from "./openfoodfacts";
 import { rankFoods, singular } from "./rank";
-import { checkGtin, gtinForms } from "@/lib/food/gtin";
+import { checkGtin, compressToUpcE, gtinForms } from "@/lib/food/gtin";
 import { isOwnRateLimit, SingleFlight, TtlCache } from "./http";
 
 /**
@@ -232,7 +232,9 @@ export async function lookupExternalFood(source: ExternalSource, sourceId: strin
     try {
       return await upsertExternalFood(await fetchers[source](sourceId, userId));
     } catch (e) {
-      if (source === "OPEN_FOOD_FACTS" && e instanceof ExternalFoodError && e.kind === "not_found") notFound.set(key, true);
+      // Only a code the provider could have been asked about: an id refused before any request (not a barcode) isn't
+      // remembered, so junk ids can't crowd real "no product" answers out of the shared cache.
+      if (source === "OPEN_FOOD_FACTS" && e instanceof ExternalFoodError && e.kind === "not_found" && /^\d{6,14}$/.test(sourceId)) notFound.set(key, true);
       // A stale copy from the same provider is better than nothing during an outage;
       // a copy of unknown or different origin is never used.
       if (now && isTrustedFood(now)) return now;
@@ -382,6 +384,9 @@ async function barcodeRecords(code: string, userId: string): Promise<SearchItem[
     : [];
   // Every distinct fresh record is listed (none is chosen); with none, the provider is asked, once, and it's stored.
   if (saved.length) return saved.map((r) => fromDto(foodToDto(r)));
+  // A code whose check digit fails was mistyped: it's never sent to a provider (the V2.6.1 rule the barcode route keeps).
+  // The person's own foods are still matched by it as typed, elsewhere.
+  if (!forms.length) return [];
   return [fromDto(foodToDto(await lookupExternalFood("OPEN_FOOD_FACTS", code, userId)))];
 }
 
@@ -390,9 +395,12 @@ export const isBarcode = (q: string) => /^\d{8,14}$/.test(q);
 /**
  * CR-0020 (D1): the codes a person's own food may be saved under for this code. A valid retail code is the same product
  * as UPC-A, EAN-13 or GTIN-14 (a corrected version saved from Open Food Facts carries its 13 digits, the package prints
- * 12), so all its forms match; any other code (a store's own, or one whose check digit fails) only as typed.
+ * 12), so all its forms match, the 8-digit UPC-E a small package prints among them; any other code (a store's own, or one whose check digit fails) only as typed.
  */
-export const ownBarcodeForms = (code: string) => [...new Set([code, ...gtinForms(code)])];
+export const ownBarcodeForms = (code: string) => {
+  const forms = gtinForms(code);
+  return [...new Set([code, ...forms, ...forms.filter((f) => f.length === 12).flatMap(compressToUpcE)])];
+};
 
 /** Words of a custom-food search. Bounded, as each word adds to the query. */
 export const CUSTOM_SEARCH_MAX_WORDS = 8;
@@ -418,6 +426,13 @@ const wordInFood = (word: string) => ({
  */
 export const DEMO_FOOD_ID_PREFIX = "demo-food-";
 export const isSeededDemoFood = (f: { source: string; sourceId: string }) => f.source === "CUSTOM" && f.sourceId.startsWith(DEMO_FOOD_ID_PREFIX);
+
+/**
+ * NUT-AUD-O7: the list of one person's own custom foods (GET /api/foods). Their own rows only, as before, and now without
+ * the seeded demo foods, which search, Recent, the barcode lookup, edit and delete already leave out. Those rows stay in
+ * the database with the entries that use them, and can still be opened by id from such an entry.
+ */
+export const ownCustomFoodsWhere = (userId: string): Prisma.FoodWhereInput => ({ userId, source: "CUSTOM", NOT: { sourceId: { startsWith: DEMO_FOOD_ID_PREFIX } } });
 
 /** The custom-food query for one person. Their own foods only, whatever the query says, and no seeded demo food. */
 export function customFoodWhere(userId: string, q: string): Prisma.FoodWhereInput {

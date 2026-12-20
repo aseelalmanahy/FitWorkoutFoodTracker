@@ -20,9 +20,9 @@ export default async function ActivateProgramPage({ params, searchParams }: { pa
   const chosen = parseWeekdays(w, preview.days.map((d) => d.id));
   return (
     <Page width="medium">
-      <PageHeader title="Set as active program" subtitle={preview.program.name} back={`/workouts/programs/${id}`} />
+      <PageHeader wrapTitle title="Set as active program" subtitle={preview.program.name} back={`/workouts/programs/${id}`} />
       {preview.days.length === 0 ? <p className="text-sm text-muted">This program has no workouts.</p> : (
-        <ActivateProgram key={preview.version} programId={preview.program.id} programName={preview.program.name} days={preview.days} proposed={chosen ?? preview.proposed} current={preview.current} version={preview.version} alreadyActive={preview.alreadyActive} today={localToday(profile.timezone)} />
+        <ActivateProgram key={`${preview.version}:${preview.run ? `${preview.run.start}:${preview.run.end}` : ""}:${preview.ending?.id ?? ""}`} programId={preview.program.id} programName={preview.program.name} days={preview.days} proposed={chosen ?? preview.proposed} current={preview.current} version={preview.version} alreadyActive={preview.alreadyActive} run={preview.run} ending={preview.ending} today={localToday(profile.timezone)} />
       )}
     </Page>
   );

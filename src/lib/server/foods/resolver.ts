@@ -88,7 +88,8 @@ function describeFailure(e: unknown): { kind: string; message: string } {
     const kind = (e.details as { kind?: unknown } | undefined)?.kind;
     return { kind: typeof kind === "string" ? kind : e.status === 404 ? "not_found" : "unavailable", message: e.message };
   }
-  return { kind: "unavailable", message: e instanceof Error ? e.message : "The lookup failed." };
+  // Anything else (a database error, a bug) is described generically: its own text can name hosts and files.
+  return { kind: "unavailable", message: "The lookup failed. Try again in a moment." };
 }
 
 export async function resolveBarcode(userId: string, rawCode: string, deps: ResolverDeps = defaultDeps): Promise<BarcodeResolution> {

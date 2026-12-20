@@ -11,8 +11,9 @@ import { describe, expect, it } from "vitest";
 import { parseLabelExtraction } from "@/lib/label-extraction";
 import { validateImage } from "@/lib/server/images/validate";
 import { createLocalLabelExtractor } from "../local-ocr";
+import { REPO_ROOT } from "@/test/paths";
 
-const DIR = path.join(process.cwd(), ".cache", "label-photos");
+const DIR = path.join(REPO_ROOT, ".cache", "label-photos");
 const MANIFEST = path.join(__dirname, "off-photos.json");
 type Ref = Record<"kcal" | "protein" | "carbs" | "fat" | "fiber", number | null>;
 type Photo = { code: string; product: string | null; file: string; photo: string; reference: { per100g: Ref; perServing: Ref } };

@@ -54,7 +54,12 @@ export function assertLoggableDate(date: string, profile: Profile) {
 
 const nutrientData = (n: Nutrients) => ({ kcal: dec(n.kcal), protein: dec(n.protein), carbs: dec(n.carbs), fat: dec(n.fat), fiber: dec(n.fiber) });
 /** The quantity as the database stores it (Decimal(8,3)), so the stored amount and its nutrients always agree (A5). */
-export const storedQuantity = (q: number) => new Prisma.Decimal(q).toDecimalPlaces(3).toNumber();
+export const storedQuantity = (q: number) => {
+  const stored = new Prisma.Decimal(q).toDecimalPlaces(3).toNumber();
+  // Saved as 0, it would be an entry for nothing, with 0 calories.
+  if (stored <= 0) throw new HttpError(400, "That amount is too small to save. Enter at least 0.001, or use a smaller unit.");
+  return stored;
+};
 
 /** Raw-amount logging: a 1 g (or 1 ml) "serving" with quantity = amount. */
 const rawServing = (unit: "G" | "ML") => ({ label: unit === "ML" ? "ml" : "g", amount: 1 });
@@ -82,6 +87,8 @@ async function servingFor(food: { id: string; basisUnit: "G" | "ML" }, servingId
 
 /** Keeps a single entry physically sensible and inside DECIMAL precision. */
 function assertEntryAmount(servingAmount: number, quantity: number, unit: "G" | "ML") {
+  // A positive quantity below the stored precision (0.0004) would be kept as 0: an entry of nothing, counted as a logged day.
+  if (!(quantity > 0)) throw new HttpError(400, "Quantity must be at least 0.001");
   if (servingAmount * quantity > MAX_ENTRY_AMOUNT) {
     throw new HttpError(400, `An entry can't exceed ${MAX_ENTRY_AMOUNT.toLocaleString("en-US")} ${unit === "ML" ? "ml" : "g"}`);
   }
@@ -169,6 +176,8 @@ export async function updateEntry(
       if (!entry.foodId) throw new HttpError(400, "The original food was deleted; only quantity can be changed");
       const food = await getVisibleFood(userId, entry.foodId);
       if (!food || !isTrustedFood(food)) throw new HttpError(409, "This food's data is no longer current; change the quantity or grams instead");
+      // Grams are never read as millilitres: the entry's values are per 100 of the unit it was logged in.
+      if (food.basisUnit !== entry.basisUnit) throw new HttpError(409, "This food is now measured in a different unit, so its servings don't fit this entry. Change the quantity instead");
       // CR-0014: the person chose from this food's serving list as it was when they opened the entry. If it has
       // changed since (a provider refresh), nothing is saved and the current list goes back to be chosen from again.
       if (input.expectedRevision) {

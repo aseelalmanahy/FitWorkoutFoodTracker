@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { EXERCISE_ALIASES, type ExerciseAlias } from "./exercise-aliases";
 import { aliasesMatching, exactAliasTarget, normalizeExerciseName, sameExerciseName, searchExercises } from "./exercise-search";
 import { matchClassOf, matchExercise, type MatchClass } from "./workout-import/match";
+import { REPO_ROOT } from "@/test/paths";
 
-const seed = readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8");
+const seed = readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8");
 const builtIns = [...seed.matchAll(/\["([^"]+)", "([A-Z_]+)", "([A-Z_]+)"\]/g)].map((m, i) => ({ id: `b${i}`, name: m[1], primaryMuscle: m[2], equipment: m[3], userId: null as string | null }));
 const byName = new Map(builtIns.map((e) => [e.name, e]));
 

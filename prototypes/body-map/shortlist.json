@@ -1,0 +1,77 @@
+{
+ "Dumbbell Shrug": {
+  "evidence": "Strong",
+  "says": "A one-arm shrug gave the highest upper trap activity of 10 exercises. This is the two-arm form",
+  "review": "Grip as a secondary muscle is general knowledge, not measured"
+ },
+ "Barbell Shrug": {
+  "evidence": "Strong",
+  "says": "As above. The study didn't use a barbell",
+  "review": "As above"
+ },
+ "Prone Dumbbell Y Raise": {
+  "evidence": "Strong",
+  "says": "The face-down overhead raise gave the highest lower trap activity, and high middle trap activity",
+  "review": "Bench angle; add the middle traps as a secondary muscle? Shoulder pain caution"
+ },
+ "Chest-Supported Dumbbell Row": {
+  "evidence": "Moderate",
+  "says": "Supports the rear shoulders and middle traps. The lats are inferred from other rows",
+  "review": "The lats as a main muscle"
+ },
+ "Cable External Rotation": {
+  "evidence": "Moderate",
+  "says": "Standing rotation was measured, with less rotator cuff activity than lying on the side",
+  "review": "Used in rehabilitation: wording mustn't read as treatment"
+ },
+ "Side-Lying Dumbbell External Rotation": {
+  "evidence": "Strong",
+  "says": "Gave the highest activity in two rotator cuff muscles of 7 exercises",
+  "review": "Rehabilitation wording; a towel under the elbow, as in the study?"
+ },
+ "Push-Up Plus": {
+  "evidence": "Strong",
+  "says": "Among the highest serratus activity in two studies",
+  "review": "The chest as a main muscle is inferred from the push-up part"
+ },
+ "Back Extension": {
+  "evidence": "Moderate",
+  "says": "Lower back, glutes and hamstrings were all measured. Which one leads isn't settled",
+  "review": "**Back caution**, and whether the glutes are a main muscle"
+ },
+ "Hanging Knee Raise": {
+  "evidence": "Moderate",
+  "says": "High abdominal and oblique activity, measured in arm straps, not from the hands. Hip flexors are inferred",
+  "review": "**Back caution**: the study warns about similar exercises for people with low back problems"
+ },
+ "Crunch": {
+  "evidence": "Strong",
+  "says": "High upper and lower abdominal activity",
+  "review": "Neck and back caution"
+ },
+ "Tibialis Raise": {
+  "evidence": "Weak",
+  "says": "A physiotherapy company's article, no study. The movement itself is what this muscle does",
+  "review": "Replace the source with a study or textbook"
+ },
+ "Cable Hip Adduction": {
+  "evidence": "Moderate",
+  "says": "The same movement with an elastic band was high intensity. The cable wasn't tested",
+  "review": "That band results carry over to a cable"
+ },
+ "Side-Lying Hip Abduction": {
+  "evidence": "Strong",
+  "says": "Two reviews. Turning the hip in gave high side-glute activity",
+  "review": "Whether to say to turn the leg in slightly"
+ },
+ "Dumbbell Side Lunge": {
+  "evidence": "Moderate",
+  "says": "Inner thigh activity was measured, and was below side-lying adduction. Quads and glutes are inferred",
+  "review": "Quads and glutes as main muscles; knee caution"
+ },
+ "Cable Woodchop": {
+  "evidence": "Weak",
+  "says": "No study of the chop itself. Loaded torso twists worked the obliques",
+  "review": "**Back caution**, and the oblique claim"
+ }
+}

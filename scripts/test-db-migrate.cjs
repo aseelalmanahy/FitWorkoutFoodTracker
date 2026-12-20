@@ -21,6 +21,7 @@ const { TEST_DB_MARKER_PREFIX } = require("./lib/test-db-guard.cjs");
 /** Each entry is a written authorization from the owner, for fitdb_test only. */
 const AUTHORIZED = Object.freeze({
   "20261115120000_program_runs": "owner, 2026-11-16: CR-0030 migration decision, test database only",
+  "20261217120000_session_target_sets": "owner, 2026-12-17: QA17-9 approved for implementation and migration on fitdb_test only",
 });
 const TARGET = "fitdb_test";
 const PG_BIN = "C:/Program Files/PostgreSQL/18/bin";

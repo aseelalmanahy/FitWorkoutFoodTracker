@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, api, isUncertainFailure, parseNum, saveFailureMessage } from "@/lib/client/api";
+import { ApiError, SAVE_TIMEOUT_MS, api, isUncertainFailure, parseNum, saveFailureMessage } from "@/lib/client/api";
 import { ACTIVITY_LABELS, type ActivityLevel, type FitnessGoal } from "@/lib/energy";
-import { cmToIn, inToCm, kgToLb, lbToKg, round, type UnitSystem } from "@/lib/units";
+import { inToCm, kgToLb, lbToKg, round, toFeetInches, type UnitSystem } from "@/lib/units";
 import { Button, Card, ErrorText, Field, Input, Select, cx } from "@/components/ui";
 
 type Experience = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
@@ -105,13 +105,16 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
   const [experience, setExperience] = useState<Experience | "">(initial?.experience ?? "");
   const [days, setDays] = useState(initial?.workoutDaysPerWeek != null ? String(initial.workoutDaysPerWeek) : "");
 
+  // What this form last loaded or saved. The refresh after a save brings in what other devices changed; comparing with
+  // that would send this form's older answers back over it.
+  const [base, setBase] = useState({ sex, goal, activity, experience, days });
+
   // Display-unit text fields
   const initCm = initial?.heightCm ?? null;
-  const initFt = initCm != null ? Math.floor(cmToIn(initCm) / 12) : "";
-  const initIn = initCm != null ? round(cmToIn(initCm) - Number(initFt) * 12, 1) : "";
+  const initHeight = initCm != null ? toFeetInches(initCm) : null;
   const [heightCm, setHeightCm] = useState(initCm != null ? String(round(initCm, 1)) : "");
-  const [heightFt, setHeightFt] = useState(String(initFt));
-  const [heightIn, setHeightIn] = useState(String(initIn));
+  const [heightFt, setHeightFt] = useState(String(initHeight?.ft ?? ""));
+  const [heightIn, setHeightIn] = useState(String(initHeight?.inch ?? ""));
   const toDisp = (kg: number | null | undefined, u: UnitSystem | null) => (kg == null ? "" : String(round(u === "IMPERIAL" ? kgToLb(kg) : kg, 1)));
   const [weight, setWeight] = useState(toDisp(initial?.currentWeightKg, units));
   const [goalWeight, setGoalWeight] = useState(toDisp(initial?.goalWeightKg, units));
@@ -127,8 +130,15 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
   const [focusNext, setFocusNext] = useState<string | null>(null);
   const refusalHeading = useRef<HTMLHeadingElement>(null);
 
-  const toKg = (v: string) => (units === "IMPERIAL" ? lbToKg(parseNum(v)) : parseNum(v));
-  const computedHeightCm = units === "IMPERIAL" ? inToCm(parseNum(heightFt || "0") * 12 + parseNum(heightIn || "0")) : parseNum(heightCm);
+  // What a converted text stands for, so switching units and back doesn't move the value by a rounding.
+  const converted = useRef<Partial<Record<"weight" | "goalWeight" | "height", { text: string; value: number }>>>({});
+  const toKg = (k: "weight" | "goalWeight", v: string) => {
+    const c = converted.current[k];
+    return c?.text === v ? c.value : units === "IMPERIAL" ? lbToKg(parseNum(v)) : parseNum(v);
+  };
+  const heightText = units === "IMPERIAL" ? `${heightFt}|${heightIn}` : heightCm;
+  const computedHeightCm = converted.current.height?.text === heightText ? converted.current.height.value
+    : units === "IMPERIAL" ? inToCm(parseNum(heightFt || "0") * 12 + parseNum(heightIn || "0")) : parseNum(heightCm);
 
   // Runs after the render that shows the element, so a field that has only just appeared can take focus.
   useEffect(() => {
@@ -144,17 +154,25 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
     if (u === units) return;
     setErrors((e) => ({ ...e, units: undefined }));
     if (units) {
-      const w = toKg(weight), gw = toKg(goalWeight), h = computedHeightCm;
-      setWeight(Number.isFinite(w) ? toDisp(w, u) : "");
-      setGoalWeight(Number.isFinite(gw) ? toDisp(gw, u) : "");
+      const kept: typeof converted.current = {};
+      // Text that isn't a number stays as typed, to be corrected: blank would mean "remove my goal weight".
+      const convert = (k: "weight" | "goalWeight", text: string, set: (t: string) => void) => {
+        const kg = toKg(k, text);
+        if (!Number.isFinite(kg)) return;
+        kept[k] = { text: toDisp(kg, u), value: kg };
+        set(toDisp(kg, u));
+      };
+      convert("weight", weight, setWeight);
+      convert("goalWeight", goalWeight, setGoalWeight);
+      const h = computedHeightCm;
       if (Number.isFinite(h) && h > 0) {
-        if (u === "METRIC") setHeightCm(String(round(h, 1)));
-        else {
-          const total = cmToIn(h);
-          setHeightFt(String(Math.floor(total / 12)));
-          setHeightIn(String(round(total - Math.floor(total / 12) * 12, 1)));
-        }
-      }
+        const { ft, inch } = toFeetInches(h);
+        const cm = String(round(h, 1));
+        kept.height = { text: u === "METRIC" ? cm : `${ft}|${inch}`, value: h };
+        if (u === "METRIC") setHeightCm(cm);
+        else { setHeightFt(String(ft)); setHeightIn(String(inch)); }
+      } else if (edited.height) { setHeightCm(""); setHeightFt(""); setHeightIn(""); }
+      converted.current = kept;
     }
     setUnits(u);
   }
@@ -173,11 +191,11 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
     if (units) {
       if (edited.height && !cleared.height && (!Number.isFinite(computedHeightCm) || computedHeightCm < 100 || computedHeightCm > 250)) fail("height");
       if (edited.weight && !cleared.weight) {
-        const w = toKg(weight);
+        const w = toKg("weight", weight);
         if (!Number.isFinite(w) || w < 30 || w > 300) fail("weight");
       }
       if (edited.goalWeight && goalWeight.trim()) {
-        const gw = toKg(goalWeight);
+        const gw = toKg("goalWeight", goalWeight);
         if (!Number.isFinite(gw) || gw < 30 || gw > 300) fail("goalWeight");
       }
     }
@@ -192,14 +210,14 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
       if (cleared[k]) body[field] = null;
       else if (changed) body[field] = value();
     };
-    add("sex", "sex", sex !== initial?.sex, () => sex);
+    add("sex", "sex", sex !== base.sex, () => sex);
     add("height", "heightCm", !!edited.height, () => round(computedHeightCm, 2));
-    add("weight", "currentWeightKg", !!edited.weight, () => round(toKg(weight), 3));
-    if (initial && goal !== (initial.goal ?? null)) body.goal = goal;
-    add("activity", "activityLevel", activity !== initial?.activityLevel, () => activity);
-    add("experience", "experience", experience !== initial?.experience, () => experience);
-    add("days", "workoutDaysPerWeek", days !== String(initial?.workoutDaysPerWeek), () => Number(days));
-    if (edited.goalWeight) body.goalWeightKg = goalWeight.trim() ? round(toKg(goalWeight), 3) : null;
+    add("weight", "currentWeightKg", !!edited.weight, () => round(toKg("weight", weight), 3));
+    if (initial && goal !== base.goal) body.goal = goal;
+    add("activity", "activityLevel", activity !== base.activity, () => activity);
+    add("experience", "experience", experience !== base.experience, () => experience);
+    add("days", "workoutDaysPerWeek", days !== base.days, () => Number(days));
+    if (edited.goalWeight) body.goalWeightKg = goalWeight.trim() ? round(toKg("goalWeight", goalWeight), 3) : null;
     return body;
   }
 
@@ -231,8 +249,9 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
         unitSystem: units,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
         ...storedChanges(),
-      });
+      }, { timeoutMs: SAVE_TIMEOUT_MS });
       setEdited({});
+      setBase({ sex, goal, activity, experience, days });
       setSaved(true);
       if (redirectTo) router.replace(redirectTo);
       router.refresh();
@@ -282,7 +301,7 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
   const describedBy = (k: FieldKey) => (errors[k] ? errorId(k) : undefined);
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-5" noValidate>
       <Field label="Units" group {...fieldProps("units")}>
         <Segmented name="Units" id={fieldId("units")} describedBy={describedBy("units")} value={units} onChange={switchUnits} options={[{ v: "IMPERIAL", label: "lb / ft" }, { v: "METRIC", label: "kg / cm" }]} />
       </Field>

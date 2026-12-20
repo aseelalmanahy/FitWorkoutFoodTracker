@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { pageRegion, readPlanLayout } from "./plan-layout";
 import { renderPlanText, type TableReadResult } from "@/lib/workout-import/table-read";
+import { REPO_ROOT } from "@/test/paths";
 
 // PLAN_LAYOUT_TRACE=1 prints what each stage found; PLAN_LAYOUT_DUMP=<folder> also writes each picture read (for debugging only).
 let dumped = 0;
@@ -32,7 +33,7 @@ const plan = (r: TableReadResult | null) => r?.days.map((d) => [d.name, d.exerci
 const numberFlags = (r: TableReadResult | null) => r?.days.flatMap((d) => d.exercises.flatMap((e) => e.flags.filter((f) => (f.field === "sets" || f.field === "reps") && f.kind !== "time" && f.kind !== "low-confidence").map((f) => `${e.name}: ${f.field} ${f.kind}`))) ?? [];
 
 // --- 1. The owner's image -------------------------------------------------------------------------------------------
-const OWNER = path.join(process.cwd(), ".cache", "plan-images", "owner-three-column-original.png");
+const OWNER = path.join(REPO_ROOT, ".cache", "plan-images", "owner-three-column-original.png");
 const PRINTED = [
   ["Push", [
     ["Dumbbell Incline Press", "Upper Chest", 3, "10"], ["Dumbbell/Machine Chest Bench Press", "Mid/Lower Chest", 3, "12"],

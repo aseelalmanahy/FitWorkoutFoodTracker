@@ -13,5 +13,8 @@ export const GET = route<{ id: string }>(async (req, { user, params }) => {
   const machine = req.nextUrl.searchParams.get("machine") || null;
   if (machine && !(await prisma.gymEquipment.findFirst({ where: { id: machine, userId: user.id }, select: { id: true } }))) throw notFound("Machine");
   const map = await getPreviousPerformances(user.id, [{ exerciseId: params.id, gymEquipmentId: machine }], { excludeSessionId: exclude });
-  return { previous: map.get(contextKey(params.id, machine)) ?? null };
+  // ?nth=1: the exercise's second time in the workout, compared with its second time then (or the last, if there were fewer).
+  const nth = Math.min(Math.max(0, Math.trunc(Number(req.nextUrl.searchParams.get("nth"))) || 0), 100);
+  const found = map.get(contextKey(params.id, machine));
+  return { previous: found ? { sessionId: found.sessionId, date: found.date, sets: found.times[Math.min(nth, found.times.length - 1)] } : null };
 });

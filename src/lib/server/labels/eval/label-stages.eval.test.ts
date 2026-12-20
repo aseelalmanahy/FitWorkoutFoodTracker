@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { parseLabelExtraction, type LabelExtraction } from "@/lib/label-extraction";
 import { validateImage } from "@/lib/server/images/validate";
 import { createLocalLabelExtractor } from "../local-ocr";
+import { REPO_ROOT } from "@/test/paths";
 
 type Ref = Partial<Record<Key, number | null>>;
 type Photo = { code: string; file: string; reference: { per100g?: Ref; perServing?: Ref; servingSize?: { amount: number; unit: string } | null } };
@@ -24,7 +25,7 @@ type Key = (typeof KEYS)[number];
 const KEYS = ["kcal", "protein", "carbs", "fat", "fiber"] as const;
 const MANIFEST = process.env.LABEL_STAGES_MANIFEST;
 /** LABEL_STAGES_READER=baseline: the previous reader (CR-0010), from a git-ignored copy, for a before-and-after on the same photos. It has no trace, so its losses can only be counted, not placed. */
-const BASELINE = process.env.LABEL_STAGES_READER === "baseline" ? path.join(process.cwd(), ".cache", "baseline-reader", "local-ocr.ts") : null;
+const BASELINE = process.env.LABEL_STAGES_READER === "baseline" ? path.join(REPO_ROOT, ".cache", "baseline-reader", "local-ocr.ts") : null;
 const agrees = (got: number, ref: number) => Math.abs(got - ref) <= Math.max(0.05, Math.abs(ref) * 0.01);
 const basisOf = (b: string) => (b === "per_100g" || b === "per_100ml" ? "per100g" : b === "per_serving" ? "perServing" : null);
 /** The ways a number can be printed: "11.3" as "11.3" or "11,3"; "6" as "6". */

@@ -136,19 +136,23 @@ export async function updateCustomFood(userId: string, id: string, input: Custom
       throw new HttpError(409, "This food was changed since you opened it, so nothing was saved. Check its values, then save again.", { reason: "food_changed", food: current });
     }
     await tx.food.update({ where: { id }, data: values });
+    // A food's serving labels are unique, so what goes is removed first, and the container's old label is freed before
+    // the default can take it ("1 container (500 g)", or "100 g", may be the new serving).
+    const box = food.servings.find((s) => !s.isDefault && s.label.startsWith(`${CONTAINER_LABEL} (`)) ?? null;
+    const boxLabel = whole && !whole.equals(servingAmount) ? customServingLabel(CONTAINER_LABEL, whole.toNumber(), u) : null;
+    if (box && boxLabel === null) await tx.foodServing.delete({ where: { id: box.id } });
+    else if (box) await tx.foodServing.update({ where: { id: box.id }, data: { label: `replacing ${box.id}` } });
+    const hundred = food.servings.find((s) => !s.isDefault && s.label === `100 ${u}`) ?? null;
+    if (input.servingAmount === 100 && hundred) await tx.foodServing.delete({ where: { id: hundred.id } });
     const def = food.servings.find((s) => s.isDefault) ?? null;
     if (def) await tx.foodServing.update({ where: { id: def.id }, data: { label: servingLabel, amount: servingAmount, position: 0 } });
     else await tx.foodServing.create({ data: { foodId: id, label: servingLabel, amount: servingAmount, isDefault: true, position: 0 } });
     // The container and "100 g" servings follow the new serving, in place where they exist (their ids stay).
-    const box = food.servings.find((s) => !s.isDefault && s.label.startsWith(`${CONTAINER_LABEL} (`)) ?? null;
-    if (whole && !whole.equals(servingAmount)) {
-      const label = customServingLabel(CONTAINER_LABEL, whole.toNumber(), u);
-      if (box) await tx.foodServing.update({ where: { id: box.id }, data: { label, amount: whole, position: 1 } });
-      else await tx.foodServing.create({ data: { foodId: id, label, amount: whole, position: 1 } });
-    } else if (box) await tx.foodServing.delete({ where: { id: box.id } });
-    const hundred = food.servings.find((s) => !s.isDefault && s.label === `100 ${u}`) ?? null;
+    if (whole && boxLabel !== null) {
+      if (box) await tx.foodServing.update({ where: { id: box.id }, data: { label: boxLabel, amount: whole, position: 1 } });
+      else await tx.foodServing.create({ data: { foodId: id, label: boxLabel, amount: whole, position: 1 } });
+    }
     if (input.servingAmount !== 100 && !hundred) await tx.foodServing.create({ data: { foodId: id, label: `100 ${u}`, amount: new Prisma.Decimal(100), position: 2 } });
-    if (input.servingAmount === 100 && hundred) await tx.foodServing.delete({ where: { id: hundred.id } });
     return foodToDto(await tx.food.findUniqueOrThrow({ where: { id }, include: { servings: true } }));
   });
 }

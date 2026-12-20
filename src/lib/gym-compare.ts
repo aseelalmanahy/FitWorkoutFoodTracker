@@ -26,10 +26,10 @@ export function latestPerGym(sides: CmpSide[]): CmpSide[] {
   return [...seen.values()];
 }
 
-/** The heaviest working set, and of equal weights the one with more reps. Null when nothing was recorded. */
+/** The heaviest working set with a rep, and of equal weights the one with more reps. Null when nothing was recorded. */
 export function bestSet(sets: CmpSet[]): CmpSet | null {
   let best: CmpSet | null = null;
-  for (const s of sets) if (!s.isWarmup && (!best || s.weightKg > best.weightKg || (s.weightKg === best.weightKg && s.reps > best.reps))) best = s;
+  for (const s of sets) if (!s.isWarmup && s.reps >= 1 && (!best || s.weightKg > best.weightKg || (s.weightKg === best.weightKg && s.reps > best.reps))) best = s;
   return best;
 }
 

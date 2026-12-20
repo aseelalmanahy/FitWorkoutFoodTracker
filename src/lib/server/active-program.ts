@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/server/db";
 import { HttpError } from "@/lib/server/api";
 import { buildWeek, proposeWeekdays, scheduleChanges, scheduleVersion } from "@/lib/active-program";
-import { startRunOnActivation, type Duration } from "./program-runs";
+import { getActiveRun, runDates, startRunOnActivation, type Duration } from "./program-runs";
 
 /**
  * UI-06: one active training program per person (Profile.activeProgramId). Making a program active is always
@@ -24,11 +24,17 @@ const currentSlots = (userId: string) =>
 
 /** The preview: the program's days with suggested weekdays, today's schedule, and the version the confirmation must match. */
 export async function activationPreview(userId: string, programId: string) {
-  const [program, slots, profile] = await Promise.all([programDays(userId, programId), currentSlots(userId), prisma.profile.findUnique({ where: { userId }, select: { activeProgramId: true } })]);
+  const [program, slots, profile] = await Promise.all([programDays(userId, programId), currentSlots(userId), prisma.profile.findUnique({ where: { userId }, select: { activeProgramId: true, timezone: true } })]);
+  // A period this program already has running, so confirming again can keep it.
+  const run = await getActiveRun(userId, programId);
+  // Another program's running period, which activating this one ends.
+  const other = await prisma.programRun.findFirst({ where: { userId, status: "ACTIVE", OR: [{ programId: null }, { programId: { not: programId } }] }, orderBy: { createdAt: "desc" } });
   const dayIds = program.templates.map((t) => t.id);
   return {
     program: { id: program.id, name: program.name },
     alreadyActive: profile?.activeProgramId === program.id,
+    run: run && profile ? runDates(run, profile.timezone) : null,
+    ending: other && profile ? { id: other.id, name: other.programName, ...runDates(other, profile.timezone) } : null,
     days: program.templates.map((t) => ({ id: t.id, name: t.name, exercises: t._count.exercises })),
     proposed: proposeWeekdays(dayIds, slots),
     current: slots.map((s) => ({ weekday: s.weekday, position: s.position, templateId: s.templateId, name: s.template.name, program: s.template.program?.name ?? null })),

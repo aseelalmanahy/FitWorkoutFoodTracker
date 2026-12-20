@@ -15,6 +15,11 @@ body=$("${CURL[@]}" -D "$hdr" "$BASE/api/health"); code=$(awk 'NR==1{print $2}' 
 check "health answers ok, with the database" "$([ "$code" = 200 ] && [ "$body" = '{"status":"ok"}' ] && echo 1)" "$code $body"
 "${CURL[@]}" -o /dev/null -D "$hdr" "$BASE/login"; code=$(awk 'NR==1{print $2}' "$hdr")
 check "the login page loads" "$([ "$code" = 200 ] && echo 1)" "$code"
+for p in /sw.js /offline.html /icons/icon-192.png /manifest.webmanifest; do
+  code=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$BASE$p")
+  check "$p is served" "$([ "$code" = 200 ] && echo 1)" "$code"
+done
+"${CURL[@]}" -o /dev/null -D "$hdr" "$BASE/login"
 for h in strict-transport-security content-security-policy x-content-type-options referrer-policy; do
   check "header $h" "$(grep -qi "^$h:" "$hdr" && echo 1)"
 done

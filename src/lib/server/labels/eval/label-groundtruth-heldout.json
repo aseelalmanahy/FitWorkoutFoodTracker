@@ -1,0 +1,488 @@
+{
+ "about": "NUT-SCAN-3 held-out set (architect decision, 2026-12-18): photos from .cache/label-us (Open Food Facts, CC BY-SA), verified by eye at full size BEFORE the positional parser prototype was written, the same way as label-groundtruth.json. null = not printed; \"x\" = printed but not an exact amount, or its name is not legible (excluded). Left out: 7622300845759 (too blurry to verify). Not used while building the prototype.",
+ "dir": "label-us",
+ "photos": {
+  "20333737": {
+   "panel": "readable",
+   "note": "Lidl FR: shaded rows, values sit half a row above their names",
+   "per100": {
+    "basis": "g",
+    "kcal": 533,
+    "protein": 14.7,
+    "carbs": 43.2,
+    "fat": 32.4,
+    "fiber": 5
+   },
+   "serving": {
+    "kcal": 160,
+    "protein": 4.4,
+    "carbs": 13,
+    "fat": 9.7,
+    "fiber": 1.5
+   },
+   "servingSize": {
+    "amount": 30,
+    "unit": "g"
+   }
+  },
+  "20403027": {
+   "panel": "readable",
+   "note": "Lidl HR/RO: per 100 g only",
+   "per100": {
+    "basis": "g",
+    "kcal": 116,
+    "protein": 26,
+    "carbs": 0,
+    "fat": 1.3,
+    "fiber": null
+   },
+   "serving": null,
+   "servingSize": null
+  },
+  "20621483": {
+   "panel": "readable",
+   "note": "Lidl UK, %RI column",
+   "per100": {
+    "basis": "g",
+    "kcal": 362,
+    "protein": 11.1,
+    "carbs": 66.2,
+    "fat": 2,
+    "fiber": 17.2
+   },
+   "serving": {
+    "kcal": 181,
+    "protein": 5.6,
+    "carbs": 33.1,
+    "fat": 1,
+    "fiber": 8.6
+   },
+   "servingSize": {
+    "amount": 50,
+    "unit": "g"
+   }
+  },
+  "90162602": {
+   "panel": "readable",
+   "note": "Paragraph format, per 100 ml",
+   "per100": {
+    "basis": "ml",
+    "kcal": 46,
+    "protein": 0,
+    "carbs": 11,
+    "fat": 0,
+    "fiber": null
+   },
+   "serving": null,
+   "servingSize": null
+  },
+  "0016000170032": {
+   "panel": "readable",
+   "note": "US, two columns (cereal; with milk). Inline values are the cereal alone; the milk column prints calories (210) and %DV only",
+   "per100": null,
+   "serving": {
+    "kcal": 140,
+    "protein": 5,
+    "carbs": 29,
+    "fat": 2.5,
+    "fiber": 4
+   },
+   "servingSize": {
+    "amount": 39,
+    "unit": "g"
+   }
+  },
+  "00427920": {
+   "panel": "readable",
+   "note": "UK can, per 100 g and per 1/2 can (no gram amount); curved; shaded rows",
+   "per100": {
+    "basis": "g",
+    "kcal": 106,
+    "protein": 7.1,
+    "carbs": 13.8,
+    "fat": 0.8,
+    "fiber": 7.7
+   },
+   "serving": {
+    "kcal": 125,
+    "protein": 8.4,
+    "carbs": 16.3,
+    "fat": 0.9,
+    "fiber": 9.1
+   },
+   "servingSize": null
+  },
+  "0048001213487": {
+   "panel": "readable",
+   "note": "US; fibre only in the footnote (not a value)",
+   "per100": null,
+   "serving": {
+    "kcal": 90,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 10,
+    "fiber": null
+   },
+   "servingSize": {
+    "amount": 13,
+    "unit": "g"
+   }
+  },
+  "0051500240946": {
+   "panel": "readable",
+   "note": "US",
+   "per100": null,
+   "serving": {
+    "kcal": 190,
+    "protein": 7,
+    "carbs": 8,
+    "fat": 16,
+    "fiber": 2
+   },
+   "servingSize": {
+    "amount": 33,
+    "unit": "g"
+   }
+  },
+  "0051500255162": {
+   "panel": "readable",
+   "note": "US side by side; the word Calories and the serving size are cut off (kcal excluded)",
+   "per100": null,
+   "serving": {
+    "kcal": "x",
+    "protein": 7,
+    "carbs": 8,
+    "fat": 16,
+    "fiber": 2
+   },
+   "servingSize": null
+  },
+  "0061232201047": {
+   "panel": "readable",
+   "note": "UK per 100 g and per biscuit (no gram amount); light on dark",
+   "per100": {
+    "basis": "g",
+    "kcal": 438,
+    "protein": 8.1,
+    "carbs": 65.9,
+    "fat": 14.4,
+    "fiber": 5.9
+   },
+   "serving": {
+    "kcal": 44,
+    "protein": 0.8,
+    "carbs": 6.6,
+    "fat": 1.4,
+    "fiber": 0.6
+   },
+   "servingSize": null
+  },
+  "0072250037129": {
+   "panel": "readable",
+   "note": "US",
+   "per100": null,
+   "serving": {
+    "kcal": 60,
+    "protein": 3,
+    "carbs": 13,
+    "fat": 0.5,
+    "fiber": 2
+   },
+   "servingSize": {
+    "amount": 26,
+    "unit": "g"
+   }
+  },
+  "0085696608044": {
+   "panel": "readable",
+   "note": "US paragraph format; fibre less than 1 g",
+   "per100": null,
+   "serving": {
+    "kcal": 50,
+    "protein": 6,
+    "carbs": 2,
+    "fat": 2,
+    "fiber": "x"
+   },
+   "servingSize": {
+    "amount": 85,
+    "unit": "g"
+   }
+  },
+  "0096619142453": {
+   "panel": "readable",
+   "note": "US on a bag; fibre <1g",
+   "per100": null,
+   "serving": {
+    "kcal": 160,
+    "protein": 5,
+    "carbs": 8,
+    "fat": 13,
+    "fiber": "x"
+   },
+   "servingSize": {
+    "amount": 28,
+    "unit": "g"
+   }
+  },
+  "0097339000054": {
+   "panel": "readable",
+   "note": "US on a bottle; all zero",
+   "per100": null,
+   "serving": {
+    "kcal": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "fiber": null
+   },
+   "servingSize": {
+    "amount": 5,
+    "unit": "ml"
+   }
+  },
+  "0633148100013": {
+   "panel": "readable",
+   "note": "Mexican paragraph format, decimal commas",
+   "per100": null,
+   "serving": {
+    "kcal": 6.8,
+    "protein": 0.2,
+    "carbs": 0.6,
+    "fat": 0.4,
+    "fiber": 0.3
+   },
+   "servingSize": {
+    "amount": 3,
+    "unit": "g"
+   }
+  },
+  "0856069005209": {
+   "panel": "readable",
+   "note": "US",
+   "per100": null,
+   "serving": {
+    "kcal": 150,
+    "protein": 3,
+    "carbs": 18,
+    "fat": 8,
+    "fiber": 2
+   },
+   "servingSize": {
+    "amount": 30,
+    "unit": "g"
+   }
+  },
+  "0884912004710": {
+   "panel": "readable",
+   "note": "US, narrow",
+   "per100": null,
+   "serving": {
+    "kcal": 200,
+    "protein": 6,
+    "carbs": 46,
+    "fat": 1.5,
+    "fiber": 7
+   },
+   "servingSize": {
+    "amount": 58,
+    "unit": "g"
+   }
+  },
+  "3245550078704": {
+   "panel": "readable",
+   "note": "Multilingual; units in the row names (g), (kJ/kcal); values without units; headings stacked over 4 lines",
+   "per100": {
+    "basis": "g",
+    "kcal": 360,
+    "protein": 19.2,
+    "carbs": 56.4,
+    "fat": 9.8,
+    "fiber": 8.2
+   },
+   "serving": {
+    "kcal": 85,
+    "protein": 4,
+    "carbs": 11.8,
+    "fat": 2.1,
+    "fiber": 1.7
+   },
+   "servingSize": {
+    "amount": 21,
+    "unit": "g"
+   }
+  },
+  "5000112519945": {
+   "panel": "readable",
+   "note": "Coke PT on a can; values slightly above their names",
+   "per100": {
+    "basis": "ml",
+    "kcal": 0.2,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "fiber": null
+   },
+   "serving": null,
+   "servingSize": null
+  },
+  "5021185201223": {
+   "panel": "readable",
+   "note": "UK; kJ and kcal on two lines; serving fat <0.01g",
+   "per100": {
+    "basis": "g",
+    "kcal": 255,
+    "protein": 0.8,
+    "carbs": 62,
+    "fat": 0.2,
+    "fiber": 0.8
+   },
+   "serving": {
+    "kcal": 51,
+    "protein": 0.2,
+    "carbs": 12.4,
+    "fat": "x",
+    "fiber": 0.2
+   },
+   "servingSize": {
+    "amount": 20,
+    "unit": "g"
+   }
+  },
+  "5035660138782": {
+   "panel": "readable",
+   "note": "Paragraph format, three languages; fat and protein <0.5g",
+   "per100": {
+    "basis": "g",
+    "kcal": 255,
+    "protein": "x",
+    "carbs": 63,
+    "fat": "x",
+    "fiber": null
+   },
+   "serving": null,
+   "servingSize": null
+  },
+  "5036589255550": {
+   "panel": "readable",
+   "note": "Dotted leaders, light on dark",
+   "per100": {
+    "basis": "g",
+    "kcal": 72,
+    "protein": 4.2,
+    "carbs": 4.9,
+    "fat": 3.8,
+    "fiber": null
+   },
+   "serving": null,
+   "servingSize": null
+  },
+  "5057545918814": {
+   "panel": "readable",
+   "note": "UK on a crumpled bag; headings over two lines; kJ and kcal on two lines; %RI",
+   "per100": {
+    "basis": "g",
+    "kcal": 235,
+    "protein": 7.9,
+    "carbs": 46,
+    "fat": 1.4,
+    "fiber": 3.2
+   },
+   "serving": {
+    "kcal": 117,
+    "protein": 4,
+    "carbs": 23,
+    "fat": 0.7,
+    "fiber": 1.6
+   },
+   "servingSize": {
+    "amount": 50,
+    "unit": "g"
+   }
+  },
+  "6191509900664": {
+   "panel": "readable",
+   "note": "US",
+   "per100": null,
+   "serving": {
+    "kcal": 120,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 13,
+    "fiber": 0
+   },
+   "servingSize": {
+    "amount": 15,
+    "unit": "ml"
+   }
+  },
+  "7610900299072": {
+   "panel": "readable",
+   "note": "UK on a curved pot; values right-aligned far from names",
+   "per100": {
+    "basis": "g",
+    "kcal": 64,
+    "protein": 3.3,
+    "carbs": 4.7,
+    "fat": 3.5,
+    "fiber": null
+   },
+   "serving": null,
+   "servingSize": null
+  },
+  "7614500010617": {
+   "panel": "readable",
+   "note": "Toblerone, light on dark, small photo; %RI column",
+   "per100": {
+    "basis": "g",
+    "kcal": 535,
+    "protein": 6.3,
+    "carbs": 50.5,
+    "fat": 32.5,
+    "fiber": 8.8
+   },
+   "serving": {
+    "kcal": 134,
+    "protein": 1.6,
+    "carbs": 12.5,
+    "fat": 8.1,
+    "fiber": 2.2
+   },
+   "servingSize": {
+    "amount": 25,
+    "unit": "g"
+   }
+  },
+  "8005110413520": {
+   "panel": "readable",
+   "note": "AU: per serving first, then per 100 g; energy 110 kJ (26 Cal); fat less than 1 g; cut off below sodium",
+   "per100": {
+    "basis": "g",
+    "kcal": 26,
+    "protein": 1.2,
+    "carbs": 3.9,
+    "fat": "x",
+    "fiber": null
+   },
+   "serving": {
+    "kcal": 26,
+    "protein": 1.2,
+    "carbs": 3.9,
+    "fat": "x",
+    "fiber": null
+   },
+   "servingSize": {
+    "amount": 100,
+    "unit": "g"
+   }
+  },
+  "0012345678905": {
+   "panel": "none",
+   "note": "Supplement facts (no nutrition panel)"
+  },
+  "0096619756803": {
+   "panel": "none",
+   "note": "Water bottle label, no nutrition panel"
+  }
+ }
+}

@@ -5,8 +5,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { DraftExercise } from "./parse";
 import { confirmed, SKIP, statusOf, toConfirm, toRow, withoutDoubt } from "./review-row";
+import { REPO_ROOT } from "@/test/paths";
 
-const LIBRARY = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
+const LIBRARY = [...readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
 const id = (name: string) => LIBRARY.find((x) => x.name === name)!.id;
 const read = (name: string, over: Partial<DraftExercise> = {}): DraftExercise => ({ name, source: `${name}   2   10-15`, sets: 2, repsMin: 10, repsMax: 15, weight: null, restSeconds: null, notes: [], group: null, ...over });
 

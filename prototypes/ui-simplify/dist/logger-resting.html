@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mockup: logger-resting</title><style>:root {
+  --bg: #f2f4f7;          /* primary background */
+  --surface: #ffffff;     /* cards */
+  --surface-2: #e6eaf0;   /* secondary background, fills */
+  --fg: #1a1f27;          /* primary text, 15.0:1 on bg */
+  --muted: #5a6474;       /* secondary text, 5.4:1 on bg, 5.0:1 on surface-2 */
+  --line: #dce1e8;        /* dividers (decorative) */
+  --line-strong: #8892a1; /* control edges, 3.2:1 on cards */
+  --accent: #4a6a90;      /* primary accent */
+  --accent-fg: #ffffff;   /* text on accent, 5.6:1 */
+  --accent-ink: #3f5f86;  /* accent as text, 6.6:1 on cards */
+  --accent-soft: #e3eaf3; /* selected and highlighted fills */
+  --accent-2: #a2714f;    /* secondary accent */
+  --accent-2-soft: #e8c9b0;
+  --up: #356e55;          /* success and Improved, 5.1:1 on its tint */
+  --down: #8a531f;        /* warning and Down, 5.3:1 on its tint */
+  --warn: #8a531f;
+  --info: #4a6a90;        /* Matched */
+  --ring: #4a6a90;        /* focus, 5.1:1 on bg */
+  --chart-1: #4a6a90;     /* main series: slate blue */
+  --chart-2: #4c7f70;     /* second series: sage teal, e.g. protein */
+  --chart-3: #a2714f;     /* third: clay */
+  --chart-4: #7e6ea6;     /* fourth: muted violet */
+  --chart-grid: #e3e7ed;
+  --shadow: 0 1px 2px rgb(26 31 39 / 0.04), 0 4px 16px rgb(26 31 39 / 0.04);
+  /* Welcome panel: deep slate in both themes. Text 12.7:1, secondary text 7.3:1. */
+  --hero: #1f2b3a;
+  --hero-fg: #eef1f5;
+  --hero-muted: #aebacb;
+  --hero-accent: #e8c9b0;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1217;
+    --surface: #161b22;
+    --surface-2: #1c222b;
+    --fg: #e9edf2;
+    --muted: #98a2b1;
+    --line: #28303b;
+    --line-strong: #647081;
+    --accent: #8daad0;
+    --accent-fg: #0f1217;
+    --accent-ink: #9db6d8;
+    --accent-soft: #1f2a3a;
+    --accent-2: #d3a285;
+    --accent-2-soft: #5e3b24;
+    --up: #7dc0a2;
+    --down: #dda56c;
+    --warn: #dda56c;
+    --info: #8daad0;
+    --ring: #8daad0;
+    --chart-1: #8daad0;
+    --chart-2: #8fc2b2;
+    --chart-3: #d3a285;
+    --chart-4: #b8aada;
+    --chart-grid: #232a34;
+    --shadow: none;
+    --hero: #18212d;
+    --hero-fg: #eef1f5;
+    --hero-muted: #aebacb;
+    --hero-accent: #e8c9b0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1217;
+  --surface: #161b22;
+  --surface-2: #1c222b;
+  --fg: #e9edf2;
+  --muted: #98a2b1;
+  --line: #28303b;
+  --line-strong: #647081;
+  --accent: #8daad0;
+  --accent-fg: #0f1217;
+  --accent-ink: #9db6d8;
+  --accent-soft: #1f2a3a;
+  --accent-2: #d3a285;
+  --accent-2-soft: #5e3b24;
+  --up: #7dc0a2;
+  --down: #dda56c;
+  --warn: #dda56c;
+  --info: #8daad0;
+  --ring: #8daad0;
+  --chart-1: #8daad0;
+  --chart-2: #8fc2b2;
+  --chart-3: #d3a285;
+  --chart-4: #b8aada;
+  --chart-grid: #232a34;
+  --shadow: none;
+  --hero: #18212d;
+  --hero-fg: #eef1f5;
+  --hero-muted: #aebacb;
+  --hero-accent: #e8c9b0;
+  color-scheme: dark;
+}
+
+/* Phase 4 mockups. Colours are the app's own tokens, read from src/app/globals.css by build.cjs. */
+*{box-sizing:border-box;margin:0}html{background:var(--bg)}
+body{color:var(--fg);font:15px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Inter,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}a{color:inherit;text-decoration:none}ul,ol{list-style:none;padding:0}svg{display:block;flex:none}em{font-style:normal}
+main{padding:20px 16px 96px;max-width:560px;margin:0 auto}
+h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:700}h2{font-size:17px;font-weight:600}h3{font-size:15px;font-weight:600}
+.mut{color:var(--muted)}.s{font-size:13px}.b{font-weight:600}.warn{color:var(--warn)}.up{color:var(--up)}.ink{color:var(--accent-ink)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.row>*{min-width:0}.col{display:grid;gap:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}.card.flush{padding:0 16px}
+.sec{margin:24px 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font-weight:600;white-space:nowrap;background:var(--accent);color:var(--accent-fg)}
+.btn.main{width:100%;min-height:52px;font-size:16px}.btn.soft{background:var(--surface-2);color:var(--fg)}.btn.text{background:none;color:var(--accent-ink);padding:0 8px}.btn.full{width:100%}.btn.danger{background:none;color:var(--down)}
+.icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--muted);flex:none}.icon.add{background:var(--accent-soft);color:var(--accent-ink)}
+.list>li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 0;border-top:1px solid var(--line)}.list>li:first-child{border-top:0}.list>li>*{min-width:0}
+.go{display:flex;flex:1;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;text-align:left;padding:0}
+.bar{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:var(--accent)}
+.field{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface);padding:0 14px;font-size:16px}.field::placeholder{color:var(--muted);opacity:1}
+.search{position:relative}.search svg{position:absolute;left:14px;top:14px;color:var(--muted)}.search .field{padding-left:44px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}.chip{min-height:44px;padding:0 16px;border-radius:99px;background:var(--surface-2);font-weight:500;white-space:nowrap}.chip.on{background:var(--accent);color:var(--accent-fg)}
+.chips.wrap{flex-wrap:wrap;margin:8px 0 0;padding:0}
+.seg{display:flex;background:var(--surface-2);border-radius:12px;padding:2px;margin-top:8px}.seg button{flex:1;min-height:44px;border-radius:10px;padding:0 6px;font-size:14px;color:var(--muted);font-weight:500}.seg .on{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:var(--shadow)}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--up) 12%,transparent);color:var(--up);white-space:nowrap}
+.count{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--accent);color:var(--accent-fg);font-size:12px;padding:0 5px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);margin:8px -6px 0}.week>*{display:grid;place-items:center;min-height:44px}.week i{font-style:normal;display:grid;place-items:center;width:32px;height:32px;border-radius:99px;font-size:13px;font-weight:600;color:var(--muted)}.week .done i{background:var(--accent);color:var(--accent-fg)}.week .now i{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent-ink)}
+.macros{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}.macros .bar{margin-top:6px}
+.steps{display:flex;justify-content:space-between;margin-top:8px}.steps button{width:44px;height:44px;padding:0;display:grid;place-items:center}.steps i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:99px;border:2px solid var(--line-strong);font-weight:600;color:var(--muted);font-size:14px}.steps .on i{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.sets{display:grid;grid-template-columns:24px 1.1fr 1fr 1fr 44px;gap:4px 8px;align-items:center;margin-top:12px}.sets>*{min-width:0}.sets .th{font-size:12px;color:var(--muted)}.sets input{width:100%;text-align:center;border-radius:10px;font-weight:600;font-size:16px}.sets .saved{height:44px;border:0;background:color-mix(in srgb,var(--up) 8%,transparent)}.sets .next{height:52px;border:2px solid var(--accent);background:var(--surface);font-size:18px}.sets .plan{color:var(--muted);min-height:36px;display:grid;place-items:center}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin:16px -16px -16px}.tools button{display:grid;justify-items:center;gap:2px;min-height:56px;padding:8px 2px;font-size:13px;color:var(--muted);font-weight:500}
+.top{position:sticky;top:0;background:var(--bg);margin:-20px -16px 0;padding:8px 16px;border-bottom:1px solid var(--line);z-index:2}
+.bottom{position:fixed;inset:auto 0 0;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:4px 4px 8px;z-index:3}.bottom a{flex:1;display:grid;justify-items:center;gap:1px;min-height:52px;font-size:12px;font-weight:500;color:var(--muted);padding-top:4px}.bottom i{display:grid;place-items:center;width:48px;height:28px;border-radius:99px}.bottom .on{color:var(--fg)}.bottom .on i{background:var(--accent-soft);color:var(--accent-ink)}
+.sets .bad{border-color:var(--down)}.side{display:none}.dock{position:fixed;inset:auto 0 64px;padding:16px 16px 8px;z-index:2;background:linear-gradient(transparent,var(--bg) 25%)}
+.rest{position:fixed;inset:auto 12px 76px;border-radius:16px;background:var(--fg);color:var(--bg);padding:6px 8px 6px 16px;z-index:4;font-weight:600}.rest button{min-height:44px;padding:0 10px;font-weight:600}
+.scrim{position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:5}.sheet{position:fixed;inset:auto 0 0;background:var(--surface);border-radius:20px 20px 0 0;padding:12px 16px 24px;z-index:6}
+.note{background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:12px}.err{background:color-mix(in srgb,var(--down) 10%,transparent);color:var(--down)}
+.inline{padding:0;min-height:24px}
+.fig{display:block;width:100%;height:380px;margin-top:8px}
+@media(min-width:1024px){
+ body{padding-left:224px}.bottom{display:none}.side{display:flex;flex-direction:column;gap:4px;position:fixed;inset:0 auto 0 0;width:224px;padding:24px 12px;border-right:1px solid var(--line);background:var(--surface)}.side b{display:flex;gap:10px;align-items:center;padding:0 12px 20px;font-size:16px;line-height:1.25}.side a{display:flex;gap:12px;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;color:var(--muted);font-weight:500}.side .on{background:var(--accent-soft);color:var(--accent-ink)}.side .end{margin-top:auto}
+ main{max-width:1000px;padding:36px 32px}main.narrow{max-width:640px}h1{font-size:32px}.top{margin:-36px 0 0;padding:12px 0}
+ .cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 32px;align-items:start}.cols.rev>:first-child{order:2}.cols.ex{grid-template-columns:320px minmax(0,1fr)}
+ .chips{margin-inline:0;padding:0;flex-wrap:wrap}.dock{position:static;background:none;padding:12px 0 0}
+}
+</style><body><main class="narrow"><header class="top row"><div class="col"><span class="b">Push</span><span class="s mut">12 min</span></div><button class="btn soft">Finish</button></header>
+<div class="steps"><button class="on" aria-label="Exercise 1"><i>1</i></button><button class="" aria-label="Exercise 2"><i>2</i></button><button class="" aria-label="Exercise 3"><i>3</i></button><button class="" aria-label="Exercise 4"><i>4</i></button><button class="" aria-label="Exercise 5"><i>5</i></button></div>
+<div class="row"><span class="s mut">Exercise 1 of 5 · 0 completed</span><button class="btn text" style="margin-right:-8px">Full workout</button></div>
+<section class="card" style="margin-top:0"><div class="row" style="align-items:flex-start"><h2 style="font-size:22px;line-height:1.2">Barbell Bench Press</h2><span class="badge">▲ Improved</span></div><p class="mut" style="margin-top:2px">2 of 3 sets · Target 8–10 at 154.3 lb</p>
+<div class="sets"><span class="th">Set</span><span class="th">Last time</span><span class="th" style="text-align:center">lb</span><span class="th" style="text-align:center">Reps</span><span></span><span class="b">1</span><span class="mut">151.6 × 8</span><input class="saved" aria-label="Set 1 weight" value="154.3"><input class="saved" aria-label="Set 1 reps" value="10"><button class="icon" aria-label="Delete set 1"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="b">2</span><span class="mut">151.6 × 10</span><input class="saved" aria-label="Set 2 weight" value="154.3"><input class="saved" aria-label="Set 2 reps" value="10"><button class="icon" aria-label="Delete set 2"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="b">3</span><span class="mut">151.6 × 9</span><input class="next" aria-label="Weight" value="154.3"><input class="next" aria-label="Reps" value="9"><span></span></div>
+
+<button class="btn main" style="margin-top:12px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> Log set 3</button>
+<div class="tools"><button aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 20h14"/></svg>Warm-up</button><button><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>Swap</button><button><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v12l-4 4H5zM9 9h6M9 13h3"/></svg>Note</button><button><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l2.5 2.5M9 2h6"/></svg>Rest 1:30</button></div></section>
+<button class="btn text full" style="margin-top:8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Add exercise</button>
+<section class="card flush" style="margin-top:8px"><button class="go" style="min-height:52px" aria-expanded="false"><span class="b">Workout notes</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></section>
+<button class="btn danger full" style="margin-top:8px">Discard workout</button></main><div class="rest row" role="timer"><span>Rest 1:24</span><span><button>−15</button><button>+15</button><button>Skip</button></span></div><nav class="bottom" aria-label="Main"><a href="#" class=""><i><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></i>Today</a><a href="#" class="on"><i><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></i>Workouts</a><a href="#" class=""><i><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg></i>Nutrition</a><a href="#" class=""><i><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg></i>Progress</a><a href="#" class=""><i><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></i>Profile</a></nav>
+<nav class="side" aria-label="Main, side"><b><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden >
+      <rect width="32" height="32" rx="9" fill="var(--accent)" />
+      <rect x="7.5" y="17" width="4" height="8" rx="2" fill="var(--accent-fg)" opacity="0.55" />
+      <rect x="14" y="13" width="4" height="12" rx="2" fill="var(--accent-fg)" opacity="0.75" />
+      <rect x="20.5" y="9" width="4" height="16" rx="2" fill="var(--accent-fg)" />
+      <path d="M6.5 13.5c4-1.5 9-4.5 13-7.5" fill="none" stroke="var(--accent-2-soft)" stroke-width="1.8" stroke-linecap="round" />
+    </svg><span>FitWorkout<br>FoodTracker</span></b><a href="#" class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</a><a href="#" class="on"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Workouts</a><a href="#" class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-1.7 0-3 2.2-3 5s1.3 4 3 4v9"/></svg>Nutrition</a><a href="#" class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg>Progress</a><a href="#" class=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</a><a href="#" class="end"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Feedback</a></nav><script>for (const c of document.querySelectorAll(".chips:not(.wrap) .on")) c.parentElement.scrollLeft = c.offsetLeft - c.parentElement.offsetLeft - 60;</script></body></html>

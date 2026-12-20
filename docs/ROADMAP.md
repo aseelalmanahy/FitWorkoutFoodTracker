@@ -19,6 +19,10 @@ So:
 
 The list below reflects that. Delivered items are in [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md).
 
+## Next fix (owner, 2026-12-16)
+
+**CR36-6: stop changes to a finished workout through the API** ([BUG_TRACKER.md](BUG_TRACKER.md)). **Fixed in the working tree** (2026-12-17), not committed.
+
 ## A. Essential before an invited beta (in order)
 
 | Step | Objective | Contents | Depends on | Priority | Complexity | Database or infrastructure | Security and privacy | Acceptance / definition of done |
@@ -63,6 +67,7 @@ The list below reflects that. Delivered items are in [FEATURE_INVENTORY.md](FEAT
 | Streamed export (EXP-02) | Lift the 50,000-row limit | Follow-up (DF-15) | — | P2 | M | none | as for export |
 | Adaptive targets (a suggestion the person accepts) | Targets that follow the weight trend | Deferred (DF-08) | weight-log data; the clinical review | P2 | M | none | must not over-claim precision |
 | Final name and branding | One name, logo, icons | Open (PS-Q4, BRAND) | the owner | P2 | S–M | the domain | trademark check (pre-launch) |
+| History snapshots (SNAP-D1 to D4) | Past workouts and reports keep the goal weight, program, time zone and gym and machine names they had | Backlog, QA-1217 decision D; **four separate items**, none approved | product review per item | P3 | S each | likely a column or table each (migration, owner approval) | none new |
 
 ## D. Public-launch validation gate (Proposed; required before anyone not invited)
 
@@ -72,7 +77,8 @@ PS:288–301 lists:
 - backups and monitoring in operation;
 - an accessibility review;
 - a trademark check;
-- dependency and Prisma decisions.
+- dependency and Prisma decisions;
+- **the `tar` 8 compatibility and security review** (required by the owner before any public release, CR36-D3 in [DECISION_REGISTER.md](DECISION_REGISTER.md)).
 
 **Depends on:** 4.2 findings. **Priority:** P0 for a public launch. **Done when:** each item has its recorded evidence.
 
@@ -106,3 +112,19 @@ PS:288–301 lists:
 - Public discovery and photos are deferred (DF-02).
 
 **Database:** relationships, permissions and an access log. All need migrations from T2 on.
+
+## F. Phases 2 and 3 (2026-12-19: only the Exercise Explorer is approved to build)
+
+In the product review's order: a reviewed muscle list and mapping; finer text filters in the exercise picker; 10 to 15 more exercises; then, after the beta, the muscle drawing and any redesign. Details: [phase2/README.md](phase2/README.md). Decisions: P2-D1 to P2-D11 in [DECISION_REGISTER.md](DECISION_REGISTER.md).
+
+| Item | State | Next |
+|---|---|---|
+| Design: Option C on the phone, with B's charts | Recorded as the future direction, **after the beta** | Nothing now |
+| [Muscle Explorer](phase2/BODY_MAP.md) | Filters, body map and Exercises page in the private preview | Owner acceptance, a real iPhone, and a qualified review |
+| Saved copies of past reports | Backlog | Needs a migration |
+| [15 exercises](phase2/EXERCISE_SHORTLIST.md) | Prepared | A qualified review, then approval to add them |
+| [Time, distance and bands](phase2/MEASUREMENT_MODEL.md) | Proposed | Approval of the types, then of a migration |
+
+## Phase 4: a simpler UI (Stage 1 in owner testing since 2026-12-19; later stages not approved)
+
+Six stages, starting with shared parts and the Exercise Explorer: [DESIGN_PROPOSAL.md](phase4/DESIGN_PROPOSAL.md).

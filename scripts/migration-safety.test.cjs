@@ -12,7 +12,7 @@ const { unapprovedMigrations } = require("./lib/approved-migrations.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const MIGRATIONS = path.join(ROOT, "prisma", "migrations");
-const PENDING = ["20261108120000_feedback", "20261109120000_multi_gym", "20261110120000_workout_programs", "20261111120000_active_program"];
+const PENDING = ["20261108120000_feedback", "20261109120000_multi_gym", "20261110120000_workout_programs", "20261111120000_active_program", "20261115120000_program_runs", "20261217120000_session_target_sets"];
 
 test("every migration on disk is either approved or named as pending, and the pending ones aren't approved", () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, "prisma", "approved-migrations.json"), "utf8"));
@@ -67,6 +67,11 @@ test("the multi-gym migration only adds: nullable columns on existing tables, ne
   assert.match(sql, /"SessionExercise_substitutesId_fkey"[^;]+ON DELETE SET NULL/);
   assert.match(sql, /"GymLocation_userId_fkey"[^;]+ON DELETE CASCADE/);
   assert.match(sql, /CREATE UNIQUE INDEX "GymLocation_userId_name_key"/);
+});
+
+test("the target-sets migration (QA17-9) only adds one nullable column with no default, so no row is rewritten or guessed", () => {
+  const sql = fs.readFileSync(path.join(MIGRATIONS, "20261217120000_session_target_sets", "migration.sql"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("--")).join(" ").replace(/\s+/g, " ");
+  assert.equal(sql, 'ALTER TABLE "SessionExercise" ADD COLUMN "targetSets" INTEGER;');
 });
 
 test("any folder prisma would apply counts, whatever its name, and an approved migration edited since approval doesn't pass", () => {

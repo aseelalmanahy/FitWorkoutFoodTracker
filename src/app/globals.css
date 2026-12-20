@@ -186,6 +186,11 @@ input[type="date"]::-webkit-date-and-time-value {
     animation-duration: 0.01ms !important;
   }
 }
+/* iPhone Safari enlarges the page when a field with text under 16px is tapped, and leaves it enlarged. On touch screens
+   every field is 16px, unless it's deliberately larger. Pinch zoom stays available. */
+@media (pointer: coarse) {
+  input:not([type="file"], .text-lg), select, textarea { font-size: 16px; }
+}
 /* CR-0034: printing (Save as PDF) the data report shows only the report, in its light colours, without its controls. */
 @media print {
   body.printing-report > *:not(#data-report) { display: none !important; }
@@ -221,3 +226,13 @@ input[type="date"]::-webkit-date-and-time-value {
 .sheet-panel:has(.camera-fullscreen) { animation: none; }
 .cal-in-next { animation: cal-from-right 240ms ease-out; }
 .cal-in-prev { animation: cal-from-left 240ms ease-out; }
+/* A file picker shown as itself (label photo, meal photo, plan import) looks like the app's secondary button, with a
+   44 px tap target, instead of the browser's small default "Choose File". The ones hidden behind a styled label
+   (sr-only) are unaffected. */
+input[type="file"]:not(.sr-only) { max-width: 100%; font-size: 0.875rem; color: var(--muted); }
+input[type="file"]::file-selector-button {
+  min-height: 44px; margin-right: 0.75rem; padding: 0 1rem; border-radius: 0.75rem;
+  border: 0; background: var(--surface-2); color: var(--fg);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+input[type="file"]:disabled::file-selector-button { opacity: 0.5; cursor: default; }

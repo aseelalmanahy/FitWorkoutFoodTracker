@@ -2,12 +2,12 @@ import { route, parseBody } from "@/lib/server/api";
 import { customFoodSchema } from "@/lib/validation";
 import { prisma } from "@/lib/server/db";
 import { createCustomFood } from "@/lib/server/foods/custom";
-import { foodToDto } from "@/lib/server/foods/service";
+import { foodToDto, ownCustomFoodsWhere } from "@/lib/server/foods/service";
 import { readIdempotencyKey } from "@/lib/server/idempotency";
 
-/** The user's custom foods. */
+/** The user's custom foods, never another person's and never a seeded demo food (NUT-AUD-O7). */
 export const GET = route(async (_req, { user }) => {
-  const foods = await prisma.food.findMany({ where: { userId: user.id, source: "CUSTOM" }, include: { servings: true }, orderBy: { name: "asc" } });
+  const foods = await prisma.food.findMany({ where: ownCustomFoodsWhere(user.id), include: { servings: true }, orderBy: { name: "asc" } });
   return { foods: foods.map(foodToDto) };
 });
 

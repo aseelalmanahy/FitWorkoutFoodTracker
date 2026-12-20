@@ -20,6 +20,13 @@ export function WeightLogForm({ today, units, logged }: { today: string; units: 
   // Null means today, whichever day that now is, so a tab left open overnight doesn't keep yesterday's date.
   const [picked, setPicked] = useState<string | null>(null);
   const [weight, setWeight] = useState("");
+  // The units the typed weight is in. Changed elsewhere and then refreshed here, the number is converted with them.
+  const [typedIn, setTypedIn] = useState(units);
+  if (typedIn !== units) {
+    const value = parseNum(weight);
+    setTypedIn(units);
+    setWeight(Number.isFinite(value) ? String(round(units === "IMPERIAL" ? kgToLb(value) : fromDisplayMass(value, typedIn), 1)) : "");
+  }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const date = picked ?? today;
@@ -55,7 +62,7 @@ export function WeightLogForm({ today, units, logged }: { today: string; units: 
 
   return (
     <Card className="p-4">
-      <form onSubmit={onSubmit} className="space-y-3" noValidate>
+      <form method="post" onSubmit={onSubmit} className="space-y-3" noValidate>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date"><Input type="date" value={date} max={today} onChange={(e) => setPicked(e.target.value || null)} /></Field>
           <Field label={`Weight (${massUnit(units)})`}><Input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></Field>

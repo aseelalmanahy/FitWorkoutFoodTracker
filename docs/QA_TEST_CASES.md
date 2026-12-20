@@ -167,3 +167,125 @@ Fixture: the owner's original photo, the back of a Realgood chicken bag (1,500 �
   - WF-D16B: a lost answer, then a muscle change, then Save → refused;
   - FS-D1 to FS-D3 (demo account, read only), FS-U1, FS-U2.
 - **WebKit:** interrupted prefetches reproduced on purpose (`qa-r4.cjs webkit`). The browser tests ignore only that message, with or without a query before `_rsc`.
+
+## QA-1217 fixes (2026-12-17): the 32 findings of the whole-app bug hunt
+
+- **Unit tests:**
+  - `units.test.ts`: quarter-plate weights, an unchanged weight stored exactly in both units, no "12 in" (QA17-4, 29);
+  - `overload.test.ts`: the comparison during a workout (QA17-17); `exercise-progress.test.ts`: 0-rep sets (QA17-21);
+  - `program-run.test.ts`: a deleted plan's workouts, one performance per workout, extending an ended period (QA17-3, 15, 30);
+  - `active-program.test.ts`: what's still to do today (QA17-6);
+  - `validation.test.ts`: label rounding accepted, impossible labels still refused, sign-in password (QA17-7, 24);
+  - `parse.test.ts`: a weight after the reps, thousands separators, rep ranges unchanged (QA17-8);
+  - `time.test.ts`: every day of 2026 in 9 time zones (QA17-23);
+  - `api.test.ts` (client and server): messages in words, null characters (QA17-22, 24);
+  - `access.test.ts`: signing in right after a reset that followed failed tries (QA17-14);
+  - `converted-quantity.test.ts` (QA17-26).
+- **Browser, throwaway account, production build, stubbed food services:** the original reproduction of each finding, run again, plus:
+  - Today with two workouts scheduled, one finished and several others done that day;
+  - a period kept when weekdays change, ended when its program is deleted, and its report before and after a plan is deleted;
+  - a failed log out, a failed set edit, a failed start with a new gym then a retry under another name;
+  - a diary entry's unit changed while its food is held back; a failed food source searched again;
+  - a page left open past midnight (the browser's clock moved on); the units changed while a weight is typed;
+  - `/login`, `/register` and `/forgot-password` with scripts off.
+
+## QA-1217 final scope (2026-12-17): decisions A to E
+
+- **Unit tests:** `exercise-progress.test.ts` (no target: performed, never completed; counted apart; History text), `validation.test.ts` (a 1 g serving refuses 1.4 g of fat; each rounding step at its boundary; real labels and converted sizes accepted), `server/workout-sets.test.ts` (renaming holds the workout; a finished one isn't renamed), combined copy only: `api.test.ts` (a deadline without `AbortSignal.timeout`), `workout-sets.test.ts` (a changed last set is refused).
+- **Guarded, real database and server** (`workout-sets`): every edit (add, remove, reorder, note, rest, change set, delete set, rename, workout notes, discard) on a finished workout from either device → 409, nothing changed; someone else's → 404; in progress → saved; an edit waiting behind the finish → refused; an edit ahead of it → in the finished workout; both sent at once, 4 rounds each → either saved first or refused, and the answer says which; two devices deleting the same set or exercise; four exercises added at once get their own places.
+- **Guarded** (`session-targets`): a repeat keeps the recorded numbers after the plan changes or is deleted; starting the plan uses it as it is now; an old workout shows "Target not recorded" in History and on Today, and repeating it records none.
+- **Combined copy** (`workout-lifecycle`, `e2e-workout-lifecycle` in Chromium and WebKit): a deleted set's time is never offered or saved, deleted on the phone or on another device; a Finish that stalls, loses its answer, or has no connection frees the dialog within about 30 s, says what's known, and finishes once.
+
+## BH-1219 bug hunt (2026-12-19)
+
+- **Unit:** `parse.test.ts` (rests, several weights, weeks), `review-state.test.ts` (long notes, unreadable weight), `progress-programs.test.ts` (warm-up-only), `gym-compare.test.ts` (0 reps), `food-change.test.ts` (ounces), `gtin.test.ts` (UPC-E), `own-version.test.ts` (quantities), `correction-draft.barcode.test.ts` (unit), `pwa.test.ts` (old files), `time.test.ts`, `units.test.ts`, `deploy-config.test.ts`.
+- **Guarded, real database and server:** `plan-concurrency` (4 tests, new); `gyms-api` (a swap of a swap restored, also after a repeat; the nth time of an exercise).
+- **Browser (`bug-hunt-e2e`, new):** Chromium at 390 and 1280 wide: history paging and filters, two plans in a day, an exercise done twice, a swap of a swap, reload after logging, the plan editor's refusals, food quantities. No console error and no sideways scrolling.
+
+## BH-1219 final verification (2026-12-19)
+
+All in `scripts/e2e-bug-hunt.cjs`, at 390 and 1280 wide. `BUG_HUNT_FLOWS` picks flows; `BUG_HUNT_KEEP_GOING=1` reports every failure, for use against an old build.
+
+| ID | Case | Expected |
+|---|---|---|
+| BHV-1 | "Use plan as written" with and without an added exercise | Asks only when something would be removed; Cancel keeps it |
+| BHV-2 | Choose a machine, log a warm-up, delete it | The chooser goes, then comes back with the machine kept |
+| BHV-3 | Open a machine exercise, and an ordinary one, from a past workout | That machine's history; the shared history |
+| BHV-4 | Short swipe then tap; full swipe, tap, Delete, Cancel, Delete | Opens; closes; asks; keeps; deletes only that workout |
+| BHV-5 | Builder weight abc, -5, 1001, 5000, 72,5 kg | A message for the first four and nothing saved; 72.5 saved |
+| BHV-6 | A saved gym, then log out; then account deletion | Forgotten both times; kept while deletion isn't confirmed |
+| BHV-7 | `plan-concurrency` on the code from before the hunt | Fails: it detects the original defect |
+
+## Phase 2 fixes (2026-12-19)
+
+Flows in `scripts/e2e-bug-hunt.cjs`, at 390 and 1280 wide unless noted.
+
+| ID | Flow | Covers |
+|---|---|---|
+| QFV-1 | `periodEnds` | QF-1, QF-4 |
+| QFV-2 | `periodPanel` | QF-6, QF-7 |
+| QFV-3 | `newDay` | QF-2 |
+| QFV-4 | `reportTruth` | QF-3, QF-9, QF-10 |
+| QFV-5 | `phoneFields` (phone only) | QF-8 |
+| QFV-6 | `chartMeasure` | QF-5 |
+| QFV-7 | `validation.test.ts`, 4 new cases | QF-11 |
+| BMP-1 | `node prototypes/body-map/muscle-explorer.check.cjs` | The Muscle Explorer prototype, Chromium and WebKit |
+| CON-1 | `node prototypes/design-concepts/build.cjs <folder>` | The concepts: nothing runs past its screen, and the weight labels match the line |
+| CAT-1 | `node prototypes/body-map/catalogue-report.cjs` | The catalogue: known muscles, no duplicates, real alternatives |
+
+## QF-12, and one behaviour test for each fix (2026-12-19)
+
+`reportTruth` (QFV-4) stopped on a label that old builds don't have, so its old failure proved nothing. Each bug now has its own flow in `scripts/e2e-bug-hunt.cjs`, using only what both builds have: `qf1`, `qf3day`, `qf3report`, `qf4`, `qf6`, `qf7`, `qf9`, `qf10`, `qf11`, `qf12`. `newDay` (QF-2), `chartMeasure` (QF-5) and `phoneFields` (QF-8) already did.
+
+| ID | Where | Covers |
+|---|---|---|
+| QFV-8 | `program-run.test.ts` | QF-12: what a period becomes before, on and after its last day |
+| QFV-9 | `session-targets` | QF-12: the report is the same one Finish gives; the program stays active; a second Continue is refused; later workouts and deleting the plan don't change it; an old hidden period is readable without being rewritten; another person can't open it |
+| QFV-10 | `qf12` | QF-12 on the page, at 390 and 1280 wide |
+
+## Exercise Explorer, step 1 (2026-12-19)
+
+| ID | Where | Covers |
+|---|---|---|
+| EXP-1 | `exercise-filter.test.ts` | The mapping against the seed: exactly 128 exercises, 29 muscles, a main muscle each, agreeing with the group stored |
+| EXP-2 | `exercise-filter.test.ts` | Every muscle and emphasis lists exactly its exercises, main and other apart, once each; every kind of equipment; gyms; all filters together; 500 matches aren't cut short |
+| EXP-3 | `exercise-filter.test.ts` | A person's own exercise is never given a guessed muscle |
+| EXP-4 | `exercise-filter.test.ts`, `exercise-search.test.ts` | Searching by a muscle's name; the old search results are unchanged |
+| EXP-5 | `exercise-explorer-e2e` | The same in Chromium, Firefox and WebKit, by touch and mouse, with sizes, names, states, keyboard and focus |
+| EXP-6 | `exercise-explorer-e2e` | Escape in the picker over the swap sheet closes only the picker |
+
+## Exercise Explorer, step 2 (2026-12-19)
+
+| ID | Where | Covers |
+|---|---|---|
+| EXP-7 | `body-figure.test.ts` | Both figures draw the same 29 muscles, and no others; each lists exactly its mapped exercises |
+| EXP-8 | `exercises-page-e2e` | Every region in all four views answers a press, with the same exercises for both figures |
+| EXP-9 | `exercises-page-e2e` | Map and buttons stay together; "Did you mean"; filters combine; gaps in words |
+| EXP-10 | `exercises-page-e2e` | Details, similar movements, own exercises, focus in and back, and no request that writes |
+| EXP-11 | `exercises-page-e2e` | Keyboard, names and states, 44px buttons, widths 320 to 1280, dark and forced colours |
+
+| ID | Where | Covers |
+|---|---|---|
+| EXP-12 | `exercises-page-e2e` | On a phone the map starts closed, with filters and results in sight |
+| EXP-13 | `exercises-page-e2e` | Any tap within 21px of a muscle's centre chooses it, or offers it as a 44px button |
+
+### Phase 4, Stage 1
+
+EXP-12 now applies to every screen size.
+
+| ID | Where | Covers |
+|---|---|---|
+| EXP-14 | `exercises-page-e2e` | Filters: each choice applies at once, is named on the page, counted, and removable; focus and keyboard |
+| EXP-15 | `exercise-explorer-e2e` | In the picker, equipment and gym stay in view at 320, 375 and 390px |
+| EXP-16 | `exercise-explorer-e2e` | Loading, failed and empty states; gyms that can't be loaded |
+
+| ID | Where | Covers |
+|---|---|---|
+| EXP-17 | `exercise-explorer-e2e` | The body map in all 8 routes to the picker, at 375px; a guard against a new, untested one |
+| EXP-18 | `exercise-explorer-e2e` | The picker's map at 320, 390 and 1280px, dark, forced colours, by keyboard; Escape closes only the picker |
+
+| ID | Where | Covers |
+|---|---|---|
+| EXP-19 | `exercise-entry-points-e2e` | All 13 places, phone and desktop: map button uncovered and in sight, muscle, results, choice saved. Replaces EXP-17 |
+| EXP-20 | `exercise-entry-points.test.ts` | A new place can't be added without the map and a browser walk |
+| PWA-NV1 | `exercise-entry-points-e2e` | An app left open offers the new version, and never reloads by itself |

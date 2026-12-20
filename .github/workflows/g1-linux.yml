@@ -3,13 +3,13 @@
 # No secrets are referenced, no database outside the runner is touched, and nothing is deployed or published
 # except this run's log and its results.json artifact. The app container keeps the production limits
 # (1536 MB, 1.5 CPUs, read-only), so its memory figures mean the same as on the server.
-# Runs by hand, or when G1, the export or the image definition changes on the release branch. Never on pull requests.
+# Runs by hand, or when G1, the export or the image definition changes on main. Never on pull requests.
 name: G1 Linux image check
 
 on:
   workflow_dispatch:
   push:
-    branches: [feature/multi-gym-exercise-alternatives]
+    branches: [main]
     paths:
       - .github/workflows/g1-linux.yml
       - scripts/g1-image-check.cjs

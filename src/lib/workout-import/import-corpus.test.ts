@@ -19,6 +19,7 @@ import { recognizePlanText } from "@/lib/server/labels/local-ocr";
 import { readCsv, readDocx, readXlsx, readXlsxSheets } from "./documents";
 import { matchExercise, repairOcrName, unclearWords } from "./match";
 import { combineSheets, parseWorkoutTable, parseWorkoutText, type Draft } from "./parse";
+import { REPO_ROOT } from "@/test/paths";
 
 // ─── Ground truth ──────────────────────────────────────────────────────────────
 type TE = { name: string; sets: number | null; reps: [number, number] | null; kg?: number | null; lib?: string | null };
@@ -26,7 +27,7 @@ type TDay = { exercises: TE[] };
 const e = (name: string, sets: number | null, reps: [number, number] | null, kg: number | null = null, lib: string | null = null): TE => ({ name, sets, reps, kg, lib });
 
 // The app's exercise library, as seeded (prisma/seed.ts).
-const LIBRARY = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
+const LIBRARY = [...readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
 const libId = (name: string | null | undefined) => (name ? LIBRARY.find((x) => x.name === name)?.id ?? null : null);
 
 // ─── Building the inputs ───────────────────────────────────────────────────────
@@ -174,7 +175,7 @@ const ITEMS: Item[] = [
     read: async () => { throw new Error("set below"); } },
 ];
 for (const item of ITEMS.filter((x) => x.local)) {
-  const file = path.join(process.cwd(), ".cache", "plan-images", item.local!);
+  const file = path.join(REPO_ROOT, ".cache", "plan-images", item.local!);
   item.read = ocr(async () => readFileSync(file));
 }
 
@@ -235,7 +236,7 @@ function score(item: Item, d: Draft): Measure {
 const OUT = process.env.WORKOUT_CORPUS_OUT;
 describe("workout import corpus: accuracy recorded, safety asserted", () => {
   for (const item of ITEMS) {
-    const skip = item.local ? !existsSync(path.join(process.cwd(), ".cache", "plan-images", item.local)) : false;
+    const skip = item.local ? !existsSync(path.join(REPO_ROOT, ".cache", "plan-images", item.local)) : false;
     it.skipIf(skip)(`${item.id} ${item.kind}: ${item.title}`, async () => {
       const t0 = Date.now();
       const d = await item.read();

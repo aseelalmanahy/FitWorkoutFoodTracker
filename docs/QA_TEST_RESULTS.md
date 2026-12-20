@@ -544,3 +544,448 @@ Final build `H5rCLVN2FaLorQB1jtwJP`; every suite on `fitdb_test_isolated` only (
 | Seed | Two runs at once: 81 and 0 created; a third: 0. 128 built-ins, 0 duplicates by case or punctuation; the 47 original ids and names unchanged; sessions 3090, sets 4229, custom exercises 1151, plan exercises 7010, gym equipment 646, all as before |
 
 **Not done:** the physical iPhone (L.1–L.6); the swap sheet's "needs …" wording is unit-tested (findAlternatives) and type-checked, not seen in a browser.
+
+## QA-1217 fixes (2026-12-17)
+
+Worktree `strange-blackburn-636b7c`, from `c2ac637`, uncommitted. Database: `fitdb_test`, throwaway accounts, all removed. Food services stubbed; no paid request.
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS |
+| Unit tests | **3,319 passed, 0 failed, 26 skipped** |
+| `next build` | PASS |
+| Guarded suites (30 of them) | PASS. label-scan failed once: its step expected the food search after "Add to diary", and a first version of the QA17-13 fix opened the amount step instead. The fix was narrowed and the suite now also checks the day and meal |
+| Findings checked again in the running app (Chromium, or its API for 7, 12, 18, 20 and 22) | PASS for QA17-1 to 7, 10 to 13, 16 to 20, 22, 24, 25, 27, 28 and 32; QA17-9 still reproduces |
+
+- **Unit tests only:** QA17-8, 14, 15, 21, 23, 26, 29, 30. **Type check and reading only:** QA17-31.
+- **After the last edits** (the label link, and the lock order when a plan is deleted) the build was remade and label-scan, label-pdf, ux-e2e, workout-sets, e2e-smoke and program-builder-api were run again; the other 24 suites ran on the build before.
+- **Not done:** the physical iPhone; the change-password form with scripts off; a combined run with the uncommitted CR-0036 work.
+
+## QA-1217 final scope: results on the combined QA-1217 + CR-0036 build (2026-12-17)
+
+Built from: this worktree (QA-1217 with decisions A, B, E and the repeat-target correction) merged three ways over `c2ac637` with the owner's uncommitted CR-0036 work in the main folder, plus decision C applied on top. Built in a scratch copy, so neither original folder was changed. Database: fitdb_test only. Nothing was committed, merged, pushed or deployed.
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, combined build and worktree | PASS, both |
+| Unit tests, combined build | **3,349 passed, 0 failed, 26 skipped** |
+| Unit tests, worktree alone | **3,330 passed, 0 failed, 26 skipped** |
+| `next build`, combined | PASS |
+| Every applicable guarded suite on the combined build (61 suites) | **60 PASS, 1 FAIL**. The fail is mig-04-refusals: 97 of 103 pass, and the 6 that fail stop at "STOP: prisma/ has uncommitted changes". That refusal is intended: the migration tool won't run while `prisma/` holds uncommitted work, and the QA17-9 migration is uncommitted until the owner approves a commit. The guard was not loosened. |
+| Not runnable with one test database | safety-no-marker and db-guard-scoped both need `fitdb_test_other`, which isn't prepared, by decision. |
+| On demand only, not in the default run | migration-snapshot, migration-verify, profile-migration-snapshot, profile-migration-verify, demo-account-e2e (retired demo account) |
+| workout-lifecycle-e2e (CR-0036, including decision C's deleted-set and stalled, lost and offline Finish cases) | PASS in the full run, and 3 of 3 separate runs. The first run found QA17F-1 (below), which was fixed. |
+| Browser regression, Chromium and WebKit, two throwaway accounts on the combined build | **6 of 6 PASS in each browser, no page errors** (see below) |
+| me@fit.test and wife@fit.test against their snapshot from before this work | **Unchanged, every row**, for both. 2 users. fitdb and fitdb_test both exist. |
+| Whole-table fingerprint against the one taken before the migration | Only Food (+4) and FoodServing (+4) differ. They are shared catalogue rows the suites cache (for example "Shared food …" and the stubbed "Nutella") and belong to no account. Every throwaway account and token from the browser check was removed. |
+
+**Browser regression steps (both browsers):**
+1. Workouts: started a plan in the browser, logged sets, added an exercise outside the plan, finished. The logger, History and Today all say the added exercise's target isn't recorded ("1 of 2 exercises completed · 1 of 1 performed, target not recorded"), and it isn't counted as completed.
+2. CR36-6: a second page was left open on a workout that was then finished elsewhere. A set changed on that page got 409, the page showed "This workout is already finished" with a link to the finished workout, the typed value went back, and the stored workout was unchanged.
+3. Repeat targets: after the plan went from 3 and 2 sets to 5 and 4, repeating the old workout gave the targets it recorded (3, and none for the added exercise). Starting from the plan gave 5 and 4. History still showed 3/3.
+4. Programs: the Activate page (regression 1) kept the running period by default. A period was finished, and its report stayed the same after its plan was deleted. History was unchanged.
+5. Food: a 1 g serving with 1.4 g fat was refused (400), a 13.6 g tablespoon of oil with 14 g fat was saved, and Add food opened for another day and meal kept that day and meal.
+6. Account isolation: the second account got 404 for the first account's workout (History and the logger pages), its period report, and the API reads, renames, discards, repeats and period actions. It couldn't find the first account's custom food in search.
+
+**The seven regressions reported before, checked again on the combined build:** the Activate page key including dates (browser step 4), the repeat rule for exercises swapped in (session-targets), planned load in pounds (units tests), commas in imports (parse tests), the meal-photo link keeping its day (browser step 5, label-scan, label-pdf), the Profile lock taken first when a period finishes (session-targets race test), and mig-04's list of migrations (now read from the folder; passes). All pass.
+
+**Found and fixed during this run:**
+- **QA17F-1:** in WebKit, Finish's "check what the server has" fallback could leave the page waiting after the server had already finished the workout. The report now opens, or after 10 seconds the "already finished" notice appears. Covered by workout-lifecycle-e2e.
+
+**Tests changed on purpose by these decisions (not loosened):**
+- The workout rename test now expects the lock and status check inside the transaction (decision B).
+- The client test that pinned "Finish has no deadline" now expects a bounded deadline (decision C).
+- workout-lifecycle-e2e ignores WebKit's `_rsc … due to access control checks` prefetch line, as 13 other browser suites already do. A real page error still fails it.
+
+**Browser checks not done:** a physical iPhone. WebKit stood in for Safari; for WebKit, the two accounts were created through the guarded test-user helper and not through the sign-up form, because the shared sign-up limit was used up by then. Chromium signed both of its accounts up through the form.
+## Nutrition audit integration: results on the combined QA-1217 + CR-0036 + NUT-AUD build (2026-12-18)
+
+Built in worktree `claude/cool-hermann-c74964` from `c2ac637`: the final combined patch (sha256 `88ce8410…a35a`, its diff reproduced exactly) plus the Nutrition audit's changes, merged three ways (11 conflicts, resolved as in BUG_TRACKER "Nutrition audit integration"). Build `iF4qKGTX97POGLMn0Xlky`. fitdb_test only. Nothing committed, merged, pushed or deployed.
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS |
+| Unit tests | **3,353 passed, 0 failed, 26 skipped** (128 files: 125 passed, 3 skipped) |
+| The four OCR, image and import files, started from `src/` | Before: OCR files ran 0 tests and hung (stopped after 25 min). After: 146 passed, 9 skipped, 0 failed |
+| The same, from a project folder with no `node_modules` of its own (packages from the parent) | 146 passed, 9 skipped, 0 failed (plan-ocr rerun after copying `scripts/` into the scratch layout) |
+| `next build` | PASS |
+| Guarded suites (every default suite; fitdb_test_other isn't prepared, by decision) | **61 run: 60 PASS, 1 FAIL.** mig-04-refusals 97 of 103; the 6 stop at "STOP: prisma/ has uncommitted changes", the migration guard working as designed. Same as QA-1217's run |
+| New browser steps | e2e-nutrition: unit switched before the food's servings arrive, held back on purpose: still 60 g, 519 kcal after Save. e2e-label-scan: a scan opened for a past day's Dinner, saved, opens that food on that day and meal, logging nothing. e2e-meal: a second photo chosen while the first is being prepared is kept (Chromium, Firefox, WebKit). **Shown to fail on the code before the O6 fix** (the earlier photo, 2576 x 1932, replaced it), then passed after it was restored and rebuilt |
+| me@fit.test and wife@fit.test | **Identical** before and after: md5 of every row in 21 tables (User, Session, AccountToken, BodyMetric, Profile, Exercise, programs, runs, plans and their exercises, schedule, workouts, exercises and sets, Food, FoodServing, FoodEntry, NutritionTarget, Feedback, gyms and equipment). 2 users. Migrations unchanged. Databases: fitdb, fitdb_test, postgres |
+| Earlier fixes | Covered by the passing suites: workout-lifecycle(-e2e), session-targets, workout-sets, program-builder, ux-e2e, label-scan, label-pdf, meal, nutrition-api, nutrition-targets(-e2e), food-v261, hardening and the rest |
+
+**Not done:** a physical iPhone; hands-on owner walkthrough (guide N.1 to N.10); previews 3400 and 3410 weren't rebuilt.
+## NUT-SCAN-3: label reader benchmark, Tesseract vs PaddleOCR (2026-12-18)
+
+Architect decision: Option B, a local PaddleOCR benchmark only; no integration. 21 Open Food Facts photos, each classified and its printed values verified by eye (`src/lib/server/labels/eval/label-groundtruth.json`): 18 readable panels with 129 verified values and 13 printed serving sizes; 3 photos with no readable panel. Both engines go through the upload's validation, the app's own parser (`parseLabelText`) and `parseLabelExtraction`, unchanged. A value counts as correct only if it equals the printed number in the right column. Run twice; identical readings both times. Windows 11, Intel i9-14900K, Node 24.21.0, onnxruntime-node 1.21.0 (CPU, 4 threads).
+
+PaddleOCR: PP-OCRv4 detection (4.7 MB) and recognition (10.9 MB, `ch`; and PP-OCRv3 `en`, 9.0 MB), direction classifier (0.6 MB). ONNX conversions by RapidOCR (huggingface.co/SWHL/RapidOCR, Apache-2.0; SHA-256 matches the published LFS hashes); character lists from PaddleOCR's own repository (release/2.7). Stored in the gitignored `.cache/paddleocr`. Benchmark code: `src/lib/server/labels/eval/paddle-ocr.bench.ts`, `label-engines.bench-run.test.ts` (runs only with LABEL_BENCH=1).
+
+| Measure | tesseract | paddle_ch_v4 | paddle_en_v3 |
+|---|---|---|---|
+| Readable panels recognized as labels | 11/18 | 15/18 | 15/18 |
+| Photos without a readable panel, correctly rejected | 3/3 | 3/3 | 3/3 |
+| Values returned on photos without a readable panel | 0 | 0 | 0 |
+| **Correct values / verified values** | **6/129 (5%)** | **34/129 (26%)** | **15/129 (12%)** |
+| **Incorrect values / returned values** | **0/6** | **1/35** | **0/15** |
+| Correct, but in a column whose basis wasn't recognized (not usable as read) | 2 | 4 | 0 |
+| Coverage: kcal | 4/31 | 9/31 | 2/31 |
+| Coverage: protein | 0/28 | 6/28 | 1/28 |
+| Coverage: carbs | 1/31 | 5/31 | 5/31 |
+| Coverage: fat | 1/27 | 6/27 | 4/27 |
+| Coverage: fiber | 0/12 | 8/12 | 3/12 |
+| Coverage: serving size (correct / printed) | 2/13 | 4/13 | 3/13 |
+| Serving size read wrong | 0 | 1 | 0 |
+| Missed: not recognized as a label | 47 | 16 | 16 |
+| Missed: the number isn't in the engine's text (recognition) | 41 | 6 | 12 |
+| Missed: the number was read, but not on its row (layout) | 2 | 21 | 17 |
+| Missed: the number is on its row; the parser didn't take it (parsing) | 33 | 52 | 69 |
+| Time per photo, median | 11.7 s | 1.5 s | 2.7 s |
+| Time per photo, 95th percentile | 34.1 s | 6.9 s | 11.4 s |
+| Peak memory (process RSS) | 456 MB | 1244 MB | 1227 MB |
+
+### tesseract: incorrect values
+None.
+
+### paddle_ch_v4: incorrect values
+- 50184453 per100 carbs: read 1.2 g from "1.2g", printed 30
+- 5000159461122 serving size: read 150 g from "150g", printed 50 g
+
+### paddle_en_v3: incorrect values
+None.
+
+
+**Verdict: PaddleOCR is not adopted.** It fixes recognition (numbers never read: 41 → 6; numbers present in its text: 107 of 129, against 41 for Tesseract), but it fails two acceptance criteria: it returned an incorrect value (Marmite carbohydrate 1.2 for 30, on a panel whose values sit half a row above their names) and an incorrect serving size (Snickers 150 g for 50 g), neither flagged by the review checks; and 26% of verified values is not enough. Peak memory is also higher (1.24 GB against 0.46 GB). The limit has moved from recognition to the parser and row layout: 52 values were on the right row and not taken (unit in its own column, a reference-intake third column, "(g)" in the row name) and 21 were read but not on their row. Not run: Linux (the production image already ships the same runtime for meal reading), a physical phone.
+
+## NUT-SCAN-3: position-aware parser prototype benchmark (2026-12-18)
+
+Under the architect's second NUT-SCAN-3 decision: an isolated prototype of the parser in `NUT_SCAN_3_PARSER_DESIGN.md`, benchmarked only. The app does not use it, and `text-parse.ts` and `local-ocr.ts` are unchanged from c2ac637. Files:
+- `src/lib/server/labels/eval/positional-parse.proto.ts` (the parser);
+- `positional-ocr.proto.ts` (Tesseract words with positions);
+- `positional-parse.proto.test.ts` (23 rule fixtures);
+- `label-groundtruth-heldout.json` (the held-out set);
+- harness switches `LABEL_BENCH_PARSER=positional` and `LABEL_BENCH_SET=heldout`.
+
+Both parsers get the same readings from each engine. The production safeguards apply to the prototype's output:
+- the vote across readings;
+- the lost-decimal, misread-"g" and zero-energy guards, applied to each reading;
+- the split calorie figure and the stroke before a servings count (copied);
+- a cross-check between columns, which only ever removes values.
+
+An independent read-only review (security-review-agent) found 3 high-, 4 medium- and 2 low-severity paths that could return an uncertain value. All were fixed before the final runs, each with its own fixture. Thresholds and rules were tuned on the 21-photo set only, then frozen; the files' hashes were recorded before the final runs and checked after.
+
+Final runs: uncached, timed, run one after another on Windows x64. The scorer counts a value as correct only if it matches in a column whose basis was recognized. A kJ figure where kcal is expected counts as incorrect, as does any value in a column whose basis wasn't recognized that doesn't match.
+
+### Development set: the 21 photos the rules were tuned on (not acceptance evidence)
+
+| Measure | tesseract | tesseract+positional | paddle_ch_v4 | paddle_ch_v4+positional |
+|---|---|---|---|---|
+| Readable panels recognized as labels | 11/18 | 11/18 | 15/18 | 16/18 |
+| Photos without a readable panel, correctly rejected | 3/3 | 3/3 | 3/3 | 3/3 |
+| Values returned on photos without a readable panel | 0 | 0 | 0 | 0 |
+| **Correct values / verified values** | **6/129 (5%)** | **5/129 (4%)** | **34/129 (26%)** | **39/129 (30%)** |
+| **Incorrect values / returned values** | **0/6** | **0/5** | **1/35** | **0/39** |
+| Correct, but in a column whose basis wasn't recognized (not usable as read) | 2 | 0 | 4 | 0 |
+| Coverage: kcal | 4/31 | 2/31 | 9/31 | 8/31 |
+| Coverage: protein | 0/28 | 2/28 | 6/28 | 9/28 |
+| Coverage: carbs | 1/31 | 0/31 | 5/31 | 7/31 |
+| Coverage: fat | 1/27 | 1/27 | 6/27 | 8/27 |
+| Coverage: fiber | 0/12 | 0/12 | 8/12 | 7/12 |
+| Coverage: serving size (correct / printed) | 2/13 | 0/13 | 4/13 | 3/13 |
+| Serving size read wrong | 0 | 0 | 1 | 0 |
+| Time per photo, median | 12.4 s | 11.8 s | 1.5 s | 1.2 s |
+| Time per photo, 95th percentile | 33.0 s | 34.0 s | 6.9 s | 6.9 s |
+| Peak memory (process RSS) | 441 MB | 460 MB | 1257 MB | 1245 MB |
+
+Incorrect values:
+- Tesseract and Tesseract + prototype: none.
+- PaddleOCR + current parser: Marmite carbohydrate 1.2 for 30; Snickers serving size 150 g for 50 g.
+- PaddleOCR + prototype: none.
+
+### Held-out set: 29 photos, verified by eye before any parser work and never used for tuning
+
+| Measure | tesseract | tesseract+positional | paddle_ch_v4 | paddle_ch_v4+positional |
+|---|---|---|---|---|
+| Readable panels recognized as labels | 19/27 | 22/27 | 23/27 | 22/27 |
+| Photos without a readable panel, correctly rejected | 2/2 | 2/2 | 2/2 | 2/2 |
+| Values returned on photos without a readable panel | 0 | 0 | 0 | 0 |
+| **Correct values / verified values** | **29/162 (18%)** | **23/162 (14%)** | **56/162 (35%)** | **63/162 (39%)** |
+| **Incorrect values / returned values** | **0/29** | **0/23** | **4/60** | **1/64** |
+| Correct, but in a column whose basis wasn't recognized (not usable as read) | 3 | 4 | 3 | 1 |
+| Coverage: kcal | 10/35 | 8/35 | 12/35 | 5/35 |
+| Coverage: protein | 4/35 | 2/35 | 12/35 | 17/35 |
+| Coverage: carbs | 5/36 | 4/36 | 13/36 | 17/36 |
+| Coverage: fat | 6/32 | 6/32 | 11/32 | 13/32 |
+| Coverage: fiber | 4/24 | 3/24 | 8/24 | 11/24 |
+| Coverage: serving size (correct / printed) | 8/18 | 6/18 | 13/18 | 7/18 |
+| Serving size read wrong | 0 | 0 | 1 | 0 |
+| Time per photo, median | 13.2 s | 11.5 s | 1.6 s | 1.7 s |
+| Time per photo, 95th percentile | 32.9 s | 28.9 s | 4.7 s | 7.9 s |
+| Peak memory (process RSS) | 449 MB | 458 MB | 1257 MB | 1257 MB |
+
+Incorrect values:
+- Tesseract and Tesseract + prototype: none.
+- PaddleOCR + current parser:
+  - 00427920 protein 9.1 for 7.1;
+  - 0048001213487 calories 6 for 90;
+  - 5021185201223 serving size 100 g for 20 g;
+  - 7610900299072 266 kJ (see below);
+  - 8005110413520 fat 1 g in a column whose basis wasn't recognized, where none is printed.
+- PaddleOCR + prototype: 7610900299072 only, 266 kJ in a column whose basis wasn't recognized. The label prints "Energy 266kJ/64kcal"; OCR misread "kcal" as "kcol", so the kcal was unreadable and the kJ figure was returned with its unit. That figure is printed on the label, not invented, but under the strict rule it counts as incorrect.
+
+Regression checks:
+- `npx tsc --noEmit` passes.
+- `npx vitest run`: 127 files passed, 3 skipped; 3388 tests passed, 17 skipped.
+- `git diff HEAD` on `text-parse.ts` and `local-ocr.ts` is empty.
+- Nothing outside `src/lib/server/labels/eval/` imports the prototype.
+- No database, account, app data, paid call, download, commit, push or deployment.
+
+**Verdict (recommendation, for the architect): REJECT the prototype parser for adoption.**
+- On Tesseract, the app's engine, it lowers coverage. On the held-out set it reads 23/162 values against 29/162 for the current parser, kcal 8 against 10, and serving sizes 6/18 against 8/18. On the development set it reads 5/129 against 6/129.
+- It adds no safety there, because the current parser already returned no incorrect value.
+- Its gains appear only on PaddleOCR text, which is not accepted for integration (NS3-D2):
+  - held-out 63/162 against 56/162, and incorrect accepted values down from 5 to 1 (that one a printed kJ figure);
+  - development 39/129 against 34/129, with 0 incorrect.
+- Even there it fails "zero incorrectly accepted values" under the strict scoring, and coverage stays below 40%.
+- Its 7 fewer kcal values on the held-out PaddleOCR run (5/35 against 12/35) also show the energy rules decline more than the current parser's.
+
+The prototype, rule fixtures, held-out ground truth and raw results are kept as evidence. NUT-SCAN-3 stays OPEN.
+
+## Page-by-page review at phone width (2026-12-18)
+
+Owner request: review each page, find each bug, fix them and list them. 41 pages reviewed at 375x812 as me@fit.test, view only (nothing submitted or saved; the program wizard was walked through all 6 steps and left unsaved). Signed-out pages were checked in a separate cookie-less headless browser (no horizontal overflow on any).
+
+- 11 defects found and fixed: PR-1218-1 to PR-1218-11 (BUG_TRACKER, "Page-by-page review at phone width"). All are presentation or wording fixes, plus the account's default weight unit in plan import (PR-1218-5) and the closed sign-up form (PR-1218-11). No product behaviour changed, no migration.
+- `npx tsc --noEmit` passes. `npx vitest run`: 127 files passed, 3 skipped; 3388 tests passed, 17 skipped.
+- fitdb_test fingerprint before and after: UNCHANGED (21 tables, every row identical, no migration).
+- Phone preview rebuilt: port 3410 serves build `IC_x7atlXJ6VG9czPDEVy`, Tailscale Serve tailnet only (Funnel off). Verified on the rebuilt app: the same-day left-open notice, the styled file pickers, the wrapped titles and the target dates.
+- Not owner accepted: the owner checks these on the phone.
+
+## PR-1218 final verification (2026-12-18, architect conditions)
+
+Against the final PR-1218 source and the preview build `IC_x7atlXJ6VG9czPDEVy` (port 3410, tailnet only). No database, migration, seed, account change, commit or deployment.
+
+- Unit suite on the final source (including PR-1218-9, PR-1218-11 and the New program icon): 127 files passed, 3 skipped; 3388 tests passed, 17 skipped. `tsc` passes. No regression.
+- All 11 corrections PASS on the preview build: 1 report list "Nov 21 – Nov 21, 2026 · Stopped"; 2 "Covers 1 day"; 3 pickers styled (44 px); 4 "Day 1 · 1 ex." / "3 ex."; 5 units (below); 6 titles (below); 7 "from earlier today"; 8 "since Oct 24, 2026", "2,150 kcal" and "2,300 kcal"; 9 "Nov 9, 2026"; 10 "Achieved Thu, Oct 29" and the New program "+"; 11 closed notice.
+- File pickers: import, label (images and PDF) and meal (camera input `capture="environment"`, `accept="image/*"`, and photo) keep their accept, capture and label attributes, are enabled and keyboard-reachable (Tab from Back reaches the import picker, 2 px focus ring). In a separate Chromium on the app's CSS, a mouse click, Enter and Space each open the file chooser. Choosing a plan file (TXT) on Import reads it (3 exercises). A real phone's picker is for the owner's check.
+- Registration: closed (preview) shows the notice and no form. Enabled, on a temporary loopback test server (127.0.0.1:3411, the same build, sign-up gate open, GET only, stopped afterwards), the normal email form, "Send sign-up link" button and privacy line are shown.
+- Units (account in lb): on Build a program a new row defaults to lb; on Import, weights without a unit default to lb while "100 kg" in the file stays kg. Saving still converts with the unchanged `review-state.ts` (lb to kg, kg kept), so stored weights are unchanged.
+- Time zone (account America/New_York): a report stopped at 03:45 UTC on Nov 22 is shown ending Nov 21 (New York); the open workout started 05:12 UTC (00:12 New York) Dec 18 and is "earlier today"; feedback and rep-PR dates match their New York day.
+- Titles: "Group plans into a program", "Set as active program" and "Seated Dumbbell Shoulder Press" are not cut off and nothing overflows horizontally, at 320, 375 and 390 px.
+- Integration: base c2ac637 plus the approved integrated patch (`nutaud-integrated-preview-20261218.patch`, PNGs excluded) compared with the current source. The only differences are PR-1218, the later NUT-SCAN-1/2 barcode fixes, the eval-only NUT-SCAN-3 files (not imported by the app) and line endings. No approved change lost.
+- Accounts: me@fit.test and wife@fit.test both have passwords and 31 workouts each. The fitdb_test fingerprint is UNCHANGED against both the pre-review and pre-verification baselines.
+- Owner acceptance: pending.
+
+## E2E-1218-3 cleanup (2026-12-18, architect decision E2E18-D2)
+
+Guarded runner on fitdb_test, temporary users only. Shared catalogue before every run: 155 foods / 203 servings.
+
+| Path | account-data | provider-malformed | Shared catalogue after the suite → after the backstop | Fingerprint |
+|---|---|---|---|---|
+| Success | PASS 26/26 | PASS 4/4 | 155/203 → 155/203 (backstop removed 0) | UNCHANGED |
+| A test fails (`FIT_CLEANUP_PROBE=fail`) | FAIL 26/27 (by design) | FAIL 4/5 (by design) | 155/203 → 155/203: the suites' own `after()` ran | UNCHANGED |
+| Test process force-killed (`taskkill /T /F`) once its food existed | killed | killed (`FIT_CLEANUP_PROBE=hang`) | 156/204 → 155/203; the gate **failed** the suite ("its own cleanup left shared foods behind"), and the backstop removed exactly that run's 1 food | UNCHANGED |
+| Runner timeout (an earlier attempt, 302 s) | | killed by the runner | 156/204 → 155/203, backstop removed 1 | UNCHANGED |
+
+The fingerprint compared against a baseline taken before the fix. Final run: `catalogue-cleanup` 4/4, `account-data` 26/26, `provider-malformed` 4/4, `barcode` and `account-data-e2e` PASS, `guard` 60/60 (both new scripts classified). Afterwards Food and FoodServing counts were unchanged (189 / 237). The one difference was `fetchedAt` on 3 shared stand-in products that `barcode` refreshes every run (same ids and names), which is expected cache behaviour.
+
+**Dependencies (step 4).**
+- Only `FoodServing.foodId` (ON DELETE CASCADE) and `FoodEntry.foodId` (ON DELETE SET NULL) reference Food.
+- No FoodEntry points at any of the 109 rows, including the permanent accounts' entries, and no unlinked snapshot carries their names.
+- The only JSON column, `ProgramRun.plan`, holds workout templates.
+- In code, only the two suites, e2e-barcode's fixed code `7700000000019` and the stand-in provider name these rows.
+
+**Dry run (step 6–7):** `scripts/catalogue-residue-report.cjs --confirm=fitdb_test` (read-only transaction, test-marker check, refuses any other database) wrote `docs/E2E_1218_3_CATALOGUE_DRY_RUN.md`.
+- 108 candidates: 53 account-data and 55 provider-malformed, with 108 servings and 0 entries.
+- e2e-barcode's reused fixture is listed but is not a candidate.
+- Expected counts: Food 189 → 81, FoodServing 237 → 129, shared foods 155 → 47, FoodEntry 382 → 382, users 2 → 2.
+- Nothing was deleted.
+
+## BH-1219 bug hunt (2026-12-19)
+
+| Check | Result |
+|---|---|
+| Type check | PASS |
+| Unit suite | 3,431 passed, 17 skipped, 0 failed (127 files, 3 skipped) |
+| Production build | PASS; no app file changed after it |
+| Guarded suites | 30 suites besides `bug-hunt-e2e`, all PASS at their last run. `plan-concurrency` first failed 1 of 4: the test didn't allow "Complete your profile first" from a request whose account was deleted partway. Test corrected, 4/4 |
+| `bug-hunt-e2e` | PASS, 12 of 12 flows, after corrections to the new test itself (no app change) |
+| Permanent accounts | Same fingerprint before and after the suites; 2 users |
+
+**Not run:** the Docker image, deployment scripts and staging rehearsal; a physical iPhone; the guarded suites not named in the run (among them mig-04-refusals, which refuses while `prisma/` is uncommitted). **Not browser-tested:** BH-10, the builder's weight message, the machine link, the swipe, and log out or account deletion forgetting the gym.
+
+## BH-1219 final verification (2026-12-19)
+
+**Identity:** base commit `c2ac637`, uncommitted. Build `z_Qy1oudbbeSR0we1jVDZ`. Git trees: `src` `803ec7cf6714a59c5258c1ed1021f8178433b024`, `prisma` `7b0c7e11e3500e2d7e739ef78e9031de19abc894`, `public` `265cd02ca3fe1a4ff95b0d4003873f119a03402e`. The whole tree was `7c7dc2b19592e16a58f29eb5462cf70a51f48833` both before the build and after the last suite; only documents changed after that.
+
+| Check | Result |
+|---|---|
+| Build, type check | PASS |
+| Unit suite | 3,431 passed, 17 skipped, 0 failed |
+| Guarded suites | 38 of 38 PASS |
+| `bug-hunt-e2e` | PASS, 24 of 24: 12 flows at 390 and 1280 wide, Chromium |
+| `plan-concurrency` | Final build 4 of 4 PASS. Code from before the hunt (tree `11fe23f0`, build `y2stCHTePzNdALwGicexx`): 4 of 4 FAIL in 3 of 3 runs |
+| Permanent accounts | 2 users. Every per-account table is identical. `FoodServing`, compared as a whole, has 237 rows before and after, with shared stand-in foods refreshed by the suites; none belongs to either account or is logged |
+
+The six new flows, on each build:
+
+| Flow | Before the hunt | Final |
+|---|---|---|
+| "Use plan as written" asks first; Cancel keeps everything | FAIL | PASS |
+| Machine chooser goes once a warm-up is logged | FAIL | PASS |
+| A machine exercise in History opens that machine's history | FAIL | PASS |
+| The tap after a short swipe opens the workout | FAIL by touch; PASS by mouse, which never had the bug | PASS |
+| Builder's weight message; nothing cut to 1000 | FAIL | PASS |
+| Saved gym forgotten on log out and account deletion | FAIL, on deletion | PASS |
+
+Two flows first failed on the final build because of the test itself: touch events sent one by one make no click in Chromium, and the gym picker the test looked for is on no page. The app wasn't changed.
+
+**Not run:** Docker image, deployment scripts, staging rehearsal, GitHub Actions, a physical iPhone, mig-04-refusals, safety-no-marker, db-guard-scoped, and the other guarded suites not named in the run. Touch was emulated in Chromium, not tried in Safari.
+
+## BH-1219 private preview update (2026-12-19)
+
+Targeted checks of the running preview, not a regression run. Port 3410 now serves build `z_Qy1oudbbeSR0we1jVDZ` (was `IC_x7atlXJ6VG9czPDEVy`).
+
+| Check | Result |
+|---|---|
+| Build and source | The private address serves that build, the old build's files answer 404, and the source trees match the tested ones |
+| Database | Every database connection of the preview is to `fitdb_test` |
+| Protections | Signed-out pages and APIs, a forged cookie, an unknown account and another site's request are all refused |
+| Sign-up | Closed: the usual neutral answer, with no link or account made |
+| Login | Both permanent accounts sign in, open four pages and sign out; the old cookie is then refused |
+| Accounts | 2 users. The checks changed nothing. One sign-in and three plans of `me@fit.test` came from app use at the time |
+| Funnel | Off; tailnet only |
+| Migrations, seeds | None: 14 migrations, the last from 2026-12-17; 128 built-in exercises |
+
+**Not run:** any regression suite (not needed, same build), and a physical phone.
+
+## Phase 2: fixes QF-1 to QF-11 and prototypes (2026-12-19)
+
+**Targeted testing, not a full regression.** Base `c2ac637`, uncommitted. Fixed build `9Q3y-vmMauzCWBfyFMcY7`, built in a separate folder whose `src` is identical to this worktree's.
+
+| Check | Why | Result |
+|---|---|---|
+| Type check | TypeScript changed | PASS |
+| `validation.test.ts`, `program-run.test.ts` | QF-11, period dates | 56 passed, 0 failed, 0 skipped |
+| `bug-hunt-e2e` | Holds the six new flows and their neighbours | PASS |
+| `program-builder-api`, `program-builder-e2e` | Activation and periods (QF-1, QF-4, QF-6, QF-7) | 6 of 6; PASS |
+| `session-targets`, `plan-concurrency` | Read or lock the active program | 11 of 11; 4 of 4 |
+| `e2e-nutrition` | Totals (QF-3) | PASS |
+| `responsive`, `ux-e2e` | Field size and layout touch every page (QF-8, QF-10) | PASS; PASS |
+| Muscle Explorer check | Prototype | PASS, Chromium and WebKit |
+| Concepts, catalogue checks | Prototypes | PASS |
+
+**Proof the new flows catch the bugs:** on the old build `z_Qy1oudbbeSR0we1jVDZ` all 11 runs of the six flows fail; on the fixed build all pass. `reportTruth` stops on a label that didn't exist before, so for QF-3, QF-9 and QF-10 the old failure alone doesn't show the bug.
+
+**Preserved:** the account fingerprint is identical before and after, 2 users, the same 14 applied migrations; `prisma/`, `public/` and the package files are unchanged; the phone preview still serves `z_Qy1oudbbeSR0we1jVDZ`.
+
+**Not run:** the full unit suite, the other guarded suites, Docker, deployment, CI, a real iPhone, a screen reader.
+
+## Phase 2: QF-12, integration check and preview update (2026-12-19)
+
+**Targeted testing, not a full regression.** Base `c2ac637`, uncommitted. Build `5834w5_u6YsajWgGuOLOt`, made in `out/p2r1`; its `src`, `prisma` and `public` are identical to this worktree's. Source tree `719521db82c0`, prisma `7b0c7e11e350`, public `265cd02ca3fe`.
+
+| Check | Why | Result |
+|---|---|---|
+| Type check | TypeScript changed | PASS |
+| `program-run.test.ts`, `validation.test.ts` | QF-12, QF-11 | 57 passed, 0 failed, 0 skipped |
+| `session-targets` | QF-12 in the API and reports | 12 of 12 |
+| `program-builder-api`, `program-builder-e2e` | Programs and periods | 6 of 6; PASS |
+| `workout-lifecycle` | Workouts that a report counts | 13 of 13 |
+| `bug-hunt-e2e` | All QF and BH flows | PASS |
+| `e2e-nutrition`, `responsive`, `ux-e2e` | The other pages changed by QF fixes | PASS; PASS; PASS |
+| Muscle Explorer and catalogue checks | Prototype files changed | PASS |
+
+**Old build against new**, 13 behaviour flows (25 runs: 13 phone, 12 desktop): on `z_Qy1oudbbeSR0we1jVDZ` all 25 fail, each with the bug itself, such as "0 days early" or a missing report. On `5834w5_u6YsajWgGuOLOt` all 25 pass. `session-targets` on the old build fails only its QF-12 test, with 404 for the report. This replaces the earlier note about `reportTruth`.
+
+**Integration:** before Phase 2, `src`, `prisma` and `public` were byte-for-byte the accepted BH-1219 trees. Compared line by line with the main folder's uncommitted CR-0036 work and the QA-1217, Nutrition and PR-1218 worktrees: every difference is a later fix, or a conflict already settled in BUG_TRACKER. Nothing was lost.
+
+**Preview update.** The new build first ran beside the old one on port 3411, then replaced it on 3410.
+
+| Check | Result |
+|---|---|
+| Build | The private address serves `5834w5_u6YsajWgGuOLOt`; the old build's files answer 404 |
+| Database | `fitdb_test` only; 14 migrations, 128 built-in exercises |
+| Protections | Signed-out pages and APIs, a forged cookie, an unknown account and another site's request are all refused |
+| Sign-up | Closed: the usual neutral answer, with no link or account made |
+| Login | Both permanent accounts sign in, open four pages and sign out |
+| Accounts and data | 2 users; the data fingerprint is identical to the one from before Phase 2 |
+| Funnel | Off; tailnet only |
+
+**Going back:** stop the preview, and start `scripts/qa-phone-preview.cjs` from this worktree's root, where `z_Qy1oudbbeSR0we1jVDZ` is still in `.next`. No data needs undoing.
+
+**Not run:** the full unit suite, the other guarded suites, Docker, CI, a real iPhone, a screen reader.
+
+## Phase 3, step 1: Exercise Explorer filters (2026-12-19)
+
+**Targeted testing, not a full regression.** Base `c2ac637`, uncommitted. Build `k5RFBa0gvKFUMi2HmBfoh`, in `out/p3s1`.
+
+| Check | Why | Result |
+|---|---|---|
+| Type check | TypeScript changed | PASS |
+| Unit: filter, search, patterns, gyms, swap, plan import, hygiene, colours | The new code, and all that shares the search | 557 passed, 0 failed |
+| `exercise-explorer-e2e` (new) | The feature | PASS, twice; 3 browsers |
+| `gyms-e2e`, `workout-import`, `program-builder-e2e`, `bug-hunt-e2e` | The other screens that use the picker | PASS, all four |
+| Muscle Explorer prototype, catalogue | They now read the app's mapping | PASS; the catalogue is unchanged |
+
+**Found and fixed while testing:** in Firefox the row of buttons was an extra Tab stop; after Clear, or on reopening, the chosen button could be off-screen. **Not an app fault:** plan import first failed because the test copy had no text-recognition data; with it, it passes.
+
+**Preserved:** the account data fingerprint is identical before and after; `prisma/` and `public/` are unchanged; the phone preview still serves `5834w5_u6YsajWgGuOLOt`.
+
+**Not run:** the full unit suite and the other guarded suites, a real iPhone, VoiceOver or another real screen reader, forced colours.
+
+## Phase 3: step 1 in the preview, and step 2 (2026-12-19)
+
+**Targeted testing, not a full regression.** Base `c2ac637`, uncommitted.
+
+**Step 1 and Safari.** Expected behaviour, not a failure. WebKit doesn't focus a button that's tapped or clicked, so there's nothing to go back to, and the browser's own `<dialog>` does the same. Opened by keyboard, focus returns. In all cases focus enters the picker and the page is usable afterwards. The source matched build `k5RFBa0gvKFUMi2HmBfoh`, which then replaced `5834w5_u6YsajWgGuOLOt` in the private preview: both accounts sign in, 128 exercises, 14 migrations, Funnel off.
+
+**Step 2,** build `8zCTdCW8gTmZK6hIFkawh`:
+
+| Check | Why | Result |
+|---|---|---|
+| Type check | TypeScript changed | PASS |
+| Unit: map, filter, search, patterns, gyms, plan import, hygiene, colours | The new code, and all that shares the filters | 588 passed, 0 failed |
+| `exercises-page-e2e` (new), `exercise-explorer-e2e` | The feature, in 3 browsers | PASS |
+| `gyms-e2e`, `workout-import`, `program-builder-e2e`, `bug-hunt-e2e`, `ux-e2e` | Other screens with the picker, and Workouts | PASS, on the build just before; only the map's focus colour changed after |
+| Muscle Explorer prototype | It reads the app's drawing | PASS |
+
+**Found and fixed:** "All" was narrower than 44px in Firefox; "Did you mean" moved the figure from under the finger; the focus ring hid the chosen colour on narrow muscles; arrow keys could reach muscles out of sight when zoomed.
+
+**Not run:** the full unit suite and the other guarded suites, a real iPhone, a real screen reader.
+
+**Preserved:** the account data fingerprint is identical before and after; `prisma/`, the seed and `public/` are unchanged.
+
+## Phase 3, step 2: final build in the private preview (2026-12-19)
+
+**Targeted testing, not a full regression.** Build `nB4npceafChitSfmhYr6Q`, source matched before the switch. All on this final build:
+
+| Check | Result |
+|---|---|
+| Type check; 233 unit tests (map, filters, search, hygiene, colours) | PASS |
+| `exercises-page-e2e`: 3 browsers, with the new tap test (595 taps in Chromium, 370 in WebKit) | PASS |
+| `exercise-explorer-e2e`, `gyms-e2e`, `workout-import`, `program-builder-e2e`: the shared picker | PASS |
+
+**On the preview itself:** right build; only `fitdb_test`; Funnel off; both accounts sign in; the Exercises page, filters and all four views work for both, with no request that writes. Account data identical before and after. The scripted "sign-up closed" line reads FAIL because the server gives everyone the same neutral answer; sign-up is closed.
+
+**Not run:** the full unit suite, the other guarded suites, a real iPhone, a real screen reader.
+
+## Phase 4, Stage 1 (2026-12-19)
+
+**Targeted testing, not a full regression.** Build `1Pfq6H3m4gssXd8_VH8TD`. Type check, 179 unit tests, `exercises-page-e2e`, `exercise-explorer-e2e`, `gyms-e2e`, `program-builder-e2e` and `workout-import`: PASS. `workout-import` first failed on the old and new builds, because a copied build lacked the text reader's language file. Other screens are pixel-identical. Account data identical. Details and what wasn't run: [STAGE1_REPORT.md](phase4/STAGE1_REPORT.md).
+
+### Stage 1 in the private preview (2026-12-19)
+
+Build `1Pfq6H3m4gssXd8_VH8TD` replaced `nB4npceafChitSfmhYr6Q`. Build and source matched first; only `fitdb_test`; tailnet only, Funnel off. In the preview, at phone size, with `me@fit.test` in WebKit and `wife@fit.test` in Chromium: sign-in, Exercises, muscle, equipment and gym filters, all four body views and a tap on Lats, and the picker up to choosing an exercise: PASS, with no errors and no writes. Account data identical before and after. The script's "sign-up closed" line reads FAIL, as before: the server gives everyone the same answer, and no account was made. Not run: full regression, a real phone.
+
+### Body map in the picker (2026-12-19)
+
+**Targeted, not a full regression.** Build `B_P9OZaks1po-WOrpZNYh`: type check, 171 unit tests, `exercise-explorer-e2e` (3 browsers), `exercises-page-e2e`, `gyms-e2e`, `workout-import`, `program-builder-e2e`: PASS. An earlier run failed in WebKit at 320px because the test itself scrolled wrongly; the app was right.
+
+**In the preview (2026-12-19):** build `B_P9OZaks1po-WOrpZNYh` replaced `1Pfq6H3m4gssXd8_VH8TD`. Both accounts: sign-in, filters, and the body map on the Exercises page and in the picker: PASS. Only `fitdb_test`; Funnel off; account data identical before and after.
+
+### Every place an exercise is chosen (2026-12-19)
+
+**Targeted, not a full regression.** Build `2026-12-20-942abc54c1`. PASS: type check, 186 unit tests, `exercise-entry-points-e2e`, `exercise-explorer-e2e`, `exercises-page-e2e`, `gyms-e2e`, `workout-import`, `program-builder-e2e`, `ux-e2e`, `pwa`, `csp-e2e`. FAIL, in a script this change didn't touch: `test-target-guard.test.cjs`, 1 of 60, for `e2e-bug-hunt.cjs`.
+
+**Live preview, over Tailscale, writes blocked:** 10 places with me@fit.test, 12 with wife@fit.test. An empty workout wasn't opened live, as starting one would change the account. Account data identical before and after. Not checked: the owner's iPhone.

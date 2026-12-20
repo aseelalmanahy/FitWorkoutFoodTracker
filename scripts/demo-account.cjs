@@ -1,13 +1,13 @@
-// Creates and extends the one permanent demo account, on fitdb_test only, when run by hand:
+// RETIRED (CR-0036). fitdb_test holds two permanent accounts (scripts/lib/permanent-accounts.cjs), and this doesn't add a
+// third: --populate only extends the demo account where it already exists, and refuses to make it. --status only reads.
+// Its fixed id, "demo-user", is me@fit.test's id now, so making it again could only go wrong. On fitdb_test only, by hand:
 //   node --env-file=.env.test scripts/demo-account.cjs --populate --confirm=fitdb_test
 //   node --env-file=.env.test scripts/demo-account.cjs --status   --confirm=fitdb_test
 // See docs/MANUAL_UI_TESTING_GUIDE.md. It only ever adds this account's own rows, and never updates or deletes anything.
-// Populating again adds the days since the last run, and keeps the same password. The password goes only into the Git-ignored
-// demo-account.local.md, and output is fixed text and counts. Direct inserts skip sign-up, so this proves nothing about it.
+// Output is fixed text and counts, and the password, from the Git-ignored demo-account.local.md, is never printed.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { randomBytes } = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const { parseEnv } = require("node:util");
 const { databaseUrlProblem, environmentProblems, readDatabaseIdentity, DB_IDENTITY_SQL } = require("./lib/test-target-guard.cjs");
@@ -19,8 +19,6 @@ const MARKER = TEST_DB_MARKER_PREFIX + TARGET;
 const ROOT = path.join(__dirname, "..");
 const CREDENTIALS_NAME = "demo-account.local.md";
 const CREDENTIALS = path.join(ROOT, CREDENTIALS_NAME);
-const NOTICE_VERSION = /version: "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "src", "lib", "legal", "notice.ts"), "utf8"))[1];
-const ARGON = { memoryCost: 19456, timeCost: 2, parallelism: 1 }; // as src/lib/server/auth.ts
 const BASE_ORDER = ["profile", "exercise", "workoutTemplate", "templateExercise", "scheduleSlot", "nutritionTarget", "food", "foodServing", "foodEntry", "workoutSession", "sessionExercise", "setEntry", "bodyMetric"];
 // Multi-gym rows go before the workouts that name them, and only on a database with that migration (MIG-GYM).
 const GYM_MIGRATION = "20261109120000_multi_gym";
@@ -45,41 +43,11 @@ if (decodeURIComponent(new URL(DB).pathname.slice(1)) !== TARGET) refuse(`DATABA
 if (process.env.NODE_ENV === "production") refuse("NODE_ENV is production.");
 
 const { PrismaClient } = require("@prisma/client");
-const { hash, verify } = require("@node-rs/argon2");
+const { verify } = require("@node-rs/argon2");
 const prisma = new PrismaClient({ datasources: { db: { url: DB } }, errorFormat: "minimal" });
 
 // ─── The credentials file ────────────────────────────────────────────────────
 
-function credentialsText(password) {
-  return `# FitWorkoutFoodTracker demo account
-
-**Local only. Never commit or share this file.** A synthetic account on \`fitdb_test\`, whose password works nowhere else.
-
-| | |
-|---|---|
-| Name | FitWorkoutFoodTracker Demo |
-| Email | ${DEMO_EMAIL} |
-| Password | ${password} |
-| Local application | http://localhost:3000 |
-| Database | ${TARGET} |
-
-## Signing in
-
-1. Start the application, in PowerShell, from the repository root, and leave that window open:
-
-   \`\`\`powershell
-   Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
-   node --env-file=.env.test scripts/demo-server.cjs --confirm=${TARGET}
-   \`\`\`
-
-2. Open http://localhost:3000 in a browser. If that window says a different address, use that one.
-3. Enter the email and password above, and choose Log in.
-
-\`docs/MANUAL_UI_TESTING_GUIDE.md\` says what to try.
-
-Keep this file: the password isn't stored anywhere else, and populating again reuses it.
-`;
-}
 const readPassword = () => {
   if (!fs.existsSync(CREDENTIALS)) return null;
   const match = /^\| Password \| (\S+) \|$/m.exec(fs.readFileSync(CREDENTIALS, "utf8").replace(/\r\n/g, "\n"));
@@ -129,44 +97,33 @@ async function populate() {
   if (spawnSync("git", ["check-ignore", "-q", CREDENTIALS_NAME], { cwd: ROOT }).status !== 0) throw new Stop(`${CREDENTIALS_NAME} isn't ignored by Git.`);
   const gyms = await verifyTarget();
   const existing = await prisma.user.findUnique({ where: { email: DEMO_EMAIL }, select: { id: true, passwordHash: true } });
-  let password = readPassword();
-  if (existing && existing.id !== DEMO_USER_ID) throw new Stop("that address belongs to some other account.");
-  if (existing && password === null) throw new Stop(`the account exists, and ${CREDENTIALS_NAME} is missing. Its password is deliberately not replaced here.`);
-  if (existing && !(await verify(existing.passwordHash, password))) throw new Stop(`${CREDENTIALS_NAME} doesn't match the account. Its password is deliberately not replaced here.`);
-  let wroteFile = false;
-  if (password === null) {
-    password = randomBytes(18).toString("base64url");
-    fs.writeFileSync(CREDENTIALS, credentialsText(password), { mode: 0o600 });
-    wroteFile = true;
-    console.log(`A new password was generated, and written to ${CREDENTIALS_NAME}.`);
-  } else console.log(`Keeping the password in ${CREDENTIALS_NAME}.`);
+  // Before a password is made or a file is written.
+  if (!existing) throw new Stop("the demo account is retired, and this doesn't create it. fitdb_test keeps only its two permanent accounts.");
+  const password = readPassword();
+  if (existing.id !== DEMO_USER_ID) throw new Stop("that address belongs to some other account.");
+  if (password === null) throw new Stop(`the account exists, and ${CREDENTIALS_NAME} is missing. Its password is deliberately not replaced here.`);
+  if (!(await verify(existing.passwordHash, password))) throw new Stop(`${CREDENTIALS_NAME} doesn't match the account. Its password is deliberately not replaced here.`);
+  console.log(`Keeping the password in ${CREDENTIALS_NAME}.`);
 
   const builtIn = await prisma.exercise.findMany({ where: { userId: null }, select: { id: true, name: true }, orderBy: { id: "asc" } });
   const exerciseIdByName = {};
   for (const e of builtIn) exerciseIdByName[e.name] ??= e.id;
   const { today, rows } = buildDemoRows({ now: new Date(), exerciseIdByName, gyms });
-  const passwordHash = existing ? null : await hash(password, ARGON);
-  try {
-    await prisma.$transaction(async (tx) => {
-      // Again on the connection doing the writing.
-      await assertConnectedTarget((sql) => tx.$queryRawUnsafe(sql), TARGET);
-      const [row] = await tx.$queryRawUnsafe(DB_IDENTITY_SQL);
-      if (row.marker !== MARKER) throw new Stop("the writing connection's database doesn't carry its test marker.");
-      const before = await counts(tx);
-      if (!existing) await tx.user.create({ data: { id: DEMO_USER_ID, email: DEMO_EMAIL, passwordHash, termsVersion: NOTICE_VERSION, termsAcceptedAt: new Date() } });
-      for (const model of WRITE_ORDER) {
-        const list = rows[model];
-        for (let i = 0; i < list.length; i += 1000) await tx[model].createMany({ data: list.slice(i, i + 1000), skipDuplicates: true });
-      }
-      const after = await counts(tx);
-      const added = Object.fromEntries(WRITE_ORDER.map((m) => [m, after[m] - before[m]]));
-      printCounts("Added", added);
-      printCounts("Now", after);
-    }, { maxWait: 10_000, timeout: 180_000 });
-  } catch (err) {
-    if (wroteFile) fs.rmSync(CREDENTIALS, { force: true }); // No account was made, so this password belongs to nothing.
-    throw err;
-  }
+  await prisma.$transaction(async (tx) => {
+    // Again on the connection doing the writing.
+    await assertConnectedTarget((sql) => tx.$queryRawUnsafe(sql), TARGET);
+    const [row] = await tx.$queryRawUnsafe(DB_IDENTITY_SQL);
+    if (row.marker !== MARKER) throw new Stop("the writing connection's database doesn't carry its test marker.");
+    const before = await counts(tx);
+    for (const model of WRITE_ORDER) {
+      const list = rows[model];
+      for (let i = 0; i < list.length; i += 1000) await tx[model].createMany({ data: list.slice(i, i + 1000), skipDuplicates: true });
+    }
+    const after = await counts(tx);
+    const added = Object.fromEntries(WRITE_ORDER.map((m) => [m, after[m] - before[m]]));
+    printCounts("Added", added);
+    printCounts("Now", after);
+  }, { maxWait: 10_000, timeout: 180_000 });
   console.log(`DEMO ACCOUNT READY, with data through ${today}.`);
 }
 

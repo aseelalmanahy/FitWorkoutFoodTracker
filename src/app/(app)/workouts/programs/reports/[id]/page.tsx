@@ -4,7 +4,7 @@ import { requireProfile } from "@/lib/server/profile";
 import { buildReport } from "@/lib/server/program-runs";
 import { STATUS_TEXT, daysBetween } from "@/lib/program-run";
 import { formatLocalDate, WEEKDAYS_SHORT, weekPos } from "@/lib/time";
-import { massUnit, toDisplayMass, type UnitSystem } from "@/lib/units";
+import { massUnit, toDisplayLoad, toDisplayMass, type UnitSystem } from "@/lib/units";
 import { fmtKcal } from "@/lib/nutrition";
 import { ButtonLink, Card, PageHeader, cx } from "@/components/ui";
 import { ReportPrintButton } from "@/components/workouts/report-print-button";
@@ -19,7 +19,7 @@ const signed = (n: number, digits = 0) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}
 
 function setText(s: { reps: number; weightKg: number } | null, units: UnitSystem) {
   if (!s) return "—";
-  return s.weightKg > 0 ? `${toDisplayMass(s.weightKg, units)}×${s.reps}` : `${s.reps} reps`;
+  return s.weightKg > 0 ? `${toDisplayLoad(s.weightKg, units)}×${s.reps}` : `${s.reps} reps`;
 }
 
 /**
@@ -36,6 +36,11 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
   const statusLine = run.status === "EARLY" ? `${STATUS_TEXT.EARLY}, ${run.earlyDays} day${run.earlyDays === 1 ? "" : "s"} before the planned end` : STATUS_TEXT[run.status];
   const maxWeek = Math.max(1, ...r.weeks.map((w) => Math.max(w.scheduled, w.done)));
   const kg = (v: number) => toDisplayMass(v, units);
+  const load = (v: number) => toDisplayLoad(v, units);
+  // Compared as shown, so a difference that rounds to nothing isn't "0.0 below".
+  const fromGoal = r.weight && r.goalWeightKg != null ? Math.round(kg(r.weight.lastKg - r.goalWeightKg) * 10) / 10 : null;
+  const partialKcal = !!r.food?.incompleteAvg.includes("kcal");
+  const decimals = (v: number) => String(v).split(".")[1]?.length ?? 0;
 
   return (
     <Page width="medium">
@@ -45,7 +50,7 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
           <p className="hidden text-xs font-semibold uppercase tracking-wider text-muted print:block">Program report</p>
           <h1 className="text-2xl font-bold leading-tight break-words">{run.programName}</h1>
           <p className="mt-1 text-sm text-muted">Planned {day(run.start)} – {day(run.plannedEnd, true)} · {run.weeks} week{run.weeks === 1 ? "" : "s"}{run.originalEnd !== run.plannedEnd ? ` (extended from ${short(run.originalEnd)})` : ""}</p>
-          <p className="text-sm text-muted">Finished {run.finishedAt ? formatLocalDate(run.finishedAt, tz, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "—"} · Covers {daysBetween(run.start, run.until) + 1} days ·{" "}
+          <p className="text-sm text-muted">Finished {run.finishedAt ? formatLocalDate(run.finishedAt, tz, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "—"} · Covers {daysBetween(run.start, run.until) + 1} day{daysBetween(run.start, run.until) === 0 ? "" : "s"} ·{" "}
             <span className={cx("font-semibold", run.status === "COMPLETED" ? "text-up" : "text-fg")} data-testid="report-status">{statusLine}</span></p>
         </header>
 
@@ -73,7 +78,7 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
                 <span className="num text-right text-muted">{setText(s.first, units)}</span>
                 <span className="num text-right">{setText(s.last, units)}</span>
                 <span className={cx("num text-right text-xs font-semibold", !s.change ? "text-muted" : s.change.value > 0 ? "text-up" : s.change.value < 0 ? "text-down" : "text-muted")} data-testid="strength-change">
-                  {!s.change ? "1 session" : s.change.kind === "weight" ? `${signed(kg(s.change.value), Number.isInteger(kg(s.change.value)) ? 0 : 1)} ${mu}` : s.change.value === 0 ? "Same" : `${signed(s.change.value)} reps`}
+                  {!s.change ? "1 session" : s.change.kind === "weight" ? `${signed(load(s.change.value), decimals(load(s.change.value)))} ${mu}` : s.change.value === 0 ? "Same" : `${signed(s.change.value)} reps`}
                 </span>
               </div>
             ))}
@@ -82,7 +87,9 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
 
         <h2 className="mt-6 text-lg font-bold">Week by week</h2>
         <Card className="mt-2 p-4" data-testid="weekly">
-          <div role="img" aria-label={r.weeks.map((w) => `Week ${w.week}: ${w.done} done of ${w.scheduled} scheduled`).join("; ")} className="flex h-36 items-end gap-2">
+          {/* A long period scrolls inside its card, so each label stays under its own bar. */}
+          <div className="overflow-x-auto" tabIndex={r.weeks.length > 8 ? 0 : undefined} data-testid="weekly-scroll">
+          <div role="img" aria-label={r.weeks.map((w) => `Week ${w.week}: ${w.done} done of ${w.scheduled} scheduled`).join("; ")} className="flex h-36 items-end gap-2 print:min-w-0!" style={{ minWidth: r.weeks.length * 36 }}>
             {r.weeks.map((w) => (
               <div key={w.week} className="relative h-full flex-1">
                 <div className="absolute inset-x-0 bottom-0 rounded-md border-2 border-dashed border-line-strong/70" style={{ height: `${(w.scheduled / maxWeek) * 100}%` }} />
@@ -90,8 +97,9 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
               </div>
             ))}
           </div>
-          <div className="mt-1.5 flex gap-2 text-center text-xs text-muted">
+          <div className="mt-1.5 flex gap-2 text-center text-xs text-muted print:min-w-0!" style={{ minWidth: r.weeks.length * 36 }}>
             {r.weeks.map((w) => <span key={w.week} className="num flex-1" data-testid="weekly-label">W{w.week}<br />{w.done}/{w.scheduled}</span>)}
+          </div>
           </div>
           <p className="mt-2 text-xs text-muted">Filled: workouts done. Dashed: scheduled by the plan.</p>
         </Card>
@@ -118,12 +126,12 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
         <h2 className="mt-6 text-lg font-bold">Weight &amp; nutrition</h2>
         <Card className="mt-2 divide-y divide-line text-sm" data-testid="report-body">
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Weight trend</span><span className="text-right" data-testid="weight-line">{r.weight ? (r.weight.changeKg != null ? `${kg(r.weight.firstKg).toFixed(1)} → ${kg(r.weight.lastKg).toFixed(1)} ${mu} · ${r.weight.weighIns} weigh-ins` : `${kg(r.weight.firstKg).toFixed(1)} ${mu} · 1 weigh-in`) : "No weigh-ins logged"}</span></div>
-          <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Goal weight</span><span className="text-right">{r.goalWeightKg != null ? `${kg(r.goalWeightKg).toFixed(1)} ${mu}${r.weight ? ` · ${Math.abs(kg(r.weight.lastKg - r.goalWeightKg)).toFixed(1)} ${mu} ${r.weight.lastKg > r.goalWeightKg ? "above" : "below"}` : ""}` : "Not set"}</span></div>
+          <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Goal weight</span><span className="text-right" data-testid="goal-line">{r.goalWeightKg != null ? `${kg(r.goalWeightKg).toFixed(1)} ${mu}${fromGoal === null ? "" : fromGoal === 0 ? " · level with it" : ` · ${Math.abs(fromGoal).toFixed(1)} ${mu} ${fromGoal > 0 ? "above" : "below"}`}` : "Not set"}</span></div>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Food logged</span><span className="text-right" data-testid="food-line">{r.food ? `${r.food.daysLogged} of ${r.food.days} days` : "—"}</span></div>
-          <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Average calories</span><span className="text-right">{r.food?.avg?.kcal != null ? `${fmtKcal(r.food.avg.kcal)} kcal on logged days${r.food.avgTargetKcal ? ` · target ${fmtKcal(r.food.avgTargetKcal)}` : ""}` : "Not logged"}</span></div>
+          <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Average calories</span><span className="text-right" data-testid="kcal-line">{r.food?.avg?.kcal != null ? `${fmtKcal(r.food.avg.kcal)}${partialKcal ? "*" : ""} kcal on logged days${r.food.avgTargetKcal ? ` · target ${fmtKcal(r.food.avgTargetKcal)}` : ""}` : r.food?.daysLogged ? "Not reported by the foods logged" : "Not logged"}</span></div>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Protein on target</span><span className="text-right">{r.food && r.food.proteinDaysWithTarget > 0 ? `${r.food.proteinOnTargetDays} of ${r.food.proteinDaysWithTarget} days with a target` : "No protein target or data"}</span></div>
         </Card>
-        <p className="mt-1 text-xs text-muted">Days with nothing logged aren&apos;t counted as zero.</p>
+        <p className="mt-1 text-xs text-muted">Days with nothing logged aren&apos;t counted as zero.{partialKcal && " * Includes days where some foods don't report calories, so the real average may be higher."}</p>
 
         <h2 className="mt-6 text-lg font-bold">Plan vs what happened</h2>
         <Card className="mt-2 overflow-hidden" data-testid="plan-vs-actual">
@@ -156,7 +164,7 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
         </div>
         {r.sessions.length > 0 && (
           <details className="no-print mt-4 text-sm">
-            <summary className="cursor-pointer font-medium text-accent-ink">The {r.sessions.length} workouts counted</summary>
+            <summary className="cursor-pointer font-medium text-accent-ink">{r.sessions.length === 1 ? "The workout counted" : `The ${r.sessions.length} workouts counted`}</summary>
             <ul className="mt-1 space-y-1">{r.sessions.map((s) => <li key={s.id}><Link href={`/workouts/history/${s.id}`} className="text-accent-ink">{short(s.date)} · {s.name}</Link></li>)}</ul>
           </details>
         )}

@@ -7,7 +7,7 @@ import { exerciseAtGyms } from "@/lib/server/gym-compare";
 import { bestSet, comparability, latestPerGym, weightDifference, type CmpSet, type CmpSide } from "@/lib/gym-compare";
 import { EQUIPMENT_LABELS } from "@/lib/gyms";
 import { formatLocalDate } from "@/lib/time";
-import { formatMass } from "@/lib/units";
+import { formatLoad } from "@/lib/units";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { ChevronRight } from "@/components/icons";
 import { Page } from "@/components/page";
@@ -49,7 +49,7 @@ export default async function CompareGymsPage({ params, searchParams }: { params
   const cmp = comparability(a, b);
   const diff = weightDifference(a, b);
 
-  const setText = (s: CmpSet) => `${s.reps} × ${formatMass(s.weightKg, units)}`;
+  const setText = (s: CmpSet) => `${s.reps} × ${formatLoad(s.weightKg, units)}`;
   const chooser = (label: string, current: CmpSide, other: CmpSide, left: boolean) => (
     <div className="min-w-0">
       <p className="mb-1 text-xs font-medium text-muted">{label}</p>
@@ -112,7 +112,7 @@ export default async function CompareGymsPage({ params, searchParams }: { params
       <p className={`mb-3 rounded-xl px-3 py-2 text-sm ${cmp.equivalent ? "bg-surface-2" : "border border-line-strong bg-surface-2"}`} role="note" data-testid="compare-note">
         {cmp.note}
         {"kg" in diff
-          ? <span className="mt-1 block font-medium" data-testid="compare-diff">{diff.kg === 0 ? `Both best sets were the same weight at ${bestSet(a.sets)!.reps} reps.` : `${diff.kg > 0 ? b.gymName : a.gymName}'s best set was ${formatMass(Math.abs(diff.kg), units)} heavier, at the same ${bestSet(a.sets)!.reps} reps.`}</span>
+          ? <span className="mt-1 block font-medium" data-testid="compare-diff">{diff.kg === 0 ? `Both best sets were the same weight at ${bestSet(a.sets)!.reps} reps.` : `${diff.kg > 0 ? b.gymName : a.gymName}'s best set was ${formatLoad(Math.abs(diff.kg), units)} heavier, at the same ${bestSet(a.sets)!.reps} reps.`}</span>
           : cmp.equivalent && <span className="mt-1 block" data-testid="compare-no-diff">{diff.reason}</span>}
       </p>
       <div className="grid grid-cols-2 gap-2 lg:gap-4">

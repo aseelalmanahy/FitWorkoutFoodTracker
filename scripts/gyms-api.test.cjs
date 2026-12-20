@@ -660,3 +660,45 @@ test("GYM-01: switching back to the original exercise, in this workout only, and
   ok(await finish(c, s.id));
   assert.equal((await back(rep2.id)).status, 409, "a finished workout isn't changed");
 });
+
+test("BH-1219: a swap of a swap is what the next workout at that gym starts with, and after a repeated workout too", async () => {
+  const { user, c } = await newUser("chain");
+  const plan = await planFor(user.id, [lib["Barbell Bench Press"], lib["Back Squat"]]);
+  const gym = await prisma.gymLocation.create({ data: { userId: user.id, name: "City Gym" } });
+  const s = await start(c, { templateId: plan.id, gymLocationId: gym.id });
+  const [bench, squat] = await exercisesOf(s.id);
+  const swap = async (id, name) => ok(await c.post(`/api/sessions/${s.id}/exercises/${id}/substitute`, { exerciseId: lib[name].id })).sessionExercise;
+  const last = await swap((await swap(bench.id, "Dumbbell Bench Press")).id, "Push-Up");
+  ok(await logSet(c, s.id, last.id, 15, 0));
+  ok(await logSet(c, s.id, squat.id, 5, 80));
+  ok(await finish(c, s.id));
+
+  const startedWith = async () => {
+    const next = await start(c, { templateId: plan.id, gymLocationId: gym.id });
+    const rows = await exercisesOf(next.id);
+    assert.ok(rows.some((r) => r.exerciseId === lib["Push-Up"].id && r.substitutesId), "the last swap");
+    assert.ok(!rows.some((r) => r.exerciseId === lib["Dumbbell Bench Press"].id), "not the one it replaced");
+    assert.equal((await c.call("DELETE", `/api/sessions/${next.id}`)).status, 200);
+  };
+  await startedWith();
+
+  const again = await start(c, { fromSessionId: s.id });
+  for (const r of await exercisesOf(again.id)) ok(await logSet(c, again.id, r.id, 10, 20));
+  ok(await finish(c, again.id));
+  await startedWith();
+});
+
+test("BH-1219: an exercise done twice in a workout: its second time is compared with the second time", async () => {
+  const { user, c } = await newUser("twice");
+  const plan = await planFor(user.id, [lib["Back Squat"], lib["Back Squat"]]);
+  const s = await start(c, { templateId: plan.id });
+  const [heavy, light] = await exercisesOf(s.id);
+  ok(await logSet(c, s.id, heavy.id, 5, 100));
+  ok(await logSet(c, s.id, light.id, 12, 70));
+  ok(await finish(c, s.id));
+  const weight = async (q) => ok(await c.call("GET", `/api/exercises/${lib["Back Squat"].id}/previous${q}`)).previous.sets.map((x) => x.weightKg);
+  assert.deepEqual(await weight(""), [100]);
+  assert.deepEqual(await weight("?nth=1"), [70]);
+  assert.deepEqual(await weight("?nth=5"), [70], "fewer times then: the last of them");
+  assert.deepEqual(await weight("?nth=abc"), [100]);
+});

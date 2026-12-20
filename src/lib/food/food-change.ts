@@ -3,7 +3,7 @@
  * the dialog shows the current values in place and says, in plain words, what changed. Nothing is saved until the
  * person taps Add again; a value that's now missing is said to be "not reported", never carried over from before.
  */
-import { NUTRIENT_KEYS, NUTRIENT_LABELS_SHORT, type Nutrients } from "@/lib/nutrition";
+import { isUnitServingId, NUTRIENT_KEYS, NUTRIENT_LABELS_SHORT, type Nutrients } from "@/lib/nutrition";
 
 interface FoodView {
   name: string;
@@ -21,7 +21,10 @@ export function describeFoodChange(before: FoodView, after: FoodView, servingId:
   if (before.name !== after.name) changes.push(`Name: was "${before.name}", now "${after.name}".`);
   if (before.basisUnit !== after.basisUnit) changes.push(`It's now measured in ${u}.`);
   let servingGone = false;
-  if (servingId) {
+  if (isUnitServingId(servingId)) {
+    // Ounces are a unit, not one of the food's servings: still offered unless the food is now measured the other way.
+    if (before.basisUnit !== after.basisUnit) { servingGone = true; changes.push("The unit you chose is no longer offered: enter the amount again."); }
+  } else if (servingId) {
     const was = before.servings.find((s) => s.id === servingId);
     const now = after.servings.find((s) => s.id === servingId);
     if (!now) { servingGone = true; changes.push(`The serving you chose${was ? ` (${was.label})` : ""} is no longer offered: choose another.`); }

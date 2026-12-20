@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkGtin, expandUpcE, gtinCheckDigit, gtinForms, isCustomBarcode, sameGtin } from "./gtin";
+import { checkGtin, compressToUpcE, expandUpcE, gtinCheckDigit, gtinForms, isCustomBarcode, sameGtin, upcEReading } from "./gtin";
 
 describe("V2.6.1 GTIN validation (scenario 8: an invalid check digit)", () => {
   it("computes GS1 check digits", () => {
@@ -54,8 +54,26 @@ describe("UPC-E (product review of V2.6.1: an EAN-8 check alone refused real UPC
     expect(sameGtin("04252614", "042100005264")).toBe(true);
     expect(checkGtin("04252615")).toMatchObject({ valid: false, reason: "check_digit" });
   });
+  it("a code valid both as EAN-8 and as UPC-E is looked up under both readings", () => {
+    expect(checkGtin("01234565")).toMatchObject({ valid: true, kind: "GTIN-8" });
+    expect(upcEReading("01234565")).toBe("00012345000065");
+    expect(gtinForms("01234565").sort()).toEqual(["00012345000065", "0012345000065", "01234565", "012345000065"].sort());
+    expect(sameGtin("01234565", "012345000065")).toBe(true);
+    expect(sameGtin("012345000065", "0012345000065")).toBe(true);
+    expect(sameGtin("01234565", "01234565")).toBe(true);
+    expect(sameGtin("96385074", "00000096385074")).toBe(false); // an EAN-8 never matches a padded longer code
+  });
   it("an EAN-8 stays its own numbering space", () => {
     expect(checkGtin("96385074")).toMatchObject({ valid: true, kind: "GTIN-8" });
     expect(gtinForms("96385074")).toEqual(["96385074"]);
+  });
+});
+
+describe("BH-1219: the UPC-E a UPC-A is printed as", () => {
+  it.each(["04252614", "01234565", "01234133", "01234143"])("%s comes back from its UPC-A", (code) => {
+    expect(compressToUpcE(expandUpcE(code)!)).toContain(code);
+  });
+  it("none for a code that can't be compressed", () => {
+    for (const code of ["036000291452", "3017620425035", "12345", ""]) expect(compressToUpcE(code)).toEqual([]);
   });
 });

@@ -6,11 +6,14 @@ import { idempotencyConflict, idempotentId, isUniqueViolation } from "./idempote
 import type { Prisma, SetEntry } from "@prisma/client";
 import type { SessionPerformance } from "@/lib/overload";
 import { contextKey } from "@/lib/movement-patterns";
+import { endProblem, lastSetAsEnd, leftOpen } from "@/lib/workout-time";
 
 export interface PreviousPerformance {
   sessionId: string;
   date: Date;
+  /** The exercise's first time in that workout; `times` has every time it was done there, in order. */
   sets: SetEntry[];
+  times: SetEntry[][];
 }
 
 export const visibleExercises = (userId: string) => ({ OR: [{ userId: null }, { userId }] });
@@ -61,7 +64,7 @@ const HOLDING_THE_WORKOUT = { maxWait: 5_000, timeout: 15_000 };
 const MOST_WAITING_PER_PERSON = 8;
 const waitingFor = new Map<string, number>();
 
-async function holdingTheWorkout<T>(userId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+export async function holdingTheWorkout<T>(userId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   const waiting = waitingFor.get(userId) ?? 0;
   if (waiting >= MOST_WAITING_PER_PERSON) throw new HttpError(503, "Too many saves are in progress, and this one wasn't saved. Try again shortly.", undefined, { "Retry-After": "5" });
   waitingFor.set(userId, waiting + 1);
@@ -79,6 +82,21 @@ async function lockSession(tx: Prisma.TransactionClient, userId: string, session
   const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "WorkoutSession" WHERE id = ${sessionId} AND "userId" = ${userId} FOR UPDATE`;
   if (!rows.length) throw notFound("Workout");
   return rows[0].status;
+}
+
+/** The answer to any change to a finished workout. `finished` lets the workout screen offer its report instead. */
+export const workoutFinished = (message = "This workout is finished, so it can't be changed.") => new HttpError(409, message, { finished: true });
+
+/**
+ * CR36-6: every edit to a workout, its exercises or its sets. The workout's row is held from the status check to the
+ * commit, as logging a set and finishing hold it, so an edit and a Finish take turns: the edit is either in the finished
+ * workout, or refused. `work` reads what it changes again, since it may have gone while this waited.
+ */
+export async function changeInProgress<T>(userId: string, sessionId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return holdingTheWorkout(userId, async (tx) => {
+    if ((await lockSession(tx, userId, sessionId)) !== "IN_PROGRESS") throw workoutFinished();
+    return work(tx);
+  });
 }
 
 async function earlierSet(db: Pick<Prisma.TransactionClient, "setEntry">, id: string, sessionExerciseId: string, input: NewSet) {
@@ -101,7 +119,7 @@ export async function logSet(userId: string, sessionId: string, sessionExerciseI
         if (earlier) return earlier;
       }
       // After the check above, so an honest retry still gets the set it saved. A new one would change a finished workout's records.
-      if (status !== "IN_PROGRESS") throw new HttpError(409, "This workout has been finished, so nothing was logged.");
+      if (status !== "IN_PROGRESS") throw workoutFinished("This workout has been finished, so nothing was logged.");
       const agg = await tx.setEntry.aggregate({ where: { sessionExerciseId }, _max: { setNumber: true } });
       return tx.setEntry.create({
         data: {
@@ -125,14 +143,31 @@ export async function logSet(userId: string, sessionId: string, sessionExerciseI
   }
 }
 
-/** Status first and under the lock, so finishing twice is refused, and a set still being saved counts. */
-export async function finishSession(userId: string, sessionId: string, changes: { name?: string; notes?: string | null }) {
+/**
+ * Status first and under the lock, so finishing twice is refused, and a set still being saved counts.
+ *
+ * CR-0036: it ends now, unless it was left open (src/lib/workout-time.ts). Then "now" would record a workout of days or
+ * weeks, so nothing is saved until the person says when it ended, or null for "I don't know", which is kept as unknown.
+ * When it started is never changed: it stays on the day, and in the week, it was done. `endIsLastSet`: the end given is
+ * the last set's time, checked here against the sets there are now, as that set may have been deleted on another device.
+ */
+export async function finishSession(userId: string, sessionId: string, changes: { name?: string; notes?: string | null }, end?: Date | null, endIsLastSet = false) {
   return holdingTheWorkout(userId, async (tx) => {
-    if ((await lockSession(tx, userId, sessionId)) === "COMPLETED") throw new HttpError(409, "Workout already finished");
-    const sets = await tx.setEntry.count({ where: { sessionExercise: { sessionId } } });
-    if (sets === 0) throw new HttpError(400, "Log at least one set before finishing");
+    if ((await lockSession(tx, userId, sessionId)) === "COMPLETED") throw new HttpError(409, "Workout already finished", { finished: true });
+    const sets = await tx.setEntry.aggregate({ where: { sessionExercise: { sessionId } }, _count: true, _max: { createdAt: true } });
+    if (sets._count === 0) throw new HttpError(400, "Log at least one set before finishing");
+    const { startedAt } = await tx.workoutSession.findUniqueOrThrow({ where: { id: sessionId }, select: { startedAt: true } });
+    const now = new Date();
+    if (end === undefined && leftOpen(startedAt, sets._max.createdAt, now)) {
+      throw new HttpError(409, "This workout was left open. Say when it ended, or that you don't know.", { needsEnd: true, startedAt, lastSetEnd: lastSetAsEnd(startedAt, sets._max.createdAt) });
+    }
+    if (end && endIsLastSet && sets._max.createdAt?.getTime() !== end.getTime()) {
+      throw new HttpError(409, "The last set has changed since you chose. Choose again when the workout ended.", { needsEnd: true, lastSetChanged: true, startedAt, lastSetEnd: lastSetAsEnd(startedAt, sets._max.createdAt) });
+    }
+    const problem = end ? endProblem(startedAt, end, now) : null;
+    if (problem) throw new HttpError(400, problem);
     // CR-0026: every exercise stays, including ones not started, so the finished workout shows what was planned.
-    return tx.workoutSession.update({ where: { id: sessionId }, data: { ...changes, status: "COMPLETED", endedAt: new Date() } });
+    return tx.workoutSession.update({ where: { id: sessionId }, data: { ...changes, status: "COMPLETED", endedAt: end === undefined ? now : end } });
   });
 }
 
@@ -193,8 +228,15 @@ export async function getPreviousPerformances(
     distinct: ["exerciseId", "gymEquipmentId"],
     include: { session: { select: { id: true, startedAt: true } }, sets: { orderBy: { setNumber: "asc" } } },
   });
+  // The exercise can be in that workout more than once (heavy sets, then lighter ones): each time, in order.
+  const again = rows.length ? await prisma.sessionExercise.findMany({
+    where: { OR: rows.map((r) => ({ sessionId: r.sessionId, exerciseId: r.exerciseId, gymEquipmentId: r.gymEquipmentId })), sets: { some: { isWarmup: false } } },
+    orderBy: { position: "asc" },
+    include: { sets: { orderBy: { setNumber: "asc" } } },
+  }) : [];
   for (const r of rows) {
-    const value = { sessionId: r.session.id, date: r.session.startedAt, sets: r.sets };
+    const times = again.filter((x) => x.sessionId === r.sessionId && x.exerciseId === r.exerciseId && x.gymEquipmentId === r.gymEquipmentId).map((x) => x.sets);
+    const value = { sessionId: r.session.id, date: r.session.startedAt, sets: r.sets, times: times.length ? times : [r.sets] };
     result.set(contextKey(r.exerciseId, r.gymEquipmentId), value);
     // Callers that ask by exercise ID alone read the "no machine" context under the plain ID too.
     if (r.gymEquipmentId === null) result.set(r.exerciseId, value);
@@ -249,7 +291,7 @@ export async function getMachinesUsedFor(userId: string, exerciseId: string) {
 }
 
 /** Next free position for a session exercise. */
-export async function nextPosition(sessionId: string): Promise<number> {
-  const agg = await prisma.sessionExercise.aggregate({ where: { sessionId }, _max: { position: true } });
+export async function nextPosition(tx: Prisma.TransactionClient, sessionId: string): Promise<number> {
+  const agg = await tx.sessionExercise.aggregate({ where: { sessionId }, _max: { position: true } });
   return (agg._max.position ?? -1) + 1;
 }

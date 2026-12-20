@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { NewVersion } from "@/components/pwa/new-version";
 import { PwaClient } from "@/components/pwa/pwa-client";
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-dvh">
         <PwaClient register={process.env.NODE_ENV === "production"} />
+        {process.env.NODE_ENV === "production" && <NewVersion />}
         {children}
       </body>
     </html>

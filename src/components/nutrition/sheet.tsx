@@ -46,7 +46,8 @@ export function Sheet({ open, title, locked = false, onClose, children }: { open
         className="sheet-panel max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none sm:rounded-3xl">
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 className="text-lg font-bold leading-tight">{title}</h2>
-          <Button variant="ghost" size="sm" disabled={locked} onClick={onClose}>Close</Button>
+          {/* 44px to the finger, without moving anything: the sheet is used on every screen. */}
+          <Button variant="ghost" size="sm" className="relative after:absolute after:-inset-1.5" disabled={locked} onClick={onClose}>Close</Button>
         </div>
         {children}
       </div>

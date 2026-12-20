@@ -28,6 +28,8 @@ export async function saveImport(userId: string, input: ImportSave, key: string 
   const exerciseId = (name: string) => (key ? idempotentId("exercise", userId, `${key}:${name.toLowerCase()}`) : undefined);
   try {
     return await prisma.$transaction(async (tx) => {
+      // The profile first, as in saving the schedule and activating a program: two saves can't both take a day's last place.
+      await tx.$queryRaw`SELECT "userId" FROM "Profile" WHERE "userId" = ${userId} FOR UPDATE`;
       // New exercises: the person's own with the same name (any case) or a built-in one is reused, but only when it
       // has the muscle and equipment the person chose. CR-0022 (review F3): a different one is never put in its place
       // silently; the save stops and says which exercise already has that name.

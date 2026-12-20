@@ -36,7 +36,7 @@ export function PasswordControls() {
     <>
       <SectionTitle>Password</SectionTitle>
       <Card className="p-4">
-        <form onSubmit={onSubmit} className="space-y-3" noValidate>
+        <form method="post" onSubmit={onSubmit} className="space-y-3" noValidate>
           <Field label="Current password">
             <Input name="currentPassword" type="password" autoComplete="current-password" required />
           </Field>

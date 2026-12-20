@@ -10,10 +10,8 @@ export default async function RegisterPage() {
   if (await getCurrentUser()) redirect("/dashboard");
   return (
     <>
-      <RegisterForm />
-      {!noticeGateOpen() ? (
-        <p className="mt-4 text-center text-sm text-muted">Sign-up isn&apos;t open yet.</p>
-      ) : (
+      <RegisterForm closed={!noticeGateOpen()} />
+      {noticeGateOpen() && (
         <>
           {registrationIsClosed() && <p className="mt-4 text-center text-sm text-muted">Sign-up is by invitation.</p>}
           <p className="mx-auto mt-4 max-w-sm px-5 text-center text-sm text-muted">Your address is used to send the sign-up link, and is stored with it. See the privacy notice for how long.</p>

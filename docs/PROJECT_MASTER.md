@@ -99,7 +99,7 @@ It is **pre-beta**: nothing is deployed, and no real users exist ([PROJECT_STATU
 | **4.0.6** Readiness: null nutrition, partial totals, idempotent sets | yes | Tested; candidate only | K-04 decision; R-02, R-03, R-12 | TR:30, PHASE_4_0_6_READINESS.md |
 | **Phase 4 integration** (`integration/phase-4`) | yes | Tested (41/41 guarded at `1e9bcb6`) | the merge to `main` (separate approval) | PHASE_4_MERGE_READINESS.md |
 | **UX-01** Usability and redesign | yes | Tested (responsive matrix, contrast); candidate | **UX-01U, owner acceptance** | TR:288–306 |
-| **Demo account** | yes, on `fitdb_test` | Tested; gyms added 2026-11-09 | U-04 | RA Part 10 |
+| **Demo account** | **Retired** (CR-0036, 2026-12-16): `fitdb_test` has two permanent accounts instead | Was tested; gyms added 2026-11-09 | U-04 | RA Part 10 |
 | **Release completion** (SEC, FOOD, EMAIL, AI, MOBILE, DEPLOY, QA, RC) | yes | Tested (46/46 at `a6431ff`) | C1/C2; RC-01, RC-03, RC-05 | TR 2j |
 | **Beta capabilities** (BETA-1..5: PWA, barcode, plan import, package photo, feedback) | yes, **ahead of Phase 4.2** | Tested in browsers | E1 real phones; MIG-FB for the cloud | TR 2k, BP |
 | **Multi-gym, alternatives, food-photo changes** | yes | Tested (56/56 at `e35f76d`; three independent reviews; no critical or high finding) | **GYM-ACCEPT**; MIG-GYM for the cloud | TR 2l–2n, RA Part 1 |

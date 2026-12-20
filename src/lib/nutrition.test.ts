@@ -85,6 +85,18 @@ describe("totals", () => {
     const none = summarizePeriod([{ date: "2026-01-02", entries: 1, totals: unknown, target }]);
     expect(none.avg).toEqual({ kcal: null, protein: null, carbs: null, fat: null });
     expect(none.proteinDaysWithTarget).toBe(0);
+    expect(none.incompleteAvg, "a nutrient no day reports has no average to mark").toEqual([]);
+    expect(s.incompleteAvg, "the unknown day is left out, so the average is complete").toEqual([]);
+  });
+  it("an average that includes a partial day is marked, as the day is", () => {
+    const target = { effectiveFrom: "2026-01-01", kcal: 2000, proteinG: 100, carbsG: null, fatG: null, source: "MANUAL" as const };
+    const complete = { kcal: 2000, protein: 100, carbs: 200, fat: 60, fiber: 5, incomplete: [] as NutrientKeyForTest[] };
+    // 1500 kcal reported, plus a food with no kcal: a lower bound, not a complete day.
+    const partial = { ...complete, kcal: 1500, incomplete: ["kcal"] as NutrientKeyForTest[] };
+    const s = summarizePeriod([{ date: "2026-01-01", entries: 2, totals: complete, target }, { date: "2026-01-02", entries: 2, totals: partial, target }]);
+    expect(s.avg?.kcal).toBe(1750);
+    expect(s.incompleteAvg).toEqual(["kcal"]);
+    expect(summarizePeriod([{ date: "2026-01-01", entries: 1, totals: complete, target }]).incompleteAvg).toEqual([]);
   });
 });
 

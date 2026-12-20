@@ -1,14 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/client/api";
-import { Button, ButtonLink, Card, SectionTitle, cx } from "@/components/ui";
+import { useLogout } from "@/components/logout-button";
+import { Button, ButtonLink, Card, ErrorText, SectionTitle, cx } from "@/components/ui";
 
 type Theme = "system" | "light" | "dark";
 
 export function AccountActions() {
-  const router = useRouter();
+  const { logout, busy, error } = useLogout();
   const [theme, setTheme] = useState<Theme>("system");
 
   useEffect(() => {
@@ -31,14 +30,6 @@ export function AccountActions() {
     } catch {}
   }
 
-  async function logout() {
-    await api("POST", "/api/auth/logout").catch(() => {});
-    // The remembered gym for the next workout is this person's; the next one to sign in here starts without it.
-    try { localStorage.removeItem("fit.nextGym"); } catch {}
-    router.replace("/login");
-    router.refresh();
-  }
-
   return (
     <>
       <SectionTitle>Appearance</SectionTitle>
@@ -54,7 +45,8 @@ export function AccountActions() {
       </Card>
       <SectionTitle>Account</SectionTitle>
       <ButtonLink href="/account" variant="secondary" className="mb-2 w-full">Download or delete my data</ButtonLink>
-      <Button variant="danger" className="w-full" onClick={logout}>Log out</Button>
+      <Button variant="danger" className="w-full" onClick={logout} disabled={busy}>{busy ? "Logging out…" : "Log out"}</Button>
+      <ErrorText>{error}</ErrorText>
     </>
   );
 }

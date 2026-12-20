@@ -10,7 +10,7 @@
  *  - Columns stay separate. Grams and millilitres are never converted into each other.
  */
 import { z } from "@/lib/zod";
-import { implausibleNutrients, macroKcal, MAX_SERVING_AMOUNT, MIN_SERVING_AMOUNT, NUTRIENT_KEYS, scaleNutrients, type NutrientKey, type Nutrients } from "./nutrition";
+import { implausibleNutrients, implausibleServingNutrients, macroKcal, MAX_SERVING_AMOUNT, MIN_SERVING_AMOUNT, NUTRIENT_KEYS, scaleNutrients, type NutrientKey, type Nutrients } from "./nutrition";
 
 /** A full label is far smaller than this, so anything larger isn't a label reading. */
 export const MAX_EXTRACTION_CHARS = 64_000;
@@ -236,12 +236,8 @@ export function checkLabelExtraction(e: LabelExtraction): LabelFlag[] {
       }
     }
 
-    const per100 = per100Of(col, values, metric);
-    if (per100) {
-      for (const k of implausibleNutrients(per100.values, per100.basis)) {
-        flag("implausible_value", path(k), `${FIELD_NAMES[k]} isn't physically possible at this amount per 100 ${per100.basis === "ML" ? "ml" : "g"}.`);
-      }
-    }
+    const impossible = impossibleIn(col, values, metric);
+    for (const k of impossible.keys) flag("implausible_value", path(k), `${FIELD_NAMES[k]} isn't physically possible ${impossible.per}.`);
   });
 
   compareColumns(e, metric, flag);
@@ -251,11 +247,12 @@ export function checkLabelExtraction(e: LabelExtraction): LabelFlag[] {
   return flags;
 }
 
-function per100Of(col: LabelColumn, values: Nutrients, metric: ReturnType<typeof metricServing>): { values: Nutrients; basis: "G" | "ML" } | null {
-  if (col.basis === "per_100g") return { values, basis: "G" };
-  if (col.basis === "per_100ml") return { values, basis: "ML" };
-  if (col.basis === "per_serving" && metric) return { values: scaleNutrients(values, (100 * 100) / metric.amount), basis: metric.basis };
-  return null;
+/** What's outside physical limits in a column: as printed for a serving of known size, or per 100. */
+function impossibleIn(col: LabelColumn, values: Nutrients, metric: ReturnType<typeof metricServing>): { keys: NutrientKey[]; per: string } {
+  if (col.basis === "per_100g") return { keys: implausibleNutrients(values, "G"), per: "per 100 g" };
+  if (col.basis === "per_100ml") return { keys: implausibleNutrients(values, "ML"), per: "per 100 ml" };
+  if (col.basis === "per_serving" && metric) return { keys: implausibleServingNutrients(values, metric.basis, metric.amount), per: `in a ${metric.amount} ${metric.basis === "ML" ? "ml" : "g"} serving` };
+  return { keys: [], per: "" };
 }
 
 function compareColumns(e: LabelExtraction, metric: ReturnType<typeof metricServing>, flag: (code: LabelFlagCode, field: string | null, message: string) => void) {
@@ -356,8 +353,7 @@ export function holdBackUnsupported(e: LabelExtraction): LabelExtraction {
   const held = new Map<string, string>();
   const values = columns.map((c) => usableNutrients(c));
   columns.forEach((col, i) => {
-    const per100 = per100Of(col, values[i], metric);
-    if (per100) for (const k of implausibleNutrients(per100.values, per100.basis)) held.set(`${i}.${k}`, HELD_BACK.impossible);
+    for (const k of impossibleIn(col, values[i], metric).keys) held.set(`${i}.${k}`, HELD_BACK.impossible);
   });
   const disagree = (a: number, b: number, k: NutrientKey) => { held.set(`${a}.${k}`, held.get(`${a}.${k}`) ?? HELD_BACK.columnsDisagree); held.set(`${b}.${k}`, held.get(`${b}.${k}`) ?? HELD_BACK.columnsDisagree); };
   columns.forEach((a, i) => columns.forEach((b, j) => {

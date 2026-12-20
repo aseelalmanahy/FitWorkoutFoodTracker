@@ -57,6 +57,7 @@ export function DateRangePicker({
   const apply = (s: string, e: string) => {
     const why = validate?.(s, e) ?? null;
     if (why) { setProblem(why); return; }
+    clearTimeout(timer.current); // Done pressed right after the end day applies once
     // A moment to see the range highlighted before the calendar closes.
     timer.current = setTimeout(() => {
       setEditing(null);
@@ -147,7 +148,7 @@ export function DateRangePicker({
 
           {problem && <p role="alert" className="mt-2 text-center text-sm font-medium text-down" data-testid={`${testId}-error`}>{problem}</p>}
           <div className="mt-3 flex flex-wrap justify-end gap-2">
-            {extra?.(() => { clearTimeout(timer.current); setEditing(null); })}
+            {extra?.(cancel)}
             <Button type="button" disabled={!start || !end} onClick={() => apply(start, end)} data-testid={`${testId}-done`}>Done</Button>
           </div>
         </div>

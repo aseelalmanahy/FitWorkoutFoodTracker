@@ -13,8 +13,9 @@ import { parseWorkoutText } from "./parse";
 import { statusOf, toConfirm, toRow } from "./review-row";
 import { tablePlan } from "./table-plan";
 import { readPlanTables, type RecordedTable, type TableExercise, type TableFlag, type TableReadResult } from "./table-read";
+import { REPO_ROOT } from "@/test/paths";
 
-const LIBRARY = [...readFileSync(path.join(process.cwd(), "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
+const LIBRARY = [...readFileSync(path.join(REPO_ROOT, "prisma", "seed.ts"), "utf8").matchAll(/^\s*\["([^"]+)", "[A-Z_]+", "[A-Z_]+"\]/gm)].map((m, i) => ({ id: `lib-${i}`, name: m[1], userId: null }));
 const named = (id: string) => LIBRARY.find((x) => x.id === id)?.name ?? null;
 
 /** What the owner's image prints (typed from the image by hand): name, note, sets, repetitions or time, then how the name stands against the library. */

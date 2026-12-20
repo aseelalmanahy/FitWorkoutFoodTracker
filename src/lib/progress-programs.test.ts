@@ -139,3 +139,17 @@ describe("groupProgressByProgram (UI-02)", () => {
     });
   });
 });
+
+describe("BH-1219: a workout with only warm-ups", () => {
+  it("is nothing to compare with: the next one is compared with the last real one", () => {
+    const [p] = groupProgressByProgram([
+      session("2026-11-02T15:00:00Z", PPL, [["bench", null, [set(100, 5)]]]),
+      session("2026-11-04T15:00:00Z", PPL, [["bench", null, [set(40, 10, true)]]]),
+      session("2026-11-06T15:00:00Z", PPL, [["bench", null, [set(105, 5)]]]),
+    ], TZ);
+    const [latest, warmup] = p.months.flatMap((m) => m.workouts).map((w) => w.exercises[0]);
+    expect(latest.status).toBe("improved");
+    expect(latest.previous?.summary.topWeightKg).toBe(100);
+    expect(warmup.status).toBeNull();
+  });
+});

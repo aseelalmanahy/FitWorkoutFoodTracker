@@ -590,7 +590,9 @@ describe("Next's image optimizer shares this sharp module without interference",
     await ok(JPEG); // validator loads first
     getSharp(undefined); // Next's optimizer second, which sets its own loaders
     await ok(JPEG); // and a further upload after it
-    for (const file of [JPEG, PNG, WEBP, gif, tiff, avif, SVG]) expect((await optimized(file)).length, "Next could not optimize").toBeGreaterThan(0);
+    for (const file of [JPEG, PNG, WEBP, gif, avif, SVG]) expect((await optimized(file)).length, "Next could not optimize").toBeGreaterThan(0);
+    // Since its 15.5.31 security fixes, Next loads only the formats above, so not TIFF. This app has no next/image.
+    await expect(optimized(tiff)).rejects.toThrow(/unsupported image format/);
 
     for (const file of [gif, tiff, avif, SVG]) expect(await rejected(file)).toBe("unsupported_format");
     expect((await ok(WEBP)).format).toBe("webp");

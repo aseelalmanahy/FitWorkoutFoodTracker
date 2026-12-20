@@ -96,6 +96,7 @@ function authenticated<P>(handler: Handler<P>, gated: boolean): (req: NextReques
       if (!checkOrigin(req)) return jsonError(403, "Invalid origin");
       const user = await getCurrentUser();
       if (!user) return jsonError(401, "Not authenticated");
+      await checkAddress(req, ctx.params);
       if (gated) {
         const state = accessStateFor(await prisma.profile.findUnique({ where: { userId: user.id }, select: { birthDate: true } }));
         if (state === "no_profile") return jsonError(409, "Complete your profile first");
@@ -132,6 +133,7 @@ export function adminRoute<P = Record<string, never>>(handler: Handler<P>) {
       if (!checkOrigin(req)) return jsonError(403, "Invalid origin");
       const user = await getCurrentUser();
       if (!user || !isAdmin(user.id)) return jsonError(404, "Not found");
+      await checkAddress(req, ctx.params);
       const result = await handler(req, { params: await ctx.params, user });
       return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (err) {
@@ -203,5 +205,24 @@ export async function parseBody<T extends z.ZodType>(req: NextRequest, schema: T
     if (err instanceof HttpError) throw err;
     throw new HttpError(400, "Body must be valid JSON");
   }
+  if (hasNullCharacter(body)) throw new HttpError(400, NULL_CHARACTER);
   return schema.parse(body);
+}
+
+const NULL_CHARACTER = "The text contains a character that can't be saved. Remove it and try again.";
+/** PostgreSQL can't store U+0000 in text, or look it up. Not recursive, as a body can be nested thousands deep. */
+function hasNullCharacter(body: unknown): boolean {
+  const left = [body];
+  while (left.length) {
+    const v = left.pop();
+    if (typeof v === "string") { if (v.includes("\0")) return true; }
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { if (k.includes("\0")) return true; left.push(x); }
+  }
+  return false;
+}
+
+/** The same in an address: nothing can have such an ID, and no search or cursor holds one. */
+async function checkAddress(req: NextRequest, params: Promise<unknown>) {
+  if (Object.values((await params) ?? {}).some(hasNullCharacter)) throw notFound("Item");
+  if (new URL(req.url).search.includes("%00")) throw new HttpError(400, NULL_CHARACTER);
 }

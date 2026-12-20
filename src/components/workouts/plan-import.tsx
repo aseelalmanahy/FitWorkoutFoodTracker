@@ -10,7 +10,7 @@ import { matchExercise, type LibraryExercise } from "@/lib/workout-import/match"
 import type { Draft, DraftDay } from "@/lib/workout-import/parse";
 import { confirmed, key, SKIP, STATUS_LABEL, statusOf, toConfirm, toRow, withoutBoundary, withoutDoubt, type DoubtField, type Row } from "@/lib/workout-import/review-row";
 import {
-  barLabel, blockersOf, chosenName, extrasOf, keptDays, moreForcedOpen, moreOpen, moreOpenByDefault, needsByDay, nextBlocker, planSaid, problemsOf, reviewLines, saveBody,
+  barLabel, blockersOf, chosenName, extrasOf, isWeightText, keptDays, moreForcedOpen, moreOpen, moreOpenByDefault, needsByDay, nextBlocker, planSaid, problemsOf, reviewLines, saveBody,
   selectedDay, statusLine, titleCase as title, type DaySelection,
 } from "@/lib/workout-import/review-state";
 import { EQUIPMENT, MUSCLE_GROUPS, poundsToKg, SAVE_LIMITS, type ImportSave } from "@/lib/workout-import/save-schema";
@@ -82,11 +82,11 @@ export function limitNotes(draft: Draft): string[] {
   return notes;
 }
 
-function toDays(draft: Draft, library: LibraryExercise[], fromImage = false): Day[] {
+function toDays(draft: Draft, library: LibraryExercise[], fromImage = false, unit: "kg" | "lb" = "kg"): Day[] {
   return draft.days.slice(0, SAVE_LIMITS.maxDays).map((d) => ({
     key: key(), name: d.name, weekday: d.weekday === null ? "" : String(d.weekday), notes: d.notes.join("\n"),
     // CR-0023: each exercise carries what the reading doubts of it (toRow puts it on the row); so does the day.
-    rows: d.exercises.slice(0, SAVE_LIMITS.maxExercisesPerDay).map((e) => toRow(e, library, fromImage)),
+    rows: d.exercises.slice(0, SAVE_LIMITS.maxExercisesPerDay).map((e) => toRow(e, library, fromImage, unit)),
     ...(fromImage && d.doubt ? { doubt: d.doubt } : {}),
   }));
 }
@@ -100,7 +100,9 @@ function toDays(draft: Draft, library: LibraryExercise[], fromImage = false): Da
  * where it is, in one tap where one tap can answer it; the only Save is in "Before you save", under a list of every day.
  * What can and can't be saved is one list (review-state.ts), which the status line, the day marks and the bar all read.
  */
-export function PlanImport({ mode = "file" }: { mode?: "file" | "hand" } = {}) {
+// A weight typed without a unit is in the person's own units (Profile), as everywhere else in the app.
+export function PlanImport({ mode = "file", units = "METRIC" }: { mode?: "file" | "hand"; units?: "METRIC" | "IMPERIAL" } = {}) {
+  const unit: "kg" | "lb" = units === "IMPERIAL" ? "lb" : "kg";
   const [library, setLibrary] = useState<ExerciseOption[] | null>(null);
   // Entering the plan by hand: from the start screen, or after a file that couldn't be read.
   const [manual, setManual] = useState(mode === "hand");
@@ -169,7 +171,7 @@ export function PlanImport({ mode = "file" }: { mode?: "file" | "hand" } = {}) {
       // no sentence (parse.ts programNameSuggestion) is offered, for one tap. The file's name never is.
       setSuggestion(imagesRead > 0 ? (nameSuggestion ?? null) : null);
       setFromImage(imagesRead > 0);
-      setDays(toDays(d, library, imagesRead > 0));
+      setDays(toDays(d, library, imagesRead > 0, unit));
       idem.current = newIdempotencyKey();
     } catch (e) {
       setError(e instanceof PlanFileError ? e.message : "This file couldn't be read.");
@@ -194,7 +196,7 @@ export function PlanImport({ mode = "file" }: { mode?: "file" | "hand" } = {}) {
     const d = name === "" ? sheets.all : sheets.each.find((x) => x.name === name)?.draft;
     if (!d) return;
     setSheets({ ...sheets, chosen: name });
-    setDraft(d); setDays(toDays(d, library)); setAdded(new Set()); setConflict(null); setError(null); startReview();
+    setDraft(d); setDays(toDays(d, library, false, unit)); setAdded(new Set()); setConflict(null); setError(null); startReview();
     idem.current = newIdempotencyKey();
   }
 
@@ -227,7 +229,7 @@ export function PlanImport({ mode = "file" }: { mode?: "file" | "hand" } = {}) {
     }));
     setSel({ key: made, index: from + 1 });
   };
-  const blank = (name = "", source = "") => toRow({ name, source, sets: null, repsMin: null, repsMax: null, weight: null, restSeconds: null, notes: [], group: null }, library ?? [], false);
+  const blank = (name = "", source = "") => toRow({ name, source, sets: null, repsMin: null, repsMax: null, weight: null, restSeconds: null, notes: [], group: null }, library ?? [], false, unit);
   // Recovery for a line that names an exercise but wasn't read with its sets: added to the day the person picks,
   // with nothing filled in that wasn't read.
   const addLine = (line: string, dayKey: string) => {
@@ -501,7 +503,7 @@ export function PlanImport({ mode = "file" }: { mode?: "file" | "hand" } = {}) {
               <Field label="Rest (s)"><Input inputMode="numeric" value={r.rest} onChange={(e) => setRow(d.key, r.key, { rest: e.target.value, doubt: withoutDoubt(r.doubt, ["rest"]) })} data-testid="import-rest" /></Field>
             </div>
             {st !== "skipped" && (["weight", "rest"] as const).map((f) => doubtLine(d, r, f))}
-            {r.unit === "lb" && r.weight.trim() && /^\d/.test(r.weight) && <p className="text-xs text-muted">Saved as {poundsToKg(Number(r.weight.replace(",", ".")))} kg.</p>}
+            {r.unit === "lb" && isWeightText(r.weight) && <p className="text-xs text-muted">Saved as {poundsToKg(Number(r.weight.replace(",", ".")))} kg.</p>}
             <Field label="Notes"><Textarea rows={2} maxLength={1000} value={r.notes} onChange={(e) => setRow(d.key, r.key, { notes: e.target.value })} data-testid="import-notes" /></Field>
             <div className="flex flex-wrap gap-1">
               <Button variant="ghost" size="sm" onClick={() => setDay(d.key, { rows: d.rows.filter((x) => x.key !== r.key) })}>Remove this exercise</Button>
@@ -651,7 +653,7 @@ export function PlanImport({ mode = "file" }: { mode?: "file" | "hand" } = {}) {
                         onClick={() => openDay(d.key)} data-testid="import-day-tab"
                         className={cx("flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition select-none", on ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg hover:bg-line")}>
                         <span className="max-w-[11rem] truncate">{d.name.trim() || `Day ${di + 1}`}</span>
-                        <span className={cx("num", on ? "opacity-80" : "text-muted")}>{saving}<span className="sr-only"> exercise{saving === 1 ? "" : "s"}</span></span>
+                        <span className={cx("num", on ? "opacity-80" : "text-muted")}>{saving}<span aria-hidden="true"> ex.</span><span className="sr-only"> exercise{saving === 1 ? "" : "s"}</span></span>
                         {n > 0 && <span className={cx("rounded-full px-1.5 py-0.5 text-xs font-semibold", on ? "bg-surface text-down" : "bg-down/12 text-down")} data-testid="import-day-mark">{n} to check</span>}
                       </button>
                     );

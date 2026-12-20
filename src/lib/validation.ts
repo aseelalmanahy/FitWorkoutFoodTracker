@@ -1,6 +1,6 @@
 import { z } from "@/lib/zod";
 import { EQUIPMENT, MUSCLE_GROUPS } from "./labels";
-import { implausibleNutrients, MAX_SERVING_AMOUNT, MIN_SERVING_AMOUNT, PLAUSIBLE_KCAL_PER_100, plausibleMassPer100 } from "./nutrition";
+import { implausibleServingNutrients, isIsoDate, MAX_SERVING_AMOUNT, MIN_SERVING_AMOUNT, PLAUSIBLE_KCAL_PER_100, plausibleMassPer100 } from "./nutrition";
 
 export { EQUIPMENT, MUSCLE_GROUPS };
 
@@ -10,7 +10,8 @@ const emailField = z.string().trim().toLowerCase().pipe(z.email("Enter a valid e
 // NIST SP 800-63B: minimum 8, allow long passphrases.
 const newPasswordField = z.string().min(8, "Password must be at least 8 characters").max(256);
 
-export const credentialsSchema = z.object({ email: emailField, password: newPasswordField });
+// Length only at sign-in, as a wrong password has to reach the rate-limited comparison and get its usual answer.
+export const credentialsSchema = z.object({ email: emailField, password: z.string().min(1, "Enter your password").max(256) });
 
 /** Sign-up and recovery start with an address alone. Anything else sent is dropped. */
 export const emailRequestSchema = z.object({ email: emailField });
@@ -98,12 +99,13 @@ export const updateProgramSchema = z.strictObject({ name: programName.optional()
   .refine((p) => !p.unscheduleRemoved || p.templateIds !== undefined, "Say which workouts stay in the program");
 
 /** UI-06: confirm a program as the active one, with the weekdays chosen in its preview and that preview's version. */
-const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-11-15");
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-11-15").refine(isIsoDate, "That date doesn't exist.");
 export const activateProgramSchema = z.strictObject({
   weekdays: z.record(id, z.array(z.number().int().min(0).max(6)).max(7)),
   version: z.string().min(1).max(40),
-  /** CR-0027: left out, or ongoing, works exactly as before. */
+  /** CR-0027. Left out, or keep: a period this program already has running carries on. */
   duration: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("keep") }),
     z.strictObject({ kind: z.literal("ongoing") }),
     z.strictObject({ kind: z.literal("timed"), start: isoDay, end: isoDay }),
   ]).optional(),
@@ -134,7 +136,11 @@ export const updateSessionSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   notes,
   finish: z.boolean().optional(),
-});
+  /** CR-0036: when a workout that was left open ended; null when the person doesn't know. Only with `finish`. */
+  endedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  /** The end is "when I logged the last set", so it's refused if that set isn't the last one any more. */
+  endIsLastSet: z.boolean().optional(),
+}).refine((v) => v.endedAt === undefined || v.finish === true, { path: ["endedAt"], message: "Only a workout being finished can be given an end." });
 
 export const addSessionExerciseSchema = z.object({ exerciseId: id, restSeconds });
 export const updateSessionExerciseSchema = z.object({
@@ -205,15 +211,12 @@ const customFoodFields = z
 });
 
 type CustomFoodFields = z.infer<typeof customFoodFields>;
-// Same physical limits as provider data, applied to the derived per-100 values.
+// Same physical limits as provider data, for the serving as its label prints it.
 const physicallyPossible = (v: CustomFoodFields, ctx: z.RefinementCtx) => {
     if (v.servingsPerContainer != null && v.servingAmount * v.servingsPerContainer > MAX_SERVING_AMOUNT) {
       ctx.addIssue({ code: "custom", path: ["servingsPerContainer"], message: `A whole container can be up to ${MAX_SERVING_AMOUNT} ${v.basisUnit === "ML" ? "ml" : "g"}. Check the serving size and servings per container.` });
     }
-    const k = 100 / v.servingAmount;
-    const ps = v.perServing;
-    const per100 = { kcal: ps.kcal * k, protein: ps.protein * k, carbs: ps.carbs * k, fat: ps.fat * k, fiber: ps.fiber == null ? null : ps.fiber * k };
-    const bad = implausibleNutrients(per100, v.basisUnit);
+    const bad = implausibleServingNutrients({ ...v.perServing, fiber: v.perServing.fiber ?? null }, v.basisUnit, v.servingAmount);
     if (bad.length) {
       const u = v.basisUnit === "ML" ? "ml" : "g";
       ctx.addIssue({

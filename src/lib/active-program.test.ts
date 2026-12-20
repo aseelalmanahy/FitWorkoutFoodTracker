@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWeek, defaultSpread, proposeWeekdays, scheduleChanges, scheduleExceptions, scheduleVersion } from "./active-program";
+import { buildWeek, defaultSpread, proposeWeekdays, scheduleChanges, scheduleExceptions, scheduleVersion, remainingSlots } from "./active-program";
 
 const slot = (weekday: number, templateId: string, position = 0) => ({ weekday, templateId, position });
 
@@ -48,5 +48,15 @@ describe("UI-06 active program rules", () => {
       { templateId: "x", name: "X", programName: "Old", weekdays: [5] },
     ]);
     expect(scheduleExceptions(days, null)).toEqual([]);
+  });
+});
+
+describe("QA17-6: what's still to do today", () => {
+  const slots = [{ templateId: "a" }, { templateId: "b" }, { templateId: "a" }];
+  it("a finished workout takes off one place of its own plan, and any other takes off nothing", () => {
+    expect(remainingSlots(slots, [])).toEqual(slots);
+    expect(remainingSlots(slots, [{ templateId: "a" }]).map((s) => s.templateId)).toEqual(["b", "a"]);
+    expect(remainingSlots(slots, [{ templateId: null }, { templateId: "other" }])).toEqual(slots);
+    expect(remainingSlots(slots, [{ templateId: "a" }, { templateId: "b" }, { templateId: "a" }])).toEqual([]);
   });
 });

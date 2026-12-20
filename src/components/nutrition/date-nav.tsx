@@ -13,7 +13,7 @@ export function DateNav({ date, today, basePath, param = "date" }: { date: strin
     <div>
       <nav aria-label="Date" className="flex items-center justify-between gap-1 rounded-2xl bg-surface-2 p-1">
         <Link href={href(addDays(date, -1))} aria-label="Previous day" className="grid h-9 w-10 shrink-0 place-items-center rounded-xl text-lg hover:bg-surface">‹</Link>
-        <DateJump date={date} today={today} label={label} longLabel={dayLabel(date)} />
+        <DateJump key={date} date={date} today={today} label={label} longLabel={dayLabel(date)} basePath={basePath} param={param} />
         {next <= today ? (
           <Link href={href(next)} aria-label="Next day" className="grid h-9 w-10 shrink-0 place-items-center rounded-xl text-lg hover:bg-surface">›</Link>
         ) : (

@@ -585,19 +585,22 @@ test("the guard has no import-time side effects", () => {
 
 const GUARDED = [
   "e2e-demo-account.cjs",
-  "workout-sets.test.cjs", "gyms-api.test.cjs", "e2e-gyms.cjs", "e2e-ux.cjs", "e2e-csp.cjs", "feedback-api.test.cjs", "e2e-pwa.cjs", "e2e-barcode.cjs", "workout-import-api.test.cjs", "e2e-workout-import.cjs", "program-builder-api.test.cjs", "e2e-program-builder.cjs", "e2e-readiness.cjs", "readiness-performance.test.cjs",
+  "workout-lifecycle.test.cjs", "e2e-workout-lifecycle.cjs",
+  "plan-concurrency.test.cjs", "e2e-bug-hunt.cjs", "session-targets.test.cjs", "workout-sets.test.cjs", "gyms-api.test.cjs", "e2e-gyms.cjs", "e2e-ux.cjs", "e2e-csp.cjs", "feedback-api.test.cjs", "e2e-pwa.cjs", "e2e-barcode.cjs", "workout-import-api.test.cjs", "e2e-workout-import.cjs", "program-builder-api.test.cjs", "e2e-program-builder.cjs", "e2e-readiness.cjs", "readiness-performance.test.cjs",
   "account-data.test.cjs", "account-tokens.test.cjs", "privacy-consent.test.cjs", "e2e-privacy.cjs", "e2e-privacy-cleanup.test.cjs", "e2e-account-data.cjs", "e2e-eligibility.cjs", "e2e-production-security.cjs", "e2e-hardening.cjs", "e2e-label-pdf.cjs", "e2e-label-scan.cjs", "e2e-meal.cjs", "e2e-nutrition-targets.cjs", "e2e-nutrition.cjs", "e2e-profile-minimization.cjs", "e2e-smoke.cjs",
   "food-v261-api.test.cjs", "nutrition-api.test.cjs", "nutrition-target-migration-check.cjs", "nutrition-targets.test.cjs", "production-security.test.cjs", "profile-migration-check.cjs", "profile-minimization.test.cjs", "profile-nulls.test.cjs", "provider-config.test.cjs", "provider-malformed.test.cjs", "provider-protection.test.cjs", "release-workflow.test.cjs",
-  "weight-progress.test.cjs", "e2e-weight.cjs", "e2e-responsive.cjs",
+  "weight-progress.test.cjs", "e2e-weight.cjs", "e2e-responsive.cjs", "e2e-exercise-explorer.cjs", "e2e-exercises-page.cjs", "e2e-exercise-entry-points.cjs",
 ];
 const OTHER_WRITE_CAPABLE = {
   "demo-account.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "readDatabaseIdentity(", "assertConnectedTarget(", "process.env.DATABASE_URL !== parseEnv("], reason: "by hand, on fitdb_test: adds only the demo account's own rows" },
   "demo-server.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "verifyServerIdentity(", "process.env.DATABASE_URL !== parseEnv("], reason: "by hand: starts the app on fitdb_test for hands-on testing, and verifies it first" },
   "account-facts.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "readDatabaseIdentity(", "SET TRANSACTION READ ONLY"], reason: "reads counts only, by hand, on fitdb_test, in a read-only transaction" },
+  "catalogue-residue-report.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "readDatabaseIdentity(", "SET TRANSACTION READ ONLY", 'const TARGET = "fitdb_test"', "--confirm="], reason: "by hand, on fitdb_test only, in a read-only transaction: lists the shared foods earlier test runs left and what removing them would change, and deletes nothing (E2E-1218-3)" },
   "table-fingerprint.cjs": { must: ["SET default_transaction_read_only = on;", "--save=", "--compare=", "never row content"], reason: "by hand, before and after an approved migration: row counts and hashes over each table's original columns, every statement read-only; writes only its own JSON file" },
   "staging-journey.cjs": { must: ["/^https:\\/\\//", "REFUSED: only a synthetic account at a reserved test domain", "Prints no password"], reason: "by hand or in the staging rehearsal: the core journey over HTTPS against a deployed instance, as one synthetic account only; adds that account's own rows" },
   "create-staging-account.cjs": { must: ["(example\\.(com|org|net)|test|invalid)$", "termsVersion stays null", "REFUSED (nothing was created)"], reason: "by hand, in the migrate image on a deployed staging database: one synthetic account at a reserved test domain, no notice acceptance recorded; never a real address" },
   "test-db-migrate.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "readDatabaseIdentity(", "--owner-authorized=", "process.env.DATABASE_URL !== fromFile", 'const TARGET = "fitdb_test"'], reason: "by hand, only with the owner's written authorization, on fitdb_test only: one named migration, after a verified backup; never the production approval list" },
+  "backfill-target-sets.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "readDatabaseIdentity(", "SET TRANSACTION READ ONLY", "--owner-authorized=", 'const TARGET = "fitdb_test"'], reason: "by hand, only with the owner's authorization, on fitdb_test: fills a workout's missing number of sets where it's still linked to its plan entry (QA17-9); otherwise only counts" },
   "mig-04.cjs": { must: ["databaseUrlProblem(", "environmentProblems(", "readDatabaseIdentity(", "--owner-authorized=MIG-04", "process.env.DATABASE_URL !== fromFile"], reason: "by hand, only with the owner's authorization, on fitdb_test: reads and backs up, and applies only with the flag" },
   "live-provider-check.cjs": { must: ["checkTarget("], reason: "shared static checks, plus its own stricter server verification" },
   "usda-missing-nutrients.test.cjs": { must: ["databaseUrlProblem(", "verifyServerIdentity("], reason: "starts its own app, then verifies it" },
@@ -632,6 +635,7 @@ const NOT_GUARDED = {
   "stub-food-apis.cjs": "a local stand-in server, sends no requests",
   "stub-label-provider.cjs": "a local stand-in server, sends no requests",
   "server-lifecycle.test.cjs": "starts only stand-in processes it writes itself, on free loopback ports; no app, database or request (RC-02)",
+  "catalogue-cleanup.test.cjs": "what the shared-catalogue cleanup may remove, against an in-memory stand-in; no app, database or request (E2E-1218-3)",
   "food-benchmark-record.cjs": "reads search results from USDA FoodData Central and Open Food Facts only, to a file; never the app or a database (RC-01)",
   "label-photo-fetch.cjs": "downloads label photos and their reference values from Open Food Facts only, to a Git-ignored folder; never the app or a database (RC-03)",
   "meal-model-fetch.cjs": "downloads the pinned meal model from huggingface.co only, to a Git-ignored folder, and checks its hashes; never the app or a database (AI-02)",

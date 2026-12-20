@@ -36,6 +36,8 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger = tr
   }, [open]);
   return (
     <dialog ref={ref} aria-labelledby={titleId} data-testid={testId} onCancel={(e) => { e.preventDefault(); if (!busy) onCancel(); }}
+      // Chrome lets a second Escape close it anyway. While something is being done it comes back, so its result is seen.
+      onClose={(e) => { if (!open) return; if (busy) e.currentTarget.showModal(); else onCancel(); }}
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40">
       <div className="max-h-[85vh] space-y-3 overflow-y-auto p-5">
         <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-lg font-bold outline-none [overflow-wrap:anywhere]">{title}</h2>
