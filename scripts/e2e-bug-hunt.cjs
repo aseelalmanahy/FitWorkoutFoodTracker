@@ -574,11 +574,12 @@ async function chartMeasure(browser, size, viewport) {
 
 // One bug each, by what a person sees or what's saved, with nothing only the fixed build has: so each fails on an old
 // build because of the bug itself, not because of a missing label.
-const bug = (id, what, check) => async (browser, size, viewport) => {
+// `refused`: the one status the check asks for on purpose, which the browser logs as an error.
+const bug = (id, what, check, refused = null) => async (browser, size, viewport) => {
   const { user, page, errors, dialogs } = await signedIn(browser, `${id.toLowerCase().replace(/\W/g, "")}${size}`, viewport);
   page.setDefaultTimeout(10_000);
   await check({ user, page, dialogs, size });
-  assert.deepEqual(errors, []);
+  assert.deepEqual(errors.filter((e) => !(refused && e.includes(`status of ${refused} `))), []);
   await page.context().close();
   step(`${size}: ${id}: ${what}`);
 };
@@ -653,7 +654,7 @@ const BEHAVIOUR = {
     const answer = await page.evaluate(async (id) => { const res = await fetch(`/api/program-runs/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "extend", end: "2027-02-30" }) }); return { status: res.status }; }, period.id);
     assert.equal(answer.status, 400);
     assert.equal((await prisma.programRun.findUnique({ where: { id: period.id } })).endDate.toISOString().slice(0, 10), isoDay(10), "unchanged");
-  }),
+  }, 400),
   qf12: bug("QF-12", "continuing as ongoing keeps the period's report and the active program", async ({ user, page }) => {
     const { program, t, period } = await programWithPeriod(user.id, "Winter block", -28, -1);
     const day = new Date(dateOf(-7).getTime() + DAY / 2);
