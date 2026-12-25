@@ -70,6 +70,23 @@ function isAnimatedPng(b: Uint8Array): boolean {
   return false;
 }
 
+/**
+ * Baseline, extended and progressive JPEG only (SOF0 to SOF2). Decoders differ on the rest: the Linux build reads
+ * arithmetic coding and the Windows one doesn't, so the rule is here rather than left to whichever is installed.
+ * False only when another frame type is found; a file with no frame at all is left to the decoder to refuse.
+ */
+function isCommonJpeg(b: Uint8Array): boolean {
+  let i = 2;
+  while (i + 4 <= b.length && b[i] === 0xff) {
+    const marker = b[i + 1];
+    if (marker === 0xff) { i++; continue; } // padding
+    if (marker === 0xda || marker === 0xd9) return true; // the image data, or the end
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return marker <= 0xc2;
+    i += marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8) ? 2 : 2 + (b[i + 2] << 8 | b[i + 3]);
+  }
+  return true;
+}
+
 function checkSize(width: number, height: number): ImageRejection | null {
   if (width < IMAGE_LIMITS.minDimension || height < IMAGE_LIMITS.minDimension) return "too_small";
   if (width > IMAGE_LIMITS.maxDimension || height > IMAGE_LIMITS.maxDimension || width * height > IMAGE_LIMITS.maxPixels) return "too_large";
@@ -122,6 +139,7 @@ export async function validateImage(
     const format = sniffFormat(bytes);
     if (!format) return reject("unsupported_format");
     if (format === "png" && isAnimatedPng(bytes)) return reject("animated");
+    if (format === "jpeg" && !isCommonJpeg(bytes)) return reject("malformed");
 
     const sharp = await loadSharp(); // outside the catch below: a broken install isn't a bad image
     if (pending >= MAX_PENDING_IMAGES) return reject("busy");

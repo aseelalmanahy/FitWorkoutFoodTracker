@@ -36,6 +36,9 @@ jobs:
         run: npx prisma generate
       - name: Types
         run: npm run lint
+      # The plan-reading tests draw their pictures in Arial; without a font of its widths, the text overlaps.
+      - name: A font with Arial's widths
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation > /dev/null
       - name: Unit tests
         run: npm test
       - name: Production build (no database is reached at build time)

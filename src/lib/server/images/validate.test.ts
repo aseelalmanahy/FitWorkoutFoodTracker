@@ -112,7 +112,12 @@ describe("unsupported formats", () => {
     expect(await rejected(bytesOf("RIFF", [size & 255, size >> 8, 0, 0], "WEBP", svg))).toBe("malformed");
   });
 
-  it("rejects JPEG variants the decoder doesn't support", async () => {
+  it("accepts a progressive JPEG", async () => {
+    const image = await validateImage(await solid(640, 480).jpeg({ progressive: true }).toBuffer());
+    expect(image.ok).toBe(true);
+  });
+
+  it("rejects JPEG variants the decoder doesn't support, and arithmetic coding, which only some builds do", async () => {
     const frame = JPEG.indexOf(Buffer.from([0xff, 0xc0]));
     expect(frame).toBeGreaterThan(0);
     for (const marker of [0xc3, 0xc5, 0xc9, 0xca, 0xcb, 0xcd, 0xcf]) {
