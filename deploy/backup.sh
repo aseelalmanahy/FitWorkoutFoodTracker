@@ -30,6 +30,7 @@ if [ -n "${BACKUP_RCLONE_REMOTE:-}" ]; then
   # Upload only. The server never deletes offsite copies, so a compromised server can't erase the backups: offsite
   # retention is the bucket's own lifecycle rule (expire after BACKUP_RETENTION_DAYS), with object lock if available.
   rclone copy "$out" "$BACKUP_RCLONE_REMOTE" --immutable
+  touch "$DIR/.offsite-copied" # monitor.sh reads its age
   echo "offsite: copied to $BACKUP_RCLONE_REMOTE (retention is the bucket's lifecycle rule)"
 fi
 find "$DIR" -maxdepth 1 -name "$POSTGRES_DB-*.dump.age" -mtime +"$DAYS" -delete

@@ -1,6 +1,6 @@
-# Production image. NOT yet built or run anywhere: no Docker daemon was available when this was written (tracker R-07).
-# The Node version must match .nvmrc and package.json. Pin the base image by digest when the first image is approved.
-FROM node:24.21.0-bookworm-slim AS deps
+# Production image. The Node version must match .nvmrc and package.json. The base image is pinned by digest (looked up
+# 2026-12-25): update tag and digest together, at least monthly, and rebuild (docs/release/PRODUCTION_RUNBOOK.md).
+FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
@@ -29,7 +29,7 @@ RUN npx prisma generate
 # Guarded migrations, then the seed, only if they succeeded: a refusal still exits 4 and changes nothing.
 CMD ["sh", "-c", "node scripts/migrate-approved.cjs && node node_modules/tsx/dist/cli.mjs prisma/seed.ts"]
 
-FROM node:24.21.0-bookworm-slim AS runner
+FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS runner
 WORKDIR /app
 # The heap is pinned, so it doesn't follow the container's size: an export grows it and V8 keeps what it grew to
 # (measured in G1, S-13). 768 MB holds an export at its row limit; the rest of the container is for native memory
@@ -37,7 +37,9 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=768
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm_config_onnxruntime_node_install_cuda=skip npm ci --omit=dev && rm -rf /root/.npm
+# tar 7 has open high-severity advisories (S-TAR). Only onnxruntime-node's install script loads it, for the GPU download
+# skipped here, so it's removed once installing is done: the running image doesn't contain it.
+RUN npm_config_onnxruntime_node_install_cuda=skip npm ci --omit=dev && rm -rf /root/.npm node_modules/tar
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/.next ./.next
 # The service worker, offline page and install icons: next start reads them from this folder.
@@ -47,7 +49,7 @@ COPY next.config.ts ./
 COPY src/lib/security-headers.ts ./src/lib/security-headers.ts
 # On-device meal suggestions (MEAL_RECOGNITION=local) need the pinned model in the image, as the filesystem is
 # read-only and the app never downloads. Opt in with --build-arg WITH_MEAL_MODEL=1. Every file is checked against its
-# recorded SHA-256, and the startup preflight refuses MEAL_RECOGNITION=local without them. UNTESTED: no Docker daemon.
+# recorded SHA-256, and the startup preflight refuses MEAL_RECOGNITION=local without them.
 ARG WITH_MEAL_MODEL=0
 COPY scripts/meal-model-fetch.cjs ./scripts/meal-model-fetch.cjs
 COPY src/lib/server/meals/local-model.json ./src/lib/server/meals/local-model.json

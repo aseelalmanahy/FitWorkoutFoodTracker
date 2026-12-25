@@ -17,6 +17,11 @@ for f in production.env single-server.env; do
   if grep -q 'CHANGE_ME' "$f"; then echo "REFUSED: deploy/$f still has CHANGE_ME values"; exit 4; fi
 done
 set -a; . ./single-server.env; set +a
+# Real data needs a backup that survives this server, and someone told when something breaks. Staging is exempt.
+if [[ "$POSTGRES_DB" != *_staging ]]; then
+  [ -n "${BACKUP_RCLONE_REMOTE:-}" ] || { echo "REFUSED: production needs an offsite backup (BACKUP_RCLONE_REMOTE in single-server.env)"; exit 4; }
+  [ -n "${ALERT_PING_URL:-}" ] || { echo "REFUSED: production needs alerts (ALERT_PING_URL in single-server.env)"; exit 4; }
+fi
 STATE=.deployed-tag
 PREVIOUS=$(cat "$STATE" 2>/dev/null || true)
 compose() {

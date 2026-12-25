@@ -19,8 +19,11 @@ concurrency:
 
 jobs:
   publish:
-    # Only from the branch being released, or main once it's merged; never from another branch.
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/multi-gym-exercise-alternatives'
+    # Only from main; never from another branch.
+    if: github.ref == 'refs/heads/main'
+    # Waits for a named reviewer in the repository's production-release environment. GitHub creates a missing environment
+    # WITHOUT protection the first time a job names it, so create it, with its reviewer, before the first run.
+    environment: production-release
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

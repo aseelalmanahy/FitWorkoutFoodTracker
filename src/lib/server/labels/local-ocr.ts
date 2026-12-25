@@ -10,6 +10,7 @@ import { readByColumns } from "@/lib/workout-import/columns";
 import { crossRead, type CrossRead, type PlanDoubt, type PlanReading, type ReadLine } from "@/lib/workout-import/cross-read";
 import { tablePlan } from "@/lib/workout-import/table-plan";
 import { PlanLayoutAborted, readPlanLayout } from "./plan-layout";
+import { guardWorker, type RawWorker } from "./ocr-worker";
 
 /**
  * Label reading on this server, with no paid service and no network request (AI-01): tesseract.js 6.0.1 with its
@@ -36,7 +37,6 @@ interface OcrWord { text: string; bbox: Box }
 type OcrBlocks = { paragraphs: { lines: { words: OcrWord[]; text?: string; bbox?: Box }[] }[] }[] | null;
 type Worker = {
   recognize(image: Buffer, options?: object, output?: { text?: boolean; blocks?: boolean }): Promise<{ data: { text: string; blocks?: OcrBlocks } }>;
-  setParameters(p: Record<string, string>): Promise<unknown>;
 };
 
 /** The first word of a nutrition panel's heading, and what may follow it on the same line. */
@@ -119,8 +119,9 @@ export function panelRegion(lines: { text: string; bbox: Box }[][], width: numbe
   }
   return null;
 }
-let workerPromise: Promise<Worker> | null = null;
-let lineWorkerPromise: Promise<Worker> | null = null;
+/** A dead or stuck worker is forgotten, so the next request makes a new one (ocr-worker.ts). */
+const guarded = (w: unknown, forget: () => void): Worker => guardWorker(w as RawWorker<Parameters<Worker["recognize"]>, Awaited<ReturnType<Worker["recognize"]>>>, forget);
+let workerPromise: Promise<Worker> | null = null;let lineWorkerPromise: Promise<Worker> | null = null;
 
 /**
  * GR-0011: a second worker that reads one line at a time (page segmentation 7), for the label's lines re-read on their
@@ -131,7 +132,7 @@ function lineWorker(): Promise<Worker> {
     const { createWorker } = await import("tesseract.js");
     const w = await createWorker("eng", 1, { langPath: LANG_PATH, gzip: true, cacheMethod: "none", logger: () => {}, errorHandler: () => {} });
     await w.setParameters({ tessedit_pageseg_mode: "7" as never, preserve_interword_spaces: "1" });
-    return w as unknown as Worker;
+    return guarded(w, () => { lineWorkerPromise = null; });
   })().catch((err) => {
     lineWorkerPromise = null;
     throw err;
@@ -143,17 +144,17 @@ const LINE_OF_INTEREST = /calor|energ|kcal|fat|carb|fib|prot|serving|portion|per
 
 /** One worker per server process, made on first use. It handles one image at a time, in order. */
 function worker(): Promise<Worker> {
-  workerPromise ??= (async () => {
+  const made = workerPromise ??= (async (): Promise<Worker> => {
     const { createWorker } = await import("tesseract.js");
     const w = await createWorker("eng", 1, { langPath: LANG_PATH, gzip: true, cacheMethod: "none", logger: () => {}, errorHandler: () => {} });
     // A label is one block of text; spaces between columns are kept so the columns stay apart.
     await w.setParameters({ tessedit_pageseg_mode: "6" as never, preserve_interword_spaces: "1" });
-    return w as unknown as Worker;
+    return guarded(w, () => { workerPromise = null; });
   })().catch((err) => {
     workerPromise = null; // try again next time, rather than keep a broken worker
     throw err;
   });
-  return workerPromise;
+  return made;
 }
 
 /** How much a reading found: a label with more fields read beats one with fewer. */

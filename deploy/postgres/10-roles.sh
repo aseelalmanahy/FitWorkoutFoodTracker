@@ -18,6 +18,11 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v migrator_pw="$FIT_MIGRATOR_PASSWORD" -v app_pw="$FIT_APP_PASSWORD" -v db="$POSTGRES_DB" <<'SQL'
 CREATE ROLE fit_migrator LOGIN PASSWORD :'migrator_pw';
 CREATE ROLE fit_app LOGIN PASSWORD :'app_pw';
+-- Limits for the running app, so that one slow or stuck query can't hold its few connections. An export and an account
+-- deletion may take up to 120 seconds; the app sets shorter lock waits of its own where a person is waiting.
+ALTER ROLE fit_app SET statement_timeout = '120s';
+ALTER ROLE fit_app SET idle_in_transaction_session_timeout = '120s';
+ALTER ROLE fit_app SET lock_timeout = '15s';
 
 REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE :"db" TO fit_migrator;

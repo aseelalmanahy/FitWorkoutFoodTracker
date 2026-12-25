@@ -22,8 +22,8 @@ services:
         condition: service_healthy
 
   db:
-    # Pin by digest at the first real deployment, as the Dockerfile's base images are to be.
-    image: postgres:18-bookworm
+    # Pinned by digest, as the Dockerfile's base image is. Update for each PostgreSQL 18 minor release, after a backup.
+    image: postgres:18-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}

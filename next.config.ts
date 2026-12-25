@@ -9,6 +9,8 @@ process.env.NEXT_PUBLIC_BUILD_ID ||= `${new Date().toISOString().slice(0, 10)}-$
 const nextConfig: NextConfig = {
   generateBuildId: () => process.env.NEXT_PUBLIC_BUILD_ID!,
   poweredByHeader: false,
+  // The app never uses next/image, so its resizing endpoint (/_next/image), which needs no sign-in, is off.
+  images: { unoptimized: true },
   // tesseract.js runs a worker thread from its own files in node_modules, so it isn't bundled.
   // tesseract.js and transformers.js run native or worker code from their own files in node_modules, so neither is bundled.
   serverExternalPackages: ["@node-rs/argon2", "tesseract.js", "@huggingface/transformers", "onnxruntime-node"],

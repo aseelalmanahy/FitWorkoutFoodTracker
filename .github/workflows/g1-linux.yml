@@ -7,14 +7,8 @@
 name: G1 Linux image check
 
 on:
+  # BH-O1: by hand only. G1 applies every migration to its throwaway container, so it isn't run on a push.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/g1-linux.yml
-      - scripts/g1-image-check.cjs
-      - src/lib/server/account/export.ts
-      - Dockerfile
 
 permissions:
   contents: read

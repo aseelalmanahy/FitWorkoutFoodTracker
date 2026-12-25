@@ -1,0 +1,52 @@
+# Ordinary code checks on every push to main and every pull request: types, unit tests, the production build, the
+# database-free guards, the deployment scripts' syntax, and critical dependency advisories.
+# No database, no secrets, no migrations: nothing here applies or approves a schema change, publishes or deploys.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ""
+      # Never download the optional GPU binaries (see the Dockerfile).
+      npm_config_onnxruntime_node_install_cuda: skip
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Prisma client (generated code only; no database)
+        run: npx prisma generate
+      - name: Types
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Production build (no database is reached at build time)
+        run: npm run build
+      - name: Migration safety (no database; the approval list is checked, never changed)
+        run: node --test scripts/migration-safety.test.cjs
+      - name: Test-target guard (no database)
+        run: node --test scripts/test-target-guard.test.cjs
+      - name: Deployment scripts
+        run: shellcheck --severity=warning deploy/*.sh deploy/postgres/*.sh
+      - name: Dependencies (a critical advisory in production packages fails; every other one is listed)
+        run: |
+          npm audit --omit=dev || true
+          npm audit --omit=dev --audit-level=critical

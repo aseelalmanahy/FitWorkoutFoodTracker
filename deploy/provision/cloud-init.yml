@@ -55,6 +55,24 @@ write_files:
       Persistent=true
       [Install]
       WantedBy=timers.target
+  - path: /etc/systemd/system/fit-monitor.service
+    content: |
+      [Unit]
+      Description=FitWorkoutFoodTracker health, disk, restart and backup checks
+      After=docker.service
+      [Service]
+      Type=oneshot
+      User=root
+      ExecStart=/opt/fitworkoutfoodtracker/deploy/monitor.sh
+  - path: /etc/systemd/system/fit-monitor.timer
+    content: |
+      [Unit]
+      Description=FitWorkoutFoodTracker checks every 10 minutes
+      [Timer]
+      OnBootSec=5min
+      OnUnitActiveSec=10min
+      [Install]
+      WantedBy=timers.target
 runcmd:
   - [sh, -c, "fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab"]
   - [sh, -c, "sysctl -w vm.swappiness=10 && echo 'vm.swappiness=10' > /etc/sysctl.d/90-fit.conf"]
@@ -66,4 +84,5 @@ runcmd:
   - [sh, -c, "install -d -o deploy -g deploy -m 0750 /opt/fitworkoutfoodtracker && install -d -m 0700 /var/backups/fitworkoutfoodtracker"]
   - [systemctl, daemon-reload]
   - [systemctl, enable, --now, fit-backup.timer]
+  - [systemctl, enable, --now, fit-monitor.timer]
   - [systemctl, restart, ssh]

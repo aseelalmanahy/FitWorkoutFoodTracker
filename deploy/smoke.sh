@@ -38,7 +38,7 @@ if [ -n "${SMOKE_EMAIL:-}" ] && [ -n "${SMOKE_PASSWORD:-}" ]; then
   code=$("${CURL[@]}" -o /dev/null -D "$hdr" -c "$jar" -w '%{http_code}' -H 'content-type: application/json' -H "origin: $BASE" --data-binary @- "$BASE/api/auth/login" <<< "$payload")
   cookie=$(grep -i '^set-cookie: fit_session=' "$hdr" | head -1)
   check "a synthetic account signs in" "$([ "$code" = 200 ] && echo 1)" "$code"
-  check "its session cookie is Secure, HttpOnly and SameSite" "$(echo "$cookie" | grep -qi 'secure' && echo "$cookie" | grep -qi 'httponly' && echo "$cookie" | grep -qi 'samesite' && echo 1)"
+  check "its session cookie is Secure, HttpOnly and SameSite" "$(grep -qi 'secure' <<< "$cookie" && grep -qi 'httponly' <<< "$cookie" && grep -qi 'samesite' <<< "$cookie" && echo 1)"
   code=$("${CURL[@]}" -o /dev/null -b "$jar" -w '%{http_code}' "$BASE/api/sessions")
   check "a signed-in request is answered" "$([ "$code" = 200 ] || [ "$code" = 409 ] && echo 1)" "$code (409 = no profile yet, also correct)"
   "${CURL[@]}" -o /dev/null -b "$jar" -H "origin: $BASE" -X POST "$BASE/api/auth/logout"

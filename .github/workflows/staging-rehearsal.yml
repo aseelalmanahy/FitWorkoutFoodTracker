@@ -11,18 +11,8 @@
 name: Staging rehearsal
 
 on:
+  # BH-O1: by hand only, never on a push. It deploys and migrates a disposable database, so each run is a decision.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/staging-rehearsal.yml
-      - deploy/**
-      - Dockerfile
-      - prisma/**
-      - scripts/migrate-approved.cjs
-      - scripts/lib/approved-migrations.cjs
-      - scripts/create-staging-account.cjs
-      - scripts/staging-journey.cjs
 
 permissions:
   contents: read
@@ -40,6 +30,10 @@ env:
 jobs:
   rehearse:
     runs-on: ubuntu-24.04
+    # A run waits for a named reviewer in the repository's staging-rehearsal environment (Settings, Environments).
+    # No secrets are stored there; it only gates the start. GitHub creates a missing environment WITHOUT protection the
+    # first time a job names it, so create it, with its reviewer, before the first run.
+    environment: staging-rehearsal
     timeout-minutes: 60
     defaults:
       run:

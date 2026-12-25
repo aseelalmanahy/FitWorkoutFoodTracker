@@ -24,6 +24,11 @@
 
 	log {
 		output stdout
-		format json
+		# Without query strings, which hold food searches and diary dates.
+		format filter {
+			request>uri regexp \?.* ""
+			request>headers>Referer delete
+			wrap json
+		}
 	}
 }

@@ -5,6 +5,11 @@
 CREATE ROLE fit_migrator LOGIN;
 -- fit_app is what the running application uses: rows only, with no way to change the schema.
 CREATE ROLE fit_app LOGIN;
+-- Limits for the running app, so that one slow or stuck query can't hold its few connections. An export and an account
+-- deletion may take up to 120 seconds; the app sets shorter lock waits of its own where a person is waiting.
+ALTER ROLE fit_app SET statement_timeout = '120s';
+ALTER ROLE fit_app SET idle_in_transaction_session_timeout = '120s';
+ALTER ROLE fit_app SET lock_timeout = '15s';
 
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO fit_migrator;
