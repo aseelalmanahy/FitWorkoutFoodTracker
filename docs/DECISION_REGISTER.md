@@ -527,3 +527,15 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 | TX-D5 | **Architect, 2026-12-20, on `5e9d9a4`:** conditionally approved; no merge or push. Restore three lines in its words; retire `demo-account-e2e` after moving what only it checked; no full regression for text corrections. Done on `feature/simple-text`, except that “Nothing is saved until you press Save.” is left off the guided builder and the New program page: there, “Create and add” saves a new exercise at once, so it wouldn't be true |
 | TX-D6 | **Architect, 2026-12-20, on `a3c4f1a`: TEXT-1 ENGINEERING APPROVED.** Accepted: the shorter wording, the duplicate-sentence and screen-reader fixes, the three restored lines, leaving “Nothing is saved” off where it isn't true, the display-code clean-up and retiring `demo-account-e2e`. No more explanatory text unless needed for accuracy, accessibility or safety. A11Y-DP1 and WK-RSC-1 stay open and don't block TEXT-1. Owner acceptance PENDING; integration, staging and push need the owner's approval |
 | TX-D7 | **Architect, 2026-12-20, on `3703f8f`: stabilization ENGINEERING APPROVED.** Approved: the body-figure test fix, the A11Y-DP1 fix and its `ux-e2e` check. WK-RSC-1 closed as a non-application defect, with a bounded wait in the browser harness. CI: an ordinary `ci.yml`, and the rehearsal and G1 by hand only (prepared separately). Commits, merges, CI changes and pushes each need the owner's approval; BH-O1 stays open |
+
+## PROD-1: production readiness (owner directive, 2026-12-25)
+
+| ID | Decision or question | State |
+|---|---|---|
+| PROD-D1 | Prepare production; no deployment, migration, purchase or acceptance | **Approved by the owner's directive** |
+| PROD-D2 | Protected environments `staging-rehearsal` and `production-release`, and a rule for `main` | Open, owner. The push waits for it |
+| PROD-D3 | Hosting: one Hetzner CX33 (about €16 a month) recommended | Open, owner |
+| PROD-D4 | S-14: build the automatic step, or accept the manual one for a small launch | Open, owner |
+| BH-O1 | The rehearsal's two missing migrations | Still **NOT AUTHORIZED**. A patch is ready in `release/bh-o1-rehearsal.patch`, not applied |
+
+**Debt recorded:** no protection against a doubled create request for plans, programs and session exercises; expired sessions aren't cleared; no per-person storage limit; a queued email is lost on restart; provider answers have no size limit; sign-in limits live in memory, so one app container only; IPv6 addresses behind the proxy are unverified.

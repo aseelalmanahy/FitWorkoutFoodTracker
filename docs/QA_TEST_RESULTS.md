@@ -1059,3 +1059,15 @@ The full regression above stays as recorded: not clean. These are targeted check
 | Phone check, now a maintained suite: `phone-views-e2e` (`scripts/e2e-phone-views.cjs`), the 11 views TEXT-1 changed at 390 x 844 in Chromium and WebKit, with temporary accounts | Before each forced load it waits, at most 5 s, for link prefetches in flight. No error is filtered: every console and page error still fails it. `PROBE=1` logs one on purpose | **3 runs PASS, 0 problems**, in both browsers. WebKit never reached the 5 s limit; Chromium did once a run (5 to 7 prefetches it never reports as ended), with no error. The probe run was caught in both browsers. `guard` 60/60 (it now lists the new script), `release-workflow` 8/8 |
 
 Both permanent accounts were identical before and after each run. **Still to run:** the full eligible regression on the final committed source, where `phone-views-e2e` makes 68 default suites. Not run here: `safety-no-marker` and `db-guard-scoped` (need `fitdb_test_other`, which isn't created), and the four migration-snapshot suites (only around a migration). Owner acceptance pending; not OWNER ACCEPTED.
+
+---
+
+## Run 2026-12-25 to 2026-12-26: production readiness
+
+**Run by:** Claude Code. **Not reviewed** by ChatGPT or the owner yet. **Code:** `c18603e`, then `31a3a69` (tests only).
+
+- **Windows:** types PASS; unit 3,496 passed, 0 failed, 27 skipped; build PASS; guarded suites 68 of 68 PASS on `fitdb_test`.
+- **Linux, clean clone:** every CI step PASS; unit 3,493 passed, 0 failed, 30 skipped. With real Arial: 3,496 passed, 27 skipped. The first Linux run FAILED 6 tests: see PROD-B3 and [release/READINESS_REPORT.md](release/READINESS_REPORT.md).
+- **Production image:** 14 of 14 smoke checks; both photo readers work offline.
+- **NOT RUN:** `safety-no-marker`, `db-guard-scoped`, 4 migration-snapshot suites, the staging rehearsal, G1, real phones.
+- **Data:** both permanent accounts and all their records unchanged. 17 shared test foods were rewritten by the suites; no diary entry uses them.

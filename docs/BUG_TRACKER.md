@@ -992,3 +992,13 @@ The list of places is `scripts/lib/exercise-entry-points.cjs`. A unit test fails
 **Open, not from this change:** `test-target-guard.test.cjs` fails for `e2e-bug-hunt.cjs` (one request outside the guarded client). Two Exercise Explorer scripts had also been left out of that check's list; they're in it now.
 
 **2026-12-20:** the `e2e-bug-hunt.cjs` request now goes through the guarded page (`feature/simple-text`). `data-inventory.test.ts` also failed, as `new-version.tsx` wasn't in the inventory; it is now.
+
+## PROD-1: found while preparing production (2026-12-25)
+
+| ID | Defect | Severity | State |
+|---|---|---|---|
+| PROD-B1 | If the text reader's thread crashed or hung, label and plan photos stopped working until the app restarted | Medium | Fixed (`ocr-worker.ts`), with tests |
+| PROD-B2 | In the production container the app couldn't write its cache folder | Low | Fixed (`compose.production.yml`) |
+| PROD-B3 | On Linux, arithmetic-coded JPEGs were accepted; on Windows they were refused | Low | Fixed (`validate.ts`), with a test |
+
+None was reported by a person. FIXED / PENDING OWNER REVIEW.

@@ -1296,3 +1296,9 @@ Re-checked on Hetzner's and Porkbun's own pages on 2026-11-09:
 - **Object Storage:** €6.49/month (1 TB stored, 1 TB egress). Optional for staging.
 
 Everything else in 11.5 A stands.
+
+## Part 13. Production readiness (2026-12-25)
+
+**Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** The release candidate is local `main`, code at `31a3a69`, not pushed. It passes the full regression on Windows and every CI step on a clean Linux clone. Open: the six migrations, a rehearsal with all 14 (BH-O1), GitHub's protected environments, hosting, the legal and clinical reviews, S-14, real phones and owner acceptance.
+
+Evidence, gates and decisions: [release/READINESS_REPORT.md](release/READINESS_REPORT.md). No approval or owner acceptance is recorded by this part.

@@ -111,3 +111,5 @@
 [phase4/STAGE1_REPORT.md](phase4/STAGE1_REPORT.md): Stage 1 compared with the app before it, measured.
 
 [phase4/OWNER_TEST_STAGE1.md](phase4/OWNER_TEST_STAGE1.md): the sheet both testers fill in for Stage 1.
+
+**Production release package (2026-12-25), current:** [release/READINESS_REPORT.md](release/READINESS_REPORT.md) (verdict, gates, findings, tests), [release/PRODUCTION_RUNBOOK.md](release/PRODUCTION_RUNBOOK.md) (GitHub protection, deploy, rollback, operation; wins over PHASE_4_0_3_DEPLOYMENT.md), [release/MIGRATION_APPROVAL_PACKAGE.md](release/MIGRATION_APPROVAL_PACKAGE.md), [release/HOSTING_AND_DATABASE.md](release/HOSTING_AND_DATABASE.md) (prices; wins over BETA_HOSTING.md), and `release/bh-o1-rehearsal.patch` (not applied, not authorized).

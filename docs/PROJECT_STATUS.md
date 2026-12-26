@@ -2,7 +2,17 @@
 
 **Canonical: the current state.** Last verified on 2026-11-09, by a documentation audit, against the code and git. Overview: [PROJECT_MASTER.md](PROJECT_MASTER.md). Every record: [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md).
 
-## Newest: Phase 4, Stage 1: in the private preview for owner testing (2026-12-19)
+## Newest: production readiness (2026-12-25)
+
+**Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** [release/READINESS_REPORT.md](release/READINESS_REPORT.md) has the gates, findings, tests and owner decisions. This section wins over everything below.
+
+- **Code:** all approved work is on local `main`, including Phases 2 to 4 and TEXT-1, which older sections call uncommitted. `origin/main` is still `c2ac637`: **nothing has been pushed**, because GitHub has no protected environments yet.
+- **Fixed:** photo reading recovers from a crash; database, container, backup, alert and access-log limits; one JPEG rule on every platform. No feature, schema, migration or approval change.
+- **The 3410 preview** still serves `2026-12-20-942abc54c1`, without these fixes.
+- **Not run:** a rehearsal with today's 14 migrations (BH-O1 isn't authorized).
+- Nothing is deployed. Owner acceptance: PENDING.
+
+## Phase 4, Stage 1: in the private preview for owner testing (2026-12-19)
 
 The design is approved with modifications, for **Stage 1 only**: shared parts, the Exercises page and the exercise picker. **Engineering approved for private owner testing.** Port 3410 serves build `2026-12-20-942abc54c1` from `out/p4s1e`, uncommitted: don't move that folder. For going back: `B_P9OZaks1po-WOrpZNYh` in `out/p4s1d`, `1Pfq6H3m4gssXd8_VH8TD` in `out/p4s1c`, then `nB4npceafChitSfmhYr6Q` in `out/p3e5`. Tester sheet: [phase4/OWNER_TEST_STAGE1.md](phase4/OWNER_TEST_STAGE1.md). Comparison, trade-offs and tests: [phase4/STAGE1_REPORT.md](phase4/STAGE1_REPORT.md). Stage 2 isn't approved. Not owner-accepted.
 

@@ -709,3 +709,13 @@ Sign in with either of your accounts. **Each has one old workout still open, lef
 | T1.7 | Delete your active program, then cancel | It says you'll have no active program until you choose one |
 | T1.8 | Workouts → New program → Build the days here, and Import a plan | “Nothing is saved until you press Save.” |
 | T1.9 | Set a program as active; in a workout, choose a machine | “Completed workouts and progress stay unchanged.”; “Results are compared only with this machine.” |
+
+## Production readiness (2026-12-25): a short check
+
+No screen changed. These confirm that nothing broke. They need the new build (`npm run local`); the 3410 preview is older.
+
+1. **Nutrition, scan a label:** photograph a nutrition label. Expect the usual review screen. Do it again straight away: expect the same.
+2. **Workouts, import a plan from a picture.** Expect the days and exercises to review.
+3. **Try a file that isn't a photo,** such as a renamed text file. Expect a clear refusal, and the next real photo to work.
+
+Leave each review screen without saving, so that your data doesn't change.
