@@ -36,7 +36,7 @@ const secret = () => { const s = pw(); secrets.add(s); return s; };
 const scrub = (s) => { let o = String(s ?? ""); for (const x of secrets) o = o.split(x).join("[redacted]"); return o; };
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "fit-rr-"));
 const sha = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
-const dirty = Boolean(spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).stdout.trim());
+const dirty = Boolean(spawnSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: ROOT, encoding: "utf8" }).stdout.trim());
 const OUT = path.join(process.env.REHEARSAL_OUT || path.join(ROOT, "..", "FitWorkoutFoodTracker-backups", "diagnostics", "recovery"), new Date().toISOString().replace(/[:.]/g, "-"));
 fs.mkdirSync(OUT, { recursive: true });
 const LOG = path.join(OUT, "run.log");
@@ -94,10 +94,13 @@ const fingerprint = (server, db) => {
   const tables = psql(server, db, "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('Session', 'AccountToken') ORDER BY 1;").split("\n");
   return psql(server, db, tables.map((t) => `SELECT '${t}', count(*), md5(coalesce(string_agg(md5(t::text), '' ORDER BY md5(t::text)), '')) FROM "${t}" t;`).join("\n"));
 };
-/** Every table, column, index, constraint and enum. Two databases with the same answer have the same schema. */
+/**
+ * Every table, column, index, constraint and enum, sorted by name. Two databases with the same answer have the same schema.
+ * regclass needs ::text: on its own it sorts by object number, which a restore changes.
+ */
 const SCHEMA_SQL = `SELECT 'column', table_name, column_name, data_type, udt_name, is_nullable, coalesce(column_default, ''), coalesce(numeric_precision::text, ''), coalesce(numeric_scale::text, '') FROM information_schema.columns WHERE table_schema = 'public' ORDER BY 2, 3;
 SELECT 'index', tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 2, 3;
-SELECT 'constraint', conrelid::regclass, conname, contype, convalidated, pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace = 'public'::regnamespace ORDER BY 2, 3;
+SELECT 'constraint', conrelid::regclass::text, conname, contype, convalidated, pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace = 'public'::regnamespace ORDER BY 2, 3;
 SELECT 'enum', t.typname, string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder) FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid GROUP BY 2 ORDER BY 2;`;
 const canConnect = (server, role, password, db) => on(server, `docker run --rm --network fitworkoutfoodtracker_internal postgres:18-bookworm@${PG_DIGEST} psql "postgresql://${role}:$PW@db:5432/${db}?sslmode=require" -Atc 'select 1'`, { env: { PW: password } });
 const PG_DIGEST = fs.readFileSync(path.join(ROOT, "deploy", "compose.single-server.yml"), "utf8").match(/postgres:18-bookworm@(sha256:[0-9a-f]{64})/)[1];
@@ -213,7 +216,9 @@ const servers = [];
   const restored = on(B, `./restore.sh "${enc}" /root/backup.key ${R1}`);
   measures.restoreSeconds = Math.round((Date.now() - tRestore) / 1000);
   if (!check("B: restore.sh into a new database", restored.status === 0 && /RESTORE VERIFIED/.test(restored.stdout), restored.stdout.split("\n").find((l) => l.startsWith("restored into")) || scrub(restored.stderr).slice(-300))) throw new Error("restore failed");
-  check("B: the schema is identical to A's", psql(B, R1, SCHEMA_SQL) === schemaA);
+  const schemaB = psql(B, R1, SCHEMA_SQL);
+  fs.writeFileSync(path.join(OUT, "schema-restored.txt"), schemaB);
+  check("B: the schema is identical to A's", schemaB === schemaA);
   const after = fingerprint(B, R1);
   check("B: every row of every table is identical to A's at the backup", after === before, `${before.split("\n").length} tables`);
   check("B: no session or emailed link came back", psql(B, R1, `SELECT (SELECT count(*) FROM "Session") + (SELECT count(*) FROM "AccountToken");`) === "0");
