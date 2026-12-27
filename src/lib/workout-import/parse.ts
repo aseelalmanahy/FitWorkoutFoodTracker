@@ -303,11 +303,14 @@ const REPS_CELL = /^\d{1,3}(?:\s*-\s*\d{1,3})?$/;
 /** The one letter read for a digit that is put right: the "B" of "of B-12" is an 8. */
 const B_FOR_8 = /\b(sets?\s*of|x)\s*[Bb](?=\s*(?:-|to)\s*\d)/gi;
 
-/** The recognizer's misreads that change no digit: a weekday split in two, "|ncline", dashes, "3 sots", "3setsof", "8:12". */
+/** The recognizer's misreads that change no digit: a weekday split in two, "|ncline", "225 Ibs", dashes, "3 sots", "3setsof", "8:12". */
 function fixOcrStructure(raw: string): string {
   return raw
     .replace(SPLIT_WEEKDAY, (m) => m.replace(/ /g, "")) // "MON DAY", "FRID AY"
     .replace(/\|(?=[a-z])/g, "I") // "|ncline"
+    // "225 Ibs", "100 |b": pounds, read with a capital I. Only straight after a number, and no digit is changed. Before,
+    // the unit wasn't known and the printed weight was dropped.
+    .replace(/(\d\s*)I(bs?)\b/g, "$1l$2")
     .replace(/[‐-―−]/g, "-")
     .replace(/\b(\d{1,2})\s*s[aeo0]ts?(?=\s|$|\s*of)/gi, "$1 sets") // "3 sots", "3sets"
     // CR-0023: "3setsof 8-12 reps", the phrase read without its spaces. The row's cells then split as usual, so its

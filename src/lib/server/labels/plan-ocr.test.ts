@@ -214,6 +214,8 @@ describe("CR-0023: readPlanImage through the real recognizer", { timeout: 300_00
     expect(got.how).toEqual(["tables declined", "as-uploaded", "text-32", "text-48"]);
     expect(got.days.map((d) => [d.name, d.rows.map((x) => `${x.row.name} ${x.row.sets}x${amount(x.row)}`)])).toEqual([["Monday - Upper", ["Barbell Bench Press 4x6-8", "Pull-Up 3x8"]], ["Thursday - Lower", ["Squat 5x5", "RDL 3x10"]]]);
     expect(got.days.flatMap((d) => d.rows).every((x) => !x.row.doubt)).toBe(true);
+    // The printed weights too: "lbs" is often read "Ibs", and the weight used to be lost without a word.
+    expect(got.days.flatMap((d) => d.rows).map((x) => x.e.weight)).toEqual([{ value: 80, unit: "kg" }, null, { value: 225, unit: "lb" }, null]);
     // W-c8: the package-photo route's function is as it was: a plain string, the same plan.
     const plain = await recognizePlanText(new Uint8Array(await F.screenshot(F.PLAN_LINES)), new AbortController().signal);
     expect(typeof plain).toBe("string");

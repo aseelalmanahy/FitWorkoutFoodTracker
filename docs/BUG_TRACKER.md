@@ -1002,3 +1002,11 @@ The list of places is `scripts/lib/exercise-entry-points.cjs`. A unit test fails
 | PROD-B3 | On Linux, arithmetic-coded JPEGs were accepted; on Windows they were refused | Low | Fixed (`validate.ts`), with a test |
 
 None was reported by a person. FIXED / PENDING OWNER REVIEW.
+
+## Found by the first CI run on `main` (2026-12-27)
+
+| ID | Defect | Severity | State |
+|---|---|---|---|
+| CI-B1 | Plan images: "225 lbs" is often recognized as "225 Ibs" (capital I), so the printed weight was dropped. When every reading of the image had it wrong, nothing said so | Medium | Fixed (`workout-import/parse.ts`, image text only), with tests |
+
+Windows didn't show it: with real Arial, all three readings misread it alike, and the test didn't check the weight. CI's font made the readings disagree, and the test failed. The test is kept and now checks the weights too. FIXED / PENDING OWNER REVIEW.

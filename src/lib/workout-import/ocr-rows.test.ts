@@ -329,3 +329,17 @@ describe("minutes and seconds where the repetitions go are a time, never a misre
     expect(parseExerciseLine("Plank 3 x 1:30")).toMatchObject({ sets: 3, repsMin: 1, repsMax: 1 });
   });
 });
+
+describe("pounds read with a capital I (“225 Ibs”): the printed weight is kept", () => {
+  it("straight after a number, with or without a space, one or many, and a bar read for the letter", () => {
+    for (const [line, weight] of [["Squat 5x5 @ 225 Ibs", 225], ["Squat 5x5 @ 225Ibs", 225], ["Squat 5x5 @ 100 Ib", 100], ["Squat 5x5 @ 45 |bs", 45], ["Squat 5x5 @ 225 lbs", 225]] as const) {
+      const e = only(line);
+      expect([e.name, e.sets, e.repsMin, e.repsMax, e.weight, e.doubt], line).toEqual(["Squat", 5, 5, 5, { value: weight, unit: "lb" }, undefined]);
+    }
+  });
+
+  it("nowhere else: no digit is changed, other words stay as read, and typed text is read as it was", () => {
+    for (const same of ["Ibs 5x5", "Squat 5x5 @ 225 Ibex", "Squat 5x5 @ 225 1bs", "Squat 5x5 @ 80 kg"]) expect(fixOcrConfusions(same)).toBe(same);
+    expect(parseExerciseLine("Squat 5x5 @ 225 Ibs")).toMatchObject({ sets: 5, repsMin: 5, weight: null });
+  });
+});
