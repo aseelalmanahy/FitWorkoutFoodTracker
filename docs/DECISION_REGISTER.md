@@ -539,3 +539,20 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 | BH-O1 | The rehearsal's two missing migrations | Still **NOT AUTHORIZED**. A patch is ready in `release/bh-o1-rehearsal.patch`, not applied |
 
 **Debt recorded:** no protection against a doubled create request for plans, programs and session exercises; expired sessions aren't cleared; no per-person storage limit; a queued email is lost on restart; provider answers have no size limit; sign-in limits live in memory, so one app container only; IPv6 addresses behind the proxy are unverified.
+
+## PROD-2: Steps 1–4 (owner directive, then the owner's answers, 2026-12-26)
+
+These replace the open states of PROD-D2 and BH-O1 above.
+
+| ID | Decision | State |
+|---|---|---|
+| PROD-D5 | The first production release is workout-only: Food and Nutrition are frozen and off, not deleted | **Owner's directive.** Built |
+| PROD-D6 | Weight tracking stays in the workout-only release | Proposed by the product review; owner to confirm |
+| PROD-D7 | GitHub: the two protected environments, the `main` rule, secret scanning and push protection | **Owner, yes.** Applied and read back |
+| BH-O1 | Run all 14 migrations, six of them unapproved, on throwaway databases **on this PC only** | **Owner, authorized.** Not for GitHub's machines, `fitdb`, `fitdb_test` or production; the approval list is unchanged |
+| PROD-D8 | Fast-forward `main` and push it, once the full regression passes on the final commit | **Owner, yes, on that condition** |
+| PROD-D9 | Delete the remote branch `feature/multi-gym-exercise-alternatives` after that push | **Owner, yes** |
+
+**Deferred with nutrition, not resolved:** the low-target warning (R-03), eating-concern help (R-12) and the food part of the clinical review (R-02). They block turning food on. Food data already held or shared keeps every duty it had.
+
+**Limits recorded:** administrators can bypass the environments' approval, and the owner is the only reviewer. Requiring the CI `check` job on `main` isn't set: it waits for CI's first run.

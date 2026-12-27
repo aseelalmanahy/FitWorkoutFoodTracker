@@ -62,6 +62,8 @@ Seven levels, used everywhere in the canonical documents:
 
 ## Nutrition
 
+**Off in every real deployment (PROD-D5, 2026-12-26):** `release-scope.ts`, checked by `workout-only` and G1. Everything below is what development has.
+
 | Feature | Status | Evidence | Tests |
 |---|---|---|---|
 | USDA FoodData Central *(main)* | Implemented, tested | `foods/usda.ts`. Needs `FDC_API_KEY`, otherwise "not configured" | `clients.test.ts`, `usda-missing-nutrients`, `nutrition-api` (stubbed) |
@@ -107,7 +109,7 @@ Seven levels, used everywhere in the canonical documents:
 | Adults only (18+) *(main)* | Implemented, tested | `eligibility.ts`; a restricted account can still export and delete | `eligibility.test.ts`, `e2e-eligibility` |
 | Data export *(main)* | Implemented, tested | password required, JSON. **At most 50,000 rows, one at a time** (EXP-01) | `account-data` (26), `e2e-account-data`, G1 |
 | Account deletion *(main)* | Implemented, tested | password required, immediate | `account-data`, `privacy-cleanup` |
-| Privacy notice and consent record | **Partial** | `/privacy` and `/terms` render `draft-2026-11-08`, with `[TO CONFIRM]` gaps. Acceptance is recorded at sign-up. **No final notice** (NOTICE-B) | `data-inventory.test.ts`, `privacy-consent`, `e2e-privacy` |
+| Privacy notice and consent record | **Partial** | `/privacy` and `/terms` render `draft-2026-12-26`, with `[TO CONFIRM]` gaps. Acceptance is recorded at sign-up. **No final notice** (NOTICE-B) | `data-inventory.test.ts`, `privacy-consent`, `e2e-privacy` |
 | In-app feedback and admin review | Implemented, tested | `/feedback`; `/admin/feedback` (admins from `ADMIN_USER_IDS`); redacted export (MIG-FB) | `feedback.test.ts`, `feedback-api` (8) |
 
 ## Platform

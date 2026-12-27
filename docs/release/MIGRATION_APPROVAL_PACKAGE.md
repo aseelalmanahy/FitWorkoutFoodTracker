@@ -1,6 +1,6 @@
 # Production migration approval package
 
-Prepared 2026-12-25 at `324a09f`. **Nothing here approves or applies a migration.** Two separate approvals are asked for: the disposable rehearsal (BH-O1), then production.
+Prepared 2026-12-25; updated 2026-12-26. **Nothing here approves a migration for production.** The disposable rehearsal (BH-O1) was authorized on 2026-12-26 for this PC, and passed. Approval 2, production, is still open.
 
 ## All 14 migrations, in the order they run
 
@@ -18,6 +18,16 @@ Every file's checksum was compared, read-only, with what `fitdb_test` recorded w
 
 Order matters: 12 and 13 refer to the table made in 11. The exact SQL is in `prisma/migrations/<name>/migration.sql`, and all six files were read in full for this review.
 
+## Review of the first eight
+
+All eight files were read in full on 2026-12-26.
+
+- **No `DROP` of a table or column, and no `UPDATE`, `DELETE` or `INSERT`.** The only changes to existing columns remove `NOT NULL`.
+- **5 and 6 only go forward.** They allow empty nutrition targets and profile fields. Once one is empty, `NOT NULL` can't come back without inventing a value.
+- **5 adds two `CHECK` rules** to `NutritionTarget`. On an empty database they can't fail.
+- **3, 4 and 5 are for food.** They must still run: later code and the schema expect them. They stay empty in the workout-only release.
+- **Order matters:** 2 and 6 change `Profile`, from 1. 4 changes `Food` and 5 changes `NutritionTarget`, both from 3.
+
 ## Review of the six
 
 | Question | Finding |
@@ -31,11 +41,24 @@ Order matters: 12 and 13 refer to the table made in 11. The exact SQL is in `pri
 
 Migration 13 stores each program period's plan as JSON, with a status held as text that the database doesn't restrict. The app validates it. Not a blocker.
 
-## Approval 1: the disposable rehearsal (BH-O1)
+## Rehearsal result (2026-12-26)
+
+Through the real `deploy.sh`, on empty throwaway PostgreSQL 18 databases on this PC:
+
+- With the committed list, the step refused, named the six and changed nothing.
+- With a throwaway list, all 14 applied in order. Prisma recorded each once, with the files' own checksums, and running it again changed nothing.
+- No difference from `schema.prisma`: 205 columns, 62 indexes, 193 constraints and 18 enums, all validated.
+- The app's role can't change the schema, and the whole workout journey passed.
+
+Evidence: `FitWorkoutFoodTracker-backups/diagnostics/recovery/2026-12-27T01-20-02-322Z`, on the PC only. `prisma/approved-migrations.json` is unchanged.
+
+## Approval 1 on GitHub's machines (optional, not authorized)
+
+The owner's BH-O1 covers this PC only. This would repeat the rehearsal on GitHub.
 
 The rehearsal uses an empty database on a GitHub machine that's thrown away afterwards. It lacks migrations 13 and 14, so today it stops at the migrate step.
 
-1. Create the protected environment first (PRODUCTION_RUNBOOK.md, section 1).
+1. The protected environment exists (PRODUCTION_RUNBOOK.md, section 1).
 2. `git apply --ignore-whitespace docs/release/bh-o1-rehearsal.patch`, commit and push. It adds the two reviewed hashes to the runner's own list only.
 3. Actions, Staging rehearsal, Run workflow, then approve the waiting run.
 
@@ -43,7 +66,7 @@ The rehearsal uses an empty database on a GitHub machine that's thrown away afte
 
 ## Approval 2: production
 
-Only after the rehearsal passes. Add the six names above to `approved` in `prisma/approved-migrations.json`, and their hashes to `sha256`, in a commit of their own.
+The rehearsal has passed. Add the six names above to `approved` in `prisma/approved-migrations.json`, and their hashes to `sha256`, in a commit of their own.
 
 - The migrate step refuses if any file differs from its approved hash.
 - That commit changes the rehearsal too: its first check expects the committed list to be refused, so it must be updated in the same commit.

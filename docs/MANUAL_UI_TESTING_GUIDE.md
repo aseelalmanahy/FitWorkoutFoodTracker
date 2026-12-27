@@ -719,3 +719,24 @@ No screen changed. These confirm that nothing broke. They need the new build (`n
 3. **Try a file that isn't a photo,** such as a renamed text file. Expect a clear refusal, and the next real photo to work.
 
 Leave each review screen without saving, so that your data doesn't change.
+
+## The workout-only release (2026-12-26)
+
+The normal local app still has food. To see what production will be, stop the app, then in PowerShell, from the project folder:
+
+```powershell
+$env:RELEASE_SCOPE = "workout-only"
+npm run local
+```
+
+Stop it with Ctrl+C and run `Remove-Item Env:RELEASE_SCOPE` to get food back. Nothing is deleted either way.
+
+| ID | Do this | Expect |
+|---|---|---|
+| WO.1 | Sign in and look at the navigation, on a phone width and on a computer | No Nutrition |
+| WO.2 | Open Today, Workouts, Progress, Weight and Profile | No food, calories or food settings |
+| WO.3 | Type `/nutrition` after the address | A page-not-found screen |
+| WO.4 | Do a workout with one set and finish it; record a weight | Both are saved as before |
+| WO.5 | Profile, download my data | Your older food records are still in the file |
+| WO.6 | Open the report of a program period | Training only, with no food rows |
+| WO.7 | Start again without the setting | Nutrition is back, with your diary unchanged |

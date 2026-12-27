@@ -1071,3 +1071,17 @@ Both permanent accounts were identical before and after each run. **Still to run
 - **Production image:** 14 of 14 smoke checks; both photo readers work offline.
 - **NOT RUN:** `safety-no-marker`, `db-guard-scoped`, 4 migration-snapshot suites, the staging rehearsal, G1, real phones.
 - **Data:** both permanent accounts and all their records unchanged. 17 shared test foods were rewritten by the suites; no diary entry uses them.
+
+---
+
+## Run 2026-12-26: workout-only release, migrations and recovery
+
+**Run by:** Claude Code. **Not reviewed** by ChatGPT or the owner yet. **Code:** `4f17236`, then `c537ca9` (one rehearsal check only).
+
+- **Recovery rehearsal, `4f17236`: FAILED, 43 of 44.** The schema comparison sorted by an internal number; the restored schema itself was right (shown on a separate throwaway database).
+- **Recovery rehearsal, `c537ca9`: PASS, 44 of 44.** Evidence: `FitWorkoutFoodTracker-backups/diagnostics/recovery/2026-12-27T01-20-02-322Z`.
+- **Unapproved migrations refused:** PASS, 4 of 4, and again inside each full run.
+- **GitHub settings:** applied, then read back: PASS.
+- **Secrets:** the 13 commits before `4f17236` not yet on GitHub, no leaks found.
+- **Full regression and G1:** run on the commit that contains this entry; the results are in the entry after this one.
+- **NOT RUN:** real phones, real email, a real server or bucket, GitHub's rehearsal, `safety-no-marker` and `db-guard-scoped`.

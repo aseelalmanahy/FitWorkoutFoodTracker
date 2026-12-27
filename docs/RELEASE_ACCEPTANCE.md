@@ -1302,3 +1302,9 @@ Everything else in 11.5 A stands.
 **Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** The release candidate is local `main`, code at `31a3a69`, not pushed. It passes the full regression on Windows and every CI step on a clean Linux clone. Open: the six migrations, a rehearsal with all 14 (BH-O1), GitHub's protected environments, hosting, the legal and clinical reviews, S-14, real phones and owner acceptance.
 
 Evidence, gates and decisions: [release/READINESS_REPORT.md](release/READINESS_REPORT.md). No approval or owner acceptance is recorded by this part.
+
+## Part 14. Workout-only release, migrations and recovery (2026-12-26)
+
+**Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** Code at `c537ca9`. Food is off in every real deployment. GitHub's protections are applied and read back. With the owner's BH-O1 for this PC, all 14 migrations and a total-loss recovery ran through the real scripts on throwaway machines: 44 of 44. The same hasn't been done on a real server.
+
+Open: production approval of the six migrations, hosting, the legal and clinical reviews, S-14, real phones and email, and owner acceptance. Gates and evidence: [release/READINESS_REPORT.md](release/READINESS_REPORT.md). No owner acceptance is recorded by this part.

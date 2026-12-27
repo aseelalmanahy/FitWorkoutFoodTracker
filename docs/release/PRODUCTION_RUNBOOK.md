@@ -1,10 +1,12 @@
 # Production runbook
 
-Prepared 2026-12-25. **Never run on a real server.** Background and DNS details: [PHASE_4_0_3_DEPLOYMENT.md](../PHASE_4_0_3_DEPLOYMENT.md). Where they differ, this page wins. Steps marked **OWNER** need your account, money or approval.
+Prepared 2026-12-25; updated 2026-12-26. **Never run on a real server,** only on throwaway machines on the PC. Background and DNS details: [PHASE_4_0_3_DEPLOYMENT.md](../PHASE_4_0_3_DEPLOYMENT.md). Where they differ, this page wins. Steps marked **OWNER** need your account, money or approval.
 
-## 1. GitHub protection (OWNER, before any push)
+## 1. GitHub protection (done 2026-12-26)
 
-The repository is public, `main` is unprotected, and there are no environments. GitHub creates a missing environment **without** protection the first time a workflow names it, so make these first.
+Applied and read back. These are the steps, in case it must be done again.
+
+The repository is public. GitHub creates a missing environment **without** protection the first time a workflow names it, so make these first.
 
 1. Settings, Environments, New environment: `staging-rehearsal`. Required reviewers: you. Deployment branches: `main` only.
 2. The same again for `production-release`.
@@ -14,6 +16,8 @@ The repository is public, `main` is unprotected, and there are no environments. 
    ```
    Both must list `required_reviewers`.
 4. Settings, Rules, New branch ruleset for `main`: block force pushes and deletions. After the first CI run, also require the `check` job, which then means changes reach `main` through a pull request.
+
+5. Settings, Advanced Security: Secret Protection and Push protection on.
 
 No repository secrets are needed: the workflows use only GitHub's own short-lived token.
 
@@ -45,6 +49,8 @@ As `deploy`, from the release commit's `deploy/` folder in `/opt/fitworkoutfoodt
 3. Set `BACKUP_AGE_RECIPIENT`, `BACKUP_RCLONE_REMOTE` and `ALERT_PING_URL`. `deploy.sh` refuses production without the last two.
 4. Configure rclone **as root**, which runs the backups: `sudo rclone config`.
 
+**Food settings:** leave them out. This release is workout-only, and the app refuses to start if one is set.
+
 ## 5. First deployment
 
 Needs approval 2 (the production migrations), and your explicit yes to deploy.
@@ -71,8 +77,12 @@ Registration stays closed until the privacy notice is final and reviewed (NOTICE
 - **Release:** new commit on `main`, CI green, Release image, `./deploy.sh <tag>`. It backs up first.
 - **Automatic rollback:** if the new app doesn't start or fails its smoke test, the previous one returns and it prints `ROLLED BACK`.
 - **By hand:** `./deploy.sh <previous tag>`, for as long as migrations only add.
-- **Bad data:** `./restore.sh` into a new name, point both database URLs in `production.env` at it, and run `./deploy.sh <tag>`. Afterwards, delete again any account deleted since that backup (S-14).
-- **Everything lost:** create a new server, repeat section 4, fetch the newest `.age` file from the bucket, and restore it. Targets: at most 24 hours of data lost, back within 4 hours.
+- **Bad data:** `./restore.sh <file> <key> <new name>`, then `./cutover.sh <new name> <tag>`. It takes a last backup, stops the app, locks the old database, signs everyone out and starts the app on the new one. Never edit the database URLs by hand: that can leave two databases taking writes.
+- **Going back:** the same command with the old name. What was written since the cutover stays behind in the other database.
+- **Everything lost:** create a new server and repeat section 4 with **new passwords and a new backup folder**. Fetch the newest `.age` file from the old folder, restore it, cut over, then point the A record at the new server. Remove the key from the server.
+- **The old server comes back:** run `./cutover.sh --fence` on it **before anything else**. It then serves nothing, refuses writes and can't send an old backup.
+- **After every restore:** delete again any account deleted since that backup (S-14). Everyone must sign in again.
+- Targets: at most 24 hours of data lost, back within 4 hours.
 
 ## 8. Operating it
 

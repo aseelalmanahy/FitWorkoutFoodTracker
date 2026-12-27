@@ -2,7 +2,17 @@
 
 **Canonical: the current state.** Last verified on 2026-11-09, by a documentation audit, against the code and git. Overview: [PROJECT_MASTER.md](PROJECT_MASTER.md). Every record: [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md).
 
-## Newest: production readiness (2026-12-25)
+## Newest: production readiness, Steps 1–4 (2026-12-26)
+
+**Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** The engineering gates that can run without a real server are done; what's left needs the owner, outside reviewers or purchases. Gates: [release/READINESS_REPORT.md](release/READINESS_REPORT.md). This section wins over everything below.
+
+- **The first release is workout-only.** Food and Nutrition are off in every real deployment: pages and APIs answer 404, no provider is called, and no setting turns them on. The code, tables, records and tests stay, and development is unchanged.
+- **GitHub:** both environments need the owner's approval and accept only `main`; `main` refuses force pushes and deletion; secret scanning and push protection are on.
+- **BH-O1 authorized** by the owner for throwaway databases on this PC only. All 14 migrations ran there through the real scripts.
+- **Recovery rehearsed** on the real schema, 44 of 44: total loss, restore on a new machine, cutover, fencing. It was on this PC, not on a real server.
+- The six migrations are still **not approved for production**. Nothing is deployed. Owner acceptance: PENDING.
+
+## Production readiness (2026-12-25), superseded by the section above
 
 **Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** [release/READINESS_REPORT.md](release/READINESS_REPORT.md) has the gates, findings, tests and owner decisions. This section wins over everything below.
 

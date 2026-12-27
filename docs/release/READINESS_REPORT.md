@@ -1,30 +1,47 @@
 # Production readiness report
 
-2026-12-25. Release candidate: code at `31a3a69` (application code last changed in `c18603e`). Nothing was pushed, deployed, migrated or bought.
+Updated 2026-12-26 for the workout-only release (Steps 1–4). Nothing is deployed or bought, and no lasting database was migrated. The findings and tests of 2026-12-25 are kept below.
 
 ## Verdict: 3. NOT READY FOR PRODUCTION DEPLOYMENT
 
-The code passes its tests. The launch gates below don't, and most need the owner, a lawyer or a clinician, not more code.
+The code, migrations and recovery pass everywhere they can be tried without a real server. The gates still open need the owner, purchases or outside reviewers, not more code.
 
 ## Release gates
 
 | Gate | State |
 |---|---|
-| All approved code on one branch, tested | **PASS** |
-| Security review: no critical finding, no access across accounts | **PASS**; the owner's written sign-off (SIGNOFF) is open |
-| Production image builds, starts, and refuses unsafe settings | **PASS**, locally in Docker |
-| Unapproved migrations are refused | **PASS**: refused, with nothing applied |
+| Workout-only release: food off on the server, not only hidden | **PASS** |
+| Security review: no critical finding, no access across accounts | **PASS** (2026-12-25); the owner's written sign-off (SIGNOFF) is open |
+| GitHub: protected environments, `main` rule, secret scanning | **PASS**, read back from GitHub |
+| Unapproved migrations are refused | **PASS**: refused, naming the six, with nothing applied |
+| All 14 migrations through the real scripts, on throwaway databases | **PASS** (BH-O1, this PC) |
+| Total loss, restore, cutover and fencing on the real schema | **PASS**, 44 of 44, **rehearsed on this PC**, not on a real server |
+| Staging rehearsal on GitHub's machines | **NOT RUN**: BH-O1 covers this PC only |
 | Six production migrations approved | **OPEN, owner** ([package](MIGRATION_APPROVAL_PACKAGE.md)) |
-| Full rehearsal with today's 14 migrations | **NOT RUN**: BH-O1 isn't authorized. The last full one, 108 of 108, was on 2026-11-09 with fewer migrations |
-| GitHub's protected environments | **OPEN, owner**: none exist, so nothing was pushed |
 | Server, domain, email, offsite backups, alerts | **OPEN, owner**: not bought ([options](HOSTING_AND_DATABASE.md)) |
-| Restore on the real server | **NOT RUN** |
+| Restore on the real server, from the real bucket | **NOT RUN** |
 | Privacy notice and terms final (NOTICE-B, R-01, R-06) | **OPEN, legal**. Until then no production account can exist |
-| Clinical review, low-target warning, eating-concern help (R-02, R-03, R-12) | **OPEN, qualified reviewer** |
+| Clinical review of what remains: workouts and weight (R-02) | **OPEN, qualified reviewer** |
+| Low-target warning and eating-concern help (R-03, R-12) | **Deferred with nutrition, not resolved.** Needed before food is turned on |
 | Muscle mapping reviewed (P2-D5) | **OPEN, qualified reviewer** |
-| Deleted accounts stay deleted after a restore (S-14) | **OPEN**: a manual step in the runbook; the automatic one isn't built |
+| Deleted accounts stay deleted after a restore (S-14) | **OPEN**: a manual step in the runbook |
 | Real iPhone and Android, with an email arriving (R-13) | **NOT RUN** |
 | Owner acceptance | **PENDING** |
+
+## The recovery rehearsal (2026-12-26, code at `c537ca9`)
+
+`node scripts/recovery-rehearsal.cjs --authorization=BH-O1`: two throwaway machines and a separate offsite store, all in Docker on this PC, with the real `deploy.sh`, `backup.sh`, `restore.sh` and `cutover.sh`.
+
+| Measured | Time |
+|---|---|
+| No server to serving again (RTO) | 164 s, of which the new machine took 136 s |
+| Restore | 1 s |
+| Cutover, with writes arriving | 16 s without service |
+| Data lost (RPO) | What was written after the last backup: 6 s here, **up to 24 hours with the nightly backup** |
+
+**Read these as "it works", not as a promise.** The database was tiny, the images were already on the PC, and there was no server to buy, no DNS and no real certificate. The target stays 4 hours.
+
+The first run was 43 of 44. The failed check was a fault in the comparison, which sorted constraints by a number that a restore changes; the restored schema was right. The comparison now sorts by name and is as strict as before. Evidence: `FitWorkoutFoodTracker-backups/diagnostics/recovery/2026-12-27T01-20-02-322Z`, on the PC only.
 
 ## Findings
 
@@ -43,7 +60,9 @@ No Critical. Two High, both deliberate gates: registration is closed while the n
 | IPv6 visitors may share one sign-in limit | Low to Medium | **Open:** publish no AAAA record until checked on the server |
 | Creating a plan or program twice by a double request; expired sessions never cleared; no per-person storage limit; a queued email lost on restart; provider answers without a size limit | Low | **Accepted for now**, recorded as debt |
 
-## Tests
+## Tests of 2026-12-25
+
+The results since are in [QA_TEST_RESULTS.md](../QA_TEST_RESULTS.md).
 
 | Check | Result |
 |---|---|
@@ -67,11 +86,10 @@ No Critical. Two High, both deliberate gates: registration is closed while the n
 
 ## Owner decisions, in order
 
-1. Create the two protected GitHub environments and the `main` rule ([runbook](PRODUCTION_RUNBOOK.md), section 1).
-2. Approve the push of `main`.
-3. Authorize BH-O1: the six migrations on a throwaway rehearsal database only.
-4. Approve the six migrations for production, once the rehearsal passes.
-5. Choose the hosting and buy it, with a domain and email.
-6. Commission the legal, clinical and muscle-mapping reviews. **These take longest, so start them first.**
-7. Decide S-14: build the automatic step, or accept the manual one for a small launch.
-8. Test on real phones, then accept or reject the app.
+1. Commission the legal, clinical and muscle-mapping reviews. **These take longest, so start them first.**
+2. Approve the six migrations for production ([package](MIGRATION_APPROVAL_PACKAGE.md), approval 2).
+3. Choose the hosting and buy it, with a domain and email.
+4. Decide S-14: build the automatic step, or accept the manual one for a small launch.
+5. After CI's first run, decide whether `main` should require it. Changes would then go through pull requests.
+6. Repeat the recovery on the real server, then test on real phones.
+7. Accept or reject the app.

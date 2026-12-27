@@ -23,6 +23,8 @@ The list below reflects that. Delivered items are in [FEATURE_INVENTORY.md](FEAT
 
 **CR36-6: stop changes to a finished workout through the API** ([BUG_TRACKER.md](BUG_TRACKER.md)). **Fixed in the working tree** (2026-12-17), not committed.
 
+**First release (owner directive, 2026-12-26): workout-only.** Food and Nutrition return only with a separate approval, after R-02, R-03 and R-12.
+
 ## A. Essential before an invited beta (in order)
 
 | Step | Objective | Contents | Depends on | Priority | Complexity | Database or infrastructure | Security and privacy | Acceptance / definition of done |
