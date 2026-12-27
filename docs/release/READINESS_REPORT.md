@@ -19,6 +19,7 @@ The code, migrations and recovery pass everywhere they can be tried without a re
 | Staging rehearsal on GitHub's machines | **NOT RUN**: BH-O1 covers this PC only |
 | Six production migrations approved | **OPEN, owner** ([package](MIGRATION_APPROVAL_PACKAGE.md)) |
 | Server, domain, email, offsite backups, alerts | **OPEN, owner**: not bought ([options](HOSTING_AND_DATABASE.md)) |
+| Cutover and backup script faults CUT-1 to CUT-4 ([register](../DECISION_REGISTER.md)) | **OPEN**: fix and rehearse before any deployment |
 | Restore on the real server, from the real bucket | **NOT RUN** |
 | Privacy notice and terms final (NOTICE-B, R-01, R-06) | **OPEN, legal**. Until then no production account can exist |
 | Clinical review of what remains: workouts and weight (R-02) | **OPEN, qualified reviewer** |

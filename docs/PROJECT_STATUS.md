@@ -8,8 +8,9 @@
 
 - **The first release is workout-only.** Food and Nutrition are off in every real deployment: pages and APIs answer 404, no provider is called, and no setting turns them on. The code, tables, records and tests stay, and development is unchanged.
 - **GitHub:** both environments need the owner's approval and accept only `main`; `main` refuses force pushes and deletion; secret scanning and push protection are on.
-- **BH-O1 authorized** by the owner for throwaway databases on this PC only. All 14 migrations ran there through the real scripts.
+- **Migrations:** all 14 ran through the real scripts on throwaway databases on this PC only (BH-O1; how it was authorized is in DECISION_REGISTER, PROD-2).
 - **Recovery rehearsed** on the real schema, 44 of 44: total loss, restore on a new machine, cutover, fencing. It was on this PC, not on a real server.
+- **Integration:** the owner authorized merging and pushing `main`, code only (PROD-D10). Hosting, a domain and production migrations are a separate, later phase.
 - The six migrations are still **not approved for production**. Nothing is deployed. Owner acceptance: PENDING.
 
 ## Production readiness (2026-12-25), superseded by the section above

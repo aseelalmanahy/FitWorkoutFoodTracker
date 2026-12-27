@@ -1083,5 +1083,6 @@ Both permanent accounts were identical before and after each run. **Still to run
 - **Unapproved migrations refused:** PASS, 4 of 4, and again inside each full run.
 - **GitHub settings:** applied, then read back: PASS.
 - **Secrets:** the 13 commits before `4f17236` not yet on GitHub, no leaks found.
-- **Full regression and G1:** run on the commit that contains this entry; the results are in the entry after this one.
+- **Full regression on `8fd3c73`: INCOMPLETE,** stopped on the owner's order. Everything up to the guarded suites passed; 36 suites had passed, none failed, and `workout-import` was cut off. G1 hadn't started. Its 17 leftover test accounts were removed by exact name; both permanent accounts are unchanged.
+- **Full regression and G1, complete:** run on the final commit, so their results are in the integration report, not here.
 - **NOT RUN:** real phones, real email, a real server or bucket, GitHub's rehearsal, `safety-no-marker` and `db-guard-scoped`.

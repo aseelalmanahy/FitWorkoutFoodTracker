@@ -1308,3 +1308,5 @@ Evidence, gates and decisions: [release/READINESS_REPORT.md](release/READINESS_R
 **Verdict: NOT READY FOR PRODUCTION DEPLOYMENT.** Code at `c537ca9`. Food is off in every real deployment. GitHub's protections are applied and read back. With the owner's BH-O1 for this PC, all 14 migrations and a total-loss recovery ran through the real scripts on throwaway machines: 44 of 44. The same hasn't been done on a real server.
 
 Open: production approval of the six migrations, hosting, the legal and clinical reviews, S-14, real phones and email, and owner acceptance. Gates and evidence: [release/READINESS_REPORT.md](release/READINESS_REPORT.md). No owner acceptance is recorded by this part.
+
+**Added to Part 14, 2026-12-26.** The BH-O1 authorization came through a question dialog, which the Principal Architect then called NOT VERIFIED; work stopped. The owner later authorized the integration and the push of `main` in writing, code only: DECISION_REGISTER, PROD-2. An independent review of the code found nothing that blocks the push, and four faults in the cutover and backup scripts to fix **before any deployment** (CUT-1 to CUT-4).

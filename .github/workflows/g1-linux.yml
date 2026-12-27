@@ -3,7 +3,7 @@
 # No secrets are referenced, no database outside the runner is touched, and nothing is deployed or published
 # except this run's log and its results.json artifact. The app container keeps the production limits
 # (1536 MB, 1.5 CPUs, read-only), so its memory figures mean the same as on the server.
-# Runs by hand, or when G1, the export or the image definition changes on main. Never on pull requests.
+# Runs by hand only, after the owner approves the waiting run (the staging-rehearsal environment).
 name: G1 Linux image check
 
 on:
@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   g1:
+    # It applies every migration to its throwaway container, so it waits for the owner like the staging rehearsal does.
+    environment: staging-rehearsal
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

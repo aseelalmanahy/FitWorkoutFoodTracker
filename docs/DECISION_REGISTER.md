@@ -540,19 +540,35 @@ The owner asked for the design; **building isn't approved**. Until P4-D1 is deci
 
 **Debt recorded:** no protection against a doubled create request for plans, programs and session exercises; expired sessions aren't cleared; no per-person storage limit; a queued email is lost on restart; provider answers have no size limit; sign-in limits live in memory, so one app container only; IPv6 addresses behind the proxy are unverified.
 
-## PROD-2: Steps 1–4 (owner directive, then the owner's answers, 2026-12-26)
+## PROD-2: Steps 1–4 (owner directive, 2026-12-26)
 
 These replace the open states of PROD-D2 and BH-O1 above.
+
+**How PROD-D7, PROD-D8, PROD-D9 and BH-O1 were answered:** in a question dialog in the Claude Code session. The Principal Architect then called that authorization NOT VERIFIED and work stopped. The owner's later written message (PROD-D10) allows the integration, G1 on its disposable database and the push. It expects the GitHub protections to stay, and doesn't say who chose the dialog answers.
 
 | ID | Decision | State |
 |---|---|---|
 | PROD-D5 | The first production release is workout-only: Food and Nutrition are frozen and off, not deleted | **Owner's directive.** Built |
 | PROD-D6 | Weight tracking stays in the workout-only release | Proposed by the product review; owner to confirm |
-| PROD-D7 | GitHub: the two protected environments, the `main` rule, secret scanning and push protection | **Owner, yes.** Applied and read back |
-| BH-O1 | Run all 14 migrations, six of them unapproved, on throwaway databases **on this PC only** | **Owner, authorized.** Not for GitHub's machines, `fitdb`, `fitdb_test` or production; the approval list is unchanged |
-| PROD-D8 | Fast-forward `main` and push it, once the full regression passes on the final commit | **Owner, yes, on that condition** |
-| PROD-D9 | Delete the remote branch `feature/multi-gym-exercise-alternatives` after that push | **Owner, yes** |
+| PROD-D7 | GitHub: the two protected environments, the `main` rule, secret scanning and push protection | Answered yes in the dialog. Applied and read back; PROD-D10 expects them in place |
+| BH-O1 | Run all 14 migrations, six of them unapproved, on throwaway databases **on this PC only** | Authorized in the dialog, and run before the stop. G1's disposable database is covered by PROD-D10. Not for GitHub's machines, `fitdb`, `fitdb_test` or production; the approval list is unchanged |
+| PROD-D8 | Fast-forward `main` and push it, once the full regression passes on the final commit | Answered yes in the dialog. **Replaced by PROD-D10** |
+| PROD-D9 | Delete the remote branch `feature/multi-gym-exercise-alternatives` after that push | Answered yes in the dialog, not done. **Replaced by PROD-D10: the branch is kept** |
+| PROD-D10 | **Owner, 2026-12-26, in writing:** "This is explicit authorization to finish the code integration and GitHub push. It is NOT authorization to deploy production." | **Approved.** Not included: deployment, production migrations, purchases, public registration, OWNER ACCEPTED, or deleting the old branch |
 
 **Deferred with nutrition, not resolved:** the low-target warning (R-03), eating-concern help (R-12) and the food part of the clinical review (R-02). They block turning food on. Food data already held or shared keeps every duty it had.
 
 **Limits recorded:** administrators can bypass the environments' approval, and the owner is the only reviewer. Requiring the CI `check` job on `main` isn't set: it waits for CI's first run.
+
+### Found by an independent review (2026-12-26): fix before any deployment
+
+None affects the app or the push. They're in `deploy/`, which has never run on a real server. Fixing them needs the recovery rehearsal again, which applies the migrations to throwaway databases, so it needs the owner's yes.
+
+| ID | Defect | Severity | Fix |
+|---|---|---|---|
+| CUT-1 | `cutover.sh` accepts a database whose restore stopped partway. It could go live without some keys or unique rules | High | `restore.sh` marks a database as verified at the end, and `cutover.sh` requires the mark |
+| CUT-2 | Changing the database name recreates the PostgreSQL container, and `deploy.sh` backs up without waiting for it. On a slow server the cutover can stop with the app down. No data is lost, and running it again finishes it | Medium | Wait for the database to be healthy |
+| CUT-3 | A damaged live database, or an unreachable bucket, stops the cutover meant to fix it. After a failed release the message also doesn't say that the new database may already hold new rows | Medium | An explicit way to skip the last backup, and a clearer message |
+| CUT-4 | After a cutover, local backups under the old name are never deleted, past the 14 days | Medium | Apply the retention to every name |
+
+The rehearsal also left its migrate image, with the throwaway approval list, in this PC's Docker. It was removed by hand; the script should do it.

@@ -1,6 +1,6 @@
 # Production migration approval package
 
-Prepared 2026-12-25; updated 2026-12-26. **Nothing here approves a migration for production.** The disposable rehearsal (BH-O1) was authorized on 2026-12-26 for this PC, and passed. Approval 2, production, is still open.
+Prepared 2026-12-25; updated 2026-12-26. **Nothing here approves a migration for production.** The disposable rehearsal (BH-O1) ran on this PC on 2026-12-26, and passed; DECISION_REGISTER, PROD-2, records how it was authorized. Approval 2, production, is still open.
 
 ## All 14 migrations, in the order they run
 
@@ -54,7 +54,7 @@ Evidence: `FitWorkoutFoodTracker-backups/diagnostics/recovery/2026-12-27T01-20-0
 
 ## Approval 1 on GitHub's machines (optional, not authorized)
 
-The owner's BH-O1 covers this PC only. This would repeat the rehearsal on GitHub.
+BH-O1 covers this PC only. This would repeat the rehearsal on GitHub.
 
 The rehearsal uses an empty database on a GitHub machine that's thrown away afterwards. It lacks migrations 13 and 14, so today it stops at the migrate step.
 

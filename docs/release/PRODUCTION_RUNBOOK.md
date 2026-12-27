@@ -74,6 +74,8 @@ Registration stays closed until the privacy notice is final and reviewed (NOTICE
 
 ## 7. Releases and rollback
 
+**Until CUT-1 is fixed** (DECISION_REGISTER), cut over only to a database for which `restore.sh` printed `RESTORE VERIFIED`.
+
 - **Release:** new commit on `main`, CI green, Release image, `./deploy.sh <tag>`. It backs up first.
 - **Automatic rollback:** if the new app doesn't start or fails its smoke test, the previous one returns and it prints `ROLLED BACK`.
 - **By hand:** `./deploy.sh <previous tag>`, for as long as migrations only add.

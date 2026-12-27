@@ -160,7 +160,7 @@ describe("the GitHub workflows: a push can only run the checks", () => {
     expect(release).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
     expect(release).toMatch(/^ {4}environment: production-release$/m);
     expect(release).not.toMatch(/migrate deploy|deploy\.sh .*--/);
-    expect(flows.find((w) => w.f === "staging-rehearsal.yml")!.text).toMatch(/^ {4}environment: staging-rehearsal$/m);
+    for (const f of ["staging-rehearsal.yml", "g1-linux.yml"]) expect(flows.find((w) => w.f === f)!.text, f).toMatch(/^ {4}environment: staging-rehearsal$/m);
   });
   it("every action is pinned to a commit, and none keeps its credentials", () => {
     for (const w of flows) {
