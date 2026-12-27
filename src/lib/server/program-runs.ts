@@ -5,6 +5,7 @@ import { HttpError } from "./api";
 import { localToday } from "./nutrition/targets";
 import { history as nutritionHistory } from "./nutrition/entries";
 import { getWeightEntries } from "./weight";
+import { nutritionEnabled } from "./release-scope";
 import { prsInSessions } from "./prs";
 import { addDays, fromIsoDate, toIsoDate } from "@/lib/nutrition";
 import { localParts, zonedMidnight } from "@/lib/time";
@@ -219,7 +220,9 @@ export async function buildReport(userId: string, profile: Profile, id: string) 
 
   // Nutrition: the existing period summary; days with nothing logged are counted as not logged, never as 0.
   const days = daysBetween(start, until) + 1;
-  const food = days > 0 ? (await nutritionHistory(userId, profile, until, days)).summary : null;
+  // A workout-only release leaves it out altogether (nutrition: false), which isn't the same as "not logged".
+  const nutrition = nutritionEnabled();
+  const food = nutrition && days > 0 ? (await nutritionHistory(userId, profile, until, days)).summary : null;
 
   // Plan vs actual: what was scheduled, done and missed, and what changed.
   const swaps = sessions.reduce((n, s) => n + s.exercises.filter((e) => e.substitutesId).length, 0);
@@ -230,7 +233,7 @@ export async function buildReport(userId: string, profile: Profile, id: string) 
     run: { id: run.id, programName: run.programName, programId: run.programId, status: reportStatus(run, tz), start, plannedEnd, originalEnd: iso(run.originalEndDate), until, finishedAt: run.finishedAt, earlyDays: run.status === "EARLY" ? daysBetween(until, plannedEnd) : 0, weeks: Math.ceil((daysBetween(start, plannedEnd) + 1) / 7) },
     overview: { completed: a.completed, scheduled: a.scheduled, onSchedule: a.onSchedule, percent: a.percent, prs: prs.length, prExercises: prGroups.length },
     weeks: a.weeks.map((w) => ({ week: w.week, from: w.from, to: w.to, scheduled: w.total, done: w.done })),
-    strength, prGroups, weight, goalWeightKg: profile.goalWeightKg, food, perDay: a.perDay, missed, swaps, unfinished,
+    strength, prGroups, weight, goalWeightKg: profile.goalWeightKg, nutrition, food, perDay: a.perDay, missed, swaps, unfinished,
     sessions: sessions.map((s) => ({ id: s.id, name: s.name, date: s.date })),
   };
 }

@@ -16,13 +16,16 @@ const ITEMS = [
   { href: "/feedback", label: "Feedback", Icon: FeedbackIcon },
 ];
 
+/** Closed by default: Nutrition shows only when the server says this release has it (lib/server/release-scope.ts). */
+const itemsFor = (nutrition: boolean) => (nutrition ? ITEMS : ITEMS.filter((i) => i.href !== "/nutrition"));
+
 const isActive = (path: string, href: string) => path === href || path.startsWith(href + "/");
 /** The feedback page's own "from" rule: a plain app path (no query), or nothing. */
 const hrefFor = (href: string, path: string) =>
   href === "/feedback" && !isActive(path, "/feedback") && /^\/[A-Za-z0-9/_-]{0,119}$/.test(path) ? `/feedback?from=${path}` : href;
 
 /** Phones and tablets: a bar at the bottom, in reach of a thumb. Hidden on desktop, where the side bar takes over. */
-export function BottomNav() {
+export function BottomNav({ nutrition = false }: { nutrition?: boolean }) {
   const path = usePathname();
   return (
     <nav
@@ -30,7 +33,7 @@ export function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/85 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul className="mx-auto flex max-w-xl md:max-w-3xl">
-        {ITEMS.map(({ href, label, Icon }) => {
+        {itemsFor(nutrition).map(({ href, label, Icon }) => {
           const active = isActive(path, href);
           return (
             <li key={href} className="min-w-0 flex-1">
@@ -53,7 +56,7 @@ export function BottomNav() {
 }
 
 /** Desktop: a fixed side bar, so the content can use the width beside it. */
-export function SideNav() {
+export function SideNav({ nutrition = false }: { nutrition?: boolean }) {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface/70 px-3 py-6 backdrop-blur-xl lg:flex">
@@ -63,7 +66,7 @@ export function SideNav() {
         <span className="min-w-0 text-base font-semibold leading-tight tracking-tight">FitWorkout<wbr />FoodTracker</span>
       </Link>
       <ul className="space-y-1">
-        {ITEMS.map(({ href, label, Icon }) => {
+        {itemsFor(nutrition).map(({ href, label, Icon }) => {
           const active = isActive(path, href);
           return (
             <li key={href}>
@@ -80,7 +83,7 @@ export function SideNav() {
           );
         })}
       </ul>
-      <p className="mt-auto px-3 text-xs text-muted">Training, food and progress</p>
+      <p className="mt-auto px-3 text-xs text-muted">{nutrition ? "Training, food and progress" : "Training and progress"}</p>
     </nav>
   );
 }

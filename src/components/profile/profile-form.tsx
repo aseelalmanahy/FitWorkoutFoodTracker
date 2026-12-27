@@ -93,7 +93,7 @@ function StoredRow({ id, label, cleared, onToggle, children }: { id: StoredKey; 
   );
 }
 
-export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { initial: ProfileValues | null; submitLabel: string; redirectTo?: string; hideGoals?: boolean }) {
+export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals, nutrition = false }: { initial: ProfileValues | null; submitLabel: string; redirectTo?: string; hideGoals?: boolean; nutrition?: boolean }) {
   const router = useRouter();
   // Nothing is preselected for a new profile. A default here would save a value the person never chose.
   const [units, setUnits] = useState<UnitSystem | null>(initial?.unitSystem ?? null);
@@ -390,7 +390,7 @@ export function ProfileForm({ initial, submitLabel, redirectTo, hideGoals }: { i
         </section>
       )}
 
-      {initial ? (
+      {initial && nutrition ? (
         <a href="/nutrition/targets" className="inline-block text-sm font-semibold text-accent-ink">Set calorie and macro targets →</a>
       ) : null}
 

@@ -9,6 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 TAG="${1:?usage: deploy.sh <tag> [--no-pull]}"
+[ ! -e .fenced ] || { echo "REFUSED: this server is fenced ($(cat .fenced)); another one is live"; exit 4; }
 PULL=1; [ "${2:-}" = "--no-pull" ] && PULL=0
 [[ "$TAG" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] || { echo "REFUSED: tag must be letters, digits, . _ - (got '$TAG')"; exit 4; }
 for f in production.env single-server.env; do

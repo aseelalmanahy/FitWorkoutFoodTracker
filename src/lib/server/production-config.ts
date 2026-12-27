@@ -27,6 +27,8 @@ const PLACEHOLDER_KEY = /^(demo_key|stub|test|fake|changeme|example)/i;
 
 export const AI_SETTINGS = ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "LABEL_EXTRACTION_MODEL", "LABEL_EXTRACTION_EFFORT", "MEAL_IDENTIFICATION_MODEL", "MEAL_IDENTIFICATION_EFFORT"];
 const STUB_SETTINGS = ["FDC_BASE_URL", "OFF_BASE_URL", "LABEL_STUB_URL", "STUB_LOG_FILE", "MAIL_STUB_DIR"];
+/** Food/Nutrition's own settings. A real deployment is workout-only (release-scope.ts), so none has a use there. */
+export const NUTRITION_SETTINGS = ["FDC_API_KEY", "OFF_CONTACT", "OFF_USER_AGENT", "LABEL_OCR", "MEAL_RECOGNITION", "FOOD_RESOLVER_V2"];
 const TEST_SETTINGS = ["FOOD_RATE_LIMIT_MULTIPLIER", "SAFETY_DB_URL", "SAFETY_DB_CONFIRM", "SAFETY_OTHER_DB_URL", "GUARD_SNAPSHOT_SCOPE", "BASE_URL", "SHOTS_DIR", "SERVER_LOG_FILE", "EXPECT_UNCONFIGURED", "NODE_TEST_CONTEXT"];
 
 function parseDatabaseUrl(raw: string | undefined): URL | null {
@@ -234,6 +236,10 @@ export function productionConfigProblems(env: Env = process.env): ConfigProblem[
   for (const key of AI_SETTINGS) if (set(env, key)) add("ai-enabled", `${key} must not be set: paid AI isn't approved.`);
   for (const key of STUB_SETTINGS) if (set(env, key)) add("stub-provider", `${key} must not be set: it's for stub providers.`);
   for (const key of TEST_SETTINGS) if (set(env, key)) add("test-setting", `${key} must not be set: it's for automated tests.`);
+
+  // The release scope can only be the workout-only one. The review server is the full app, on this machine only.
+  if (set(env, "RELEASE_SCOPE") && env.RELEASE_SCOPE !== "workout-only") add("release-scope", "RELEASE_SCOPE can only be \"workout-only\".");
+  if (!review) for (const key of NUTRITION_SETTINGS) if (set(env, key)) add("nutrition-setting", `${key} must not be set: this release is workout-only.`);
 
   const hops = env.TRUST_PROXY_HOPS ?? "";
   // A review server has no proxy in front, and nobody but this machine reaches it.

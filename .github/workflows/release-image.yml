@@ -1,5 +1,5 @@
 # Publishes the two release images to GitHub's container registry, tagged with the commit, for deploy/deploy.sh:
-#   ghcr.io/<owner>/fitworkoutfoodtracker:<sha>          the app (with the on-device meal model)
+#   ghcr.io/<owner>/fitworkoutfoodtracker:<sha>          the app (workout-only, so without the meal model)
 #   ghcr.io/<owner>/fitworkoutfoodtracker-migrate:<sha>  the guarded migration step
 # Run by hand only (Actions -> Release image -> Run workflow), by the owner, once a commit is approved for staging or
 # production. The images carry no secret (G1 scans every layer), and their approved-migrations.json is the committed
@@ -43,7 +43,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push
         run: |
-          docker build --build-arg WITH_MEAL_MODEL=1 --target runner -t "${{ steps.n.outputs.repo }}:${{ steps.n.outputs.tag }}" .
+          docker build --target runner -t "${{ steps.n.outputs.repo }}:${{ steps.n.outputs.tag }}" .
           docker build --target migrate -t "${{ steps.n.outputs.repo }}-migrate:${{ steps.n.outputs.tag }}" .
           docker push "${{ steps.n.outputs.repo }}:${{ steps.n.outputs.tag }}"
           docker push "${{ steps.n.outputs.repo }}-migrate:${{ steps.n.outputs.tag }}"

@@ -208,6 +208,8 @@ const SUITES = {
   "plan-concurrency": () => withApp("plan-concurrency", {}, ({ url }) => runNode(nodeTest("plan-concurrency.test.cjs"), { BASE_URL: url }, 300_000)),
   // BH-1219: the screens the bug hunt changed, at a phone's and a desktop's size.
   "bug-hunt-e2e": () => withApp("bug-hunt-e2e", {}, ({ url }) => runNode([script("e2e-bug-hunt.cjs")], { BASE_URL: url }, 590_000)),
+  // The production release's scope, on a real build: no Food/Nutrition, and everything else as it was.
+  "workout-only": () => withApp("workout-only", { appEnv: { RELEASE_SCOPE: "workout-only" } }, ({ url }) => runNode(nodeTest("workout-only.test.cjs"), { BASE_URL: url }, 590_000)),
   "workout-sets": () => withApp("workout-sets", {}, ({ url }) => runNode(nodeTest("workout-sets.test.cjs"), { BASE_URL: url }, 300_000)),
   // CR-0036: one workout in progress per person, under real concurrent requests; and workouts that were left open.
   "workout-lifecycle": () => withApp("workout-lifecycle", {}, ({ url }) => runNode(nodeTest("workout-lifecycle.test.cjs"), { BASE_URL: url }, 300_000)),

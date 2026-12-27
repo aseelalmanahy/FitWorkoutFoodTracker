@@ -76,10 +76,6 @@ jobs:
           APP_DATABASE_URL=postgresql://fit_app:$APW@db:5432/fitworkoutfoodtracker_staging?sslmode=require&connection_limit=10
           MIGRATION_DATABASE_URL=postgresql://fit_migrator:$MIG@db:5432/fitworkoutfoodtracker_staging?sslmode=require
           REGISTRATION_ALLOWLIST=
-          FDC_API_KEY=
-          OFF_CONTACT=
-          LABEL_OCR=local
-          MEAL_RECOGNITION=local
           EOF
           chmod 600 single-server.env production.env
           { echo "SMOKE_PASSWORD=$SMOKE"; echo "FIT_APP_PASSWORD=$APW"; echo "FIT_MIGRATOR_PASSWORD=$MIG"; } >> "$GITHUB_ENV"
@@ -107,7 +103,7 @@ jobs:
             list.note = "CI RUNNER ONLY: recorded for the disposable staging rehearsal database. Not committed; not a production approval.";
             fs.writeFileSync(f, JSON.stringify(list, null, 2));
             console.log("disposable approval recorded on this runner for", Object.keys(reviewed).join(", "));'
-          docker build -q --build-arg WITH_MEAL_MODEL=1 --target runner -t "$APP_IMAGE_REPO:ci-a" .
+          docker build -q --target runner -t "$APP_IMAGE_REPO:ci-a" .
           docker build -q --target migrate -t "$APP_IMAGE_REPO-migrate:ci-a" .
           # A release that can't start, for the rollback check.
           printf 'FROM %s\nCMD ["node", "-e", "process.exit(1)"]\n' "$APP_IMAGE_REPO:ci-a" | docker build -q -t "$APP_IMAGE_REPO:ci-bad" -

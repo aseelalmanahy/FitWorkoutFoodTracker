@@ -3,7 +3,9 @@
 # needed, so this runs only when the owner brings it (from a password manager, onto the server for the drill only):
 #   ./restore.sh <backup.dump.age> <identity-file> <target-database>
 # The target must not exist yet, and must not be the live database: this never overwrites anything. To recover the
-# live service, restore into a new name, check it, then point APP_DATABASE_URL and MIGRATION_DATABASE_URL at it.
+# live service, restore into a new name, check it, then switch to it with cutover.sh.
+# Every sign-in session and emailed link in the backup is removed from the copy: one that was ended after the backup
+# (a sign-out, a password change) would otherwise work again. People sign in again with their passwords.
 # Monthly drill (G5): restore the latest backup into restore_check, compare, then drop it with:
 #   docker compose ... exec db dropdb -U postgres restore_check
 set -euo pipefail
@@ -33,10 +35,12 @@ ALTER DEFAULT PRIVILEGES FOR ROLE fit_migrator IN SCHEMA public GRANT SELECT, IN
 ALTER DEFAULT PRIVILEGES FOR ROLE fit_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO fit_app;
 SQL
 dc exec -T db pg_restore -U postgres --role=fit_migrator -d "$TARGET" --no-owner --no-privileges --exit-on-error < "$plain"
+psql_ -q -d "$TARGET" -c 'DELETE FROM "Session"' -c 'DELETE FROM "AccountToken"'
+sessions=$(psql_ -d "$TARGET" -c 'SELECT (SELECT count(*) FROM "Session") + (SELECT count(*) FROM "AccountToken")')
 tables=$(psql_ -d "$TARGET" -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")
 migrations=$(psql_ -d "$TARGET" -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')
 unvalidated=$(psql_ -d "$TARGET" -c "SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND contype = 'f' AND NOT convalidated")
 users=$(psql_ -d "$TARGET" -c 'SELECT count(*) FROM "User"')
-echo "restored into $TARGET: $tables tables, $migrations migrations, $users accounts, $unvalidated unvalidated foreign keys"
-[ "$unvalidated" = 0 ] && [ "$migrations" -gt 0 ] || { echo "RESTORE CHECK FAILED"; exit 1; }
+echo "restored into $TARGET: $tables tables, $migrations migrations, $users accounts, $unvalidated unvalidated foreign keys, $sessions sessions or links"
+[ "$unvalidated" = 0 ] && [ "$sessions" = 0 ] && [ "$migrations" -gt 0 ] || { echo "RESTORE CHECK FAILED"; exit 1; }
 echo "RESTORE VERIFIED"

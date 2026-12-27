@@ -1,3 +1,4 @@
+import { requireNutrition } from "@/lib/server/require-nutrition";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { LabelScanner } from "@/components/nutrition/label-scanner";
 import { labelProcessing } from "@/lib/server/labels/extractor";
@@ -17,6 +18,7 @@ export const metadata = { title: "Scan a label" };
 type Asked = { barcode?: string | string[]; correct?: string | string[]; date?: string | string[]; meal?: string | string[]; qty?: string | string[] };
 
 export default async function ScanLabelPage({ searchParams }: { searchParams: Promise<Asked> }) {
+  requireNutrition();
   const sp = await searchParams;
   // CR-0024: a new food for a barcode no provider knows (from "Create my own food" on the barcode scanner): the label
   // photo, then the same review and the same two saves as a correction, with the barcode, the day and the meal kept.

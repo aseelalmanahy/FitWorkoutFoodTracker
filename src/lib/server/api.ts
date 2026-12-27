@@ -8,6 +8,7 @@ import { prisma } from "./db";
 import { trustedProxyHops } from "./login-throttle";
 import { isAdmin } from "./admins";
 import { logServerError } from "./safe-log";
+import { isNutritionPath, nutritionEnabled } from "./release-scope";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public details?: unknown, public headers?: Record<string, string>) {
@@ -88,11 +89,18 @@ function handleError(err: unknown) {
   return jsonError(500, "Internal server error");
 }
 
+/**
+ * A workout-only release has no Food/Nutrition API. The answer is a plain 404, before the origin, sign-in or body is
+ * looked at. Every wrapper below asks, so a nutrition route added later is covered too.
+ */
+const notInThisRelease = (req: NextRequest) => !nutritionEnabled() && isNutritionPath(new URL(req.url).pathname);
+
 type Handler<P> = (req: NextRequest, ctx: { params: P; user: AuthUser }) => Promise<Response | unknown>;
 
 function authenticated<P>(handler: Handler<P>, gated: boolean): (req: NextRequest, ctx: Ctx<P>) => Promise<Response> {
   return async (req, ctx) => {
     try {
+      if (notInThisRelease(req)) return jsonError(404, "Not found");
       if (!checkOrigin(req)) return jsonError(403, "Invalid origin");
       const user = await getCurrentUser();
       if (!user) return jsonError(401, "Not authenticated");
@@ -130,6 +138,7 @@ export function accountRoute<P = Record<string, never>>(handler: Handler<P>) {
 export function adminRoute<P = Record<string, never>>(handler: Handler<P>) {
   return async (req: NextRequest, ctx: Ctx<P>): Promise<Response> => {
     try {
+      if (notInThisRelease(req)) return jsonError(404, "Not found");
       if (!checkOrigin(req)) return jsonError(403, "Invalid origin");
       const user = await getCurrentUser();
       if (!user || !isAdmin(user.id)) return jsonError(404, "Not found");
@@ -145,6 +154,7 @@ export function adminRoute<P = Record<string, never>>(handler: Handler<P>) {
 export function publicRoute(handler: (req: NextRequest) => Promise<Response | unknown>) {
   return async (req: NextRequest) => {
     try {
+      if (notInThisRelease(req)) return jsonError(404, "Not found");
       if (!checkOrigin(req)) return jsonError(403, "Invalid origin");
       const result = await handler(req);
       return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });

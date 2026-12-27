@@ -1,3 +1,4 @@
+import { requireNutrition } from "@/lib/server/require-nutrition";
 import { requireProfile } from "@/lib/server/profile";
 import { localToday } from "@/lib/server/nutrition/targets";
 import { addDays, isIsoDate, MEAL_TYPES, type MealType } from "@/lib/nutrition";
@@ -38,6 +39,7 @@ async function loadCorrectionRecord(raw: unknown): Promise<FoodDto | null> {
 }
 
 export default async function AddFoodPage({ searchParams }: { searchParams: Promise<Asked> }) {
+  requireNutrition();
   const { user, profile } = await requireProfile();
   const today = localToday(profile.timezone);
   const sp = await searchParams;

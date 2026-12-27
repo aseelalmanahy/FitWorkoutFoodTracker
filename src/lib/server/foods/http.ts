@@ -1,6 +1,7 @@
 import "server-only";
 import { ExternalFoodError, type ExternalSource } from "./types";
 import { acquire, parseRetryAfter, record, type ProviderOp } from "./guard";
+import { nutritionEnabled } from "../release-scope";
 
 /** Generic text for any provider configuration problem; the detail goes to server logs only. */
 export const PROVIDER_UNAVAILABLE = "This food database is currently unavailable. Try again later.";
@@ -112,6 +113,8 @@ export async function fetchJson(source: ExternalSource, url: string, init: Reque
 }
 
 async function fetchJsonWith(source: ExternalSource, url: string, init: RequestInit, signal: AbortSignal): Promise<unknown> {
+  // The one place that calls a food database. In a workout-only release nothing should get here; if something does, it stops.
+  if (!nutritionEnabled()) throw new ExternalFoodError(source, "not_configured", PROVIDER_UNAVAILABLE);
   let res: Response;
   try {
     res = await fetch(url, { ...init, signal, cache: "no-store" });

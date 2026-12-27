@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "FitWorkoutFoodTracker",
     short_name: "FitTracker",
-    description: "Plan and log your training and nutrition.",
+    description: "Plan, log and progress your training.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

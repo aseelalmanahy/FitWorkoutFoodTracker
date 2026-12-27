@@ -27,7 +27,7 @@ export const DRAFT_MARKER = "[TO CONFIRM";
 const gap = (what: string) => `${DRAFT_MARKER}: ${what}]`;
 
 export const NOTICE: Notice = {
-  version: "draft-2026-11-08",
+  version: "draft-2026-12-26",
   status: "draft",
   review: null,
   names: {
@@ -62,6 +62,7 @@ export const NOTICE: Notice = {
     {
       heading: "Who else receives data",
       paragraphs: [
+        "The first release is for workouts only. Its food features are off, so nothing is sent to a food database and no label, meal or package photo is read. The next three paragraphs describe those features for when they're on.",
         "When you search for a food, scan a barcode or open a food's details, the search text, barcode or food id goes to USDA FoodData Central or Open Food Facts. Your name and account details don't.",
         "If a package photo has no readable barcode, the words read from it are searched at USDA FoodData Central and Open Food Facts, the same way as if you'd typed them. The photo itself isn't sent to them. Nothing is added to your log until you choose a product and an amount, and nutrition values always come from the product record you choose, never from the photo.",
         "Label and meal photos go to Anthropic to be read, but only when the settings for that feature are present. A real deployment refuses to start with those settings today. Package photos and workout-plan images are never sent to a third party.",

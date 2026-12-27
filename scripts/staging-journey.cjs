@@ -1,7 +1,7 @@
 // The core user journey against a DEPLOYED instance (staging), through its public HTTPS address, as one synthetic
 // account (create it first with create-staging-account.cjs):
 //   STAGING_EMAIL=… STAGING_PASSWORD=… node scripts/staging-journey.cjs https://staging.example.com
-// Profile -> gym -> workout at the gym (exercise, set, finish) -> custom food -> food log -> day totals -> export.
+// Profile -> gym -> workout at the gym (exercise, set, finish) -> weigh-in -> no Food/Nutrition -> export.
 // It adds synthetic rows to that account and nothing else. Prints no password. Exit 0 only if every step passes.
 "use strict";
 const BASE = (process.argv[2] || "").replace(/\/$/, "");
@@ -42,16 +42,16 @@ const today = new Date().toISOString().slice(0, 10);
   step("a set is logged", set.status === 200, String(set.status));
   const fin = await call("PATCH", `/api/sessions/${sid}`, { finish: true });
   step("the workout is finished", fin.status === 200, String(fin.status));
-  const food = await call("POST", "/api/foods", { name: `Staging bar ${run}`, basisUnit: "G", servingLabel: "1 bar", servingAmount: 60, perServing: { kcal: 240, protein: 20, carbs: 24, fat: 8 } });
-  step("a custom food is created, per 100 g computed from the serving", food.status === 200 && food.body?.food?.per100?.kcal === 400, String(food.status));
-  const entry = await call("POST", "/api/nutrition/entries", { date: today, mealType: "SNACK", foodId: food.body.food.id, servingId: food.body.food.servings[0].id, quantity: 1 });
-  step("it is logged", entry.status === 200, String(entry.status));
-  const day = await call("GET", `/api/nutrition/day?date=${today}`);
-  const kcal = day.body?.totals?.kcal ?? day.body?.total?.kcal;
-  step("the day's total includes it", day.status === 200 && typeof kcal === "number" && kcal >= 240, `${day.status}, ${kcal} kcal`);
+  const weight = await call("PUT", "/api/weight", { date: today, weightKg: 75.5 });
+  step("a weigh-in is logged", weight.status === 200, String(weight.status));
+  // The release is workout-only: Food/Nutrition isn't there, signed in or not, and no page links to it.
+  const gone = await Promise.all([["POST", "/api/foods", {}], ["GET", "/api/foods/search?q=banana"], ["GET", `/api/nutrition/day?date=${today}`], ["GET", "/nutrition"], ["GET", "/nutrition/add"], ["GET", "/nutrition/targets"]].map((c) => call(...c)));
+  step("Food/Nutrition's pages and APIs are not found", gone.every((r) => r.status === 404), gone.map((r) => r.status).join(" "));
+  const pages = await Promise.all(["/dashboard", "/workouts", "/progress", "/progress/weight", "/profile", "/account"].map((p) => fetch(BASE + p, { headers: { cookie }, redirect: "manual" }).then(async (r) => ({ p, status: r.status, html: await r.text() }))));
+  step("the app's pages load, and none links to Food/Nutrition", pages.every((r) => r.status === 200 && !/href="\/nutrition/.test(r.html)), pages.map((r) => `${r.p} ${r.status}`).join(", "));
   const exp = await call("POST", "/api/account/export", { password });
   const doc = exp.body;
-  step("the export is complete: the gym, the workout at it, the food entry", exp.status === 200 && doc?.gyms?.some((g) => g.name === `Staging gym ${run}`) && doc?.workoutSessions?.some((w) => w.gymLocationId === gym.body.gym.id && w.exercises?.[0]?.sets?.length === 1) && doc?.foodEntries?.some((f) => f.foodName === `Staging bar ${run}`), String(exp.status));
+  step("the export is complete: the gym, the workout at it, the weigh-in, and the food sections even with food off", exp.status === 200 && doc?.gyms?.some((g) => g.name === `Staging gym ${run}`) && doc?.workoutSessions?.some((w) => w.gymLocationId === gym.body.gym.id && w.exercises?.[0]?.sets?.length === 1) && doc?.weightLog?.length >= 1 && Array.isArray(doc?.foodEntries) && Array.isArray(doc?.customFoods) && Array.isArray(doc?.nutritionTargets), String(exp.status));
   step("the export is never cached", /no-store/.test(exp.headers.get("cache-control") ?? ""));
   await call("POST", "/api/auth/logout");
   const after = await call("GET", "/api/sessions");

@@ -2,13 +2,13 @@
 // started. Needs Docker running, which is the owner's G1 approval (start Docker Desktop; base images are downloaded):
 //   node scripts/g1-image-check.cjs --approval=G1
 // Steps, each recorded with its result and timing in Desktop\FitWorkoutFoodTracker-backups\diagnostics\g1\<time>\:
-//   1. build the runner (with the meal model) and migrate targets
+//   1. build the runner (workout-only, so without the meal model) and migrate targets
 //   2. scan every layer: no env file, local account file, Git folder, evaluation photo or dump, and none of this
 //      machine's secret values (found by value, never printed)
 //   3. a throwaway PostgreSQL 18 container on a private network, with TLS (the preflight requires it off-host)
-//   4. the startup preflight refuses weak settings: a weak database password, and an http origin
+//   4. the startup preflight refuses weak settings: a weak database password, an http origin, and a food setting
 //   5. migrations with the migrate image; then the app, read-only, no capabilities, at Compose's memory limit, its heap pinned
-//   6. /api/health; sign-in; one label scan and one meal photo, read on-device
+//   6. /api/health; sign-in; one workout-plan photo, read on-device; Food/Nutrition not found
 //   7. memory (cgroup, current and peak) after each step; an export at MAX_EXPORT_ROWS while a second is refused, one over it (413)
 //   8. docker stop: a clean exit within its grace period
 // Nothing touches this machine's PostgreSQL service, its databases or its env files; every container, network and
@@ -79,7 +79,7 @@ async function sampleAnonWhile(work) {
   })();
   try { return { result: await work(), maxAnonMB: Math.round(max / 2 ** 20) }; } finally { done = true; await loop; }
 }
-const appEnv = (over = {}) => Object.entries({ NODE_ENV: "production", APP_ORIGIN: ORIGIN, DATABASE_URL: `postgresql://postgres:${DB_PW}@${DB}:5432/${DB_NAME}?sslmode=require`, TRUST_PROXY_HOPS: "1", LABEL_OCR: "local", MEAL_RECOGNITION: "local", ...over }).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
+const appEnv = (over = {}) => Object.entries({ NODE_ENV: "production", APP_ORIGIN: ORIGIN, DATABASE_URL: `postgresql://postgres:${DB_PW}@${DB}:5432/${DB_NAME}?sslmode=require`, TRUST_PROXY_HOPS: "1", RELEASE_SCOPE: "workout-only", ...over }).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
 // The app's memory limit comes from Compose (the app service's mem_limit, the first one in the file), so G1 always
 // checks what would be deployed.
 const APP_MEMORY_MB = Number(fs.readFileSync(path.join(ROOT, "deploy", "compose.production.yml"), "utf8").match(/^\s+mem_limit:\s*(\d+)m\s*$/m)[1]);
@@ -100,7 +100,7 @@ async function waitHealthy(name, seconds) {
 (async () => {
   try {
     // 1. Build.
-    const [, buildS] = timed(() => must(docker(["build", "--build-arg", "WITH_MEAL_MODEL=1", "--target", "runner", "-t", IMAGE, "."], { cwd: ROOT }), "build (runner)"));
+    const [, buildS] = timed(() => must(docker(["build", "--target", "runner", "-t", IMAGE, "."], { cwd: ROOT }), "build (runner)"));
     must(docker(["build", "--target", "migrate", "-t", MIGRATE, "."], { cwd: ROOT }), "build (migrate)");
     const size = Math.round(Number(docker(["image", "inspect", "-f", "{{.Size}}", IMAGE]).stdout.trim()) / 2 ** 20);
     record("1. production image builds", true, { note: `${IMAGE}, ${size} MB, ${buildS} s` });
@@ -146,7 +146,7 @@ async function waitHealthy(name, seconds) {
     record("3. throwaway database with TLS", psql("SHOW ssl") === "on\n" || psql("SHOW ssl").trim() === "on");
 
     // 4. The preflight refuses weak settings.
-    for (const [label, over] of [["a weak database password", { DATABASE_URL: `postgresql://postgres:password@${DB}:5432/${DB_NAME}?sslmode=require` }], ["an http origin", { APP_ORIGIN: "http://g1.example.invalid" }]]) {
+    for (const [label, over] of [["a weak database password", { DATABASE_URL: `postgresql://postgres:password@${DB}:5432/${DB_NAME}?sslmode=require` }], ["an http origin", { APP_ORIGIN: "http://g1.example.invalid" }], ["a food setting", { FDC_API_KEY: "a-real-looking-key" }]]) {
       const name = `${RUN}-refuse`;
       docker(["run", "-d", "--name", name, "--network", NET, ...HARDENED, ...appEnv(over), IMAGE]);
       let state = "";
@@ -191,18 +191,17 @@ async function waitHealthy(name, seconds) {
     for (const c of login.headers.getSetCookie()) if (c.startsWith("fit_session=")) cookie = c.split(";")[0];
     record("6b. sign-in", login.status === 200 && Boolean(cookie), { note: String(login.status) });
     const sharp = require("sharp");
-    const lines = ["Nutrition Facts", "Serving size 1 bar (40g)", "Calories 190", "Total Fat 7g", "Total Carbohydrate 26g", "Protein 6g"];
-    const label = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="760" height="${60 + lines.length * 44}"><rect width="100%" height="100%" fill="#fff"/>${lines.map((l, i) => `<text x="24" y="${56 + i * 44}" font-family="Arial" font-size="30">${l}</text>`).join("")}</svg>`)).png().toBuffer();
-    const mealImg = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#d9a441" } }).jpeg().toBuffer();
-    for (const [step, route, body, type] of [["6c. label scan, on-device", "/api/nutrition/label-scans", label, "image/png"], ["6d. meal photo, on-device", "/api/nutrition/meal-identifications", mealImg, "image/jpeg"]]) {
-      const t0 = Date.now();
-      const r = await fetch(`${BASE}${route}`, { method: "POST", headers: { ...headers(cookie), "Content-Type": type }, body });
-      const json = await r.json().catch(() => ({}));
-      record(step, r.status === 200 && json.processing === "server", { note: `${r.status}, ${Date.now() - t0} ms, processing ${json.processing}`, memory: memory() });
-    }
+    const lines = ["Day 1 Push", "Bench Press 3 x 8", "Overhead Press 3 x 10", "Lateral Raise 3 x 12"];
+    const plan = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${60 + lines.length * 70}"><rect width="100%" height="100%" fill="#fff"/>${lines.map((l, i) => `<text x="30" y="${70 + i * 70}" font-family="Arial" font-size="40">${l}</text>`).join("")}</svg>`)).png().toBuffer();
+    const t6 = Date.now();
+    const read = await fetch(`${BASE}/api/workouts/import/ocr`, { method: "POST", headers: { ...headers(cookie), "Content-Type": "image/png" }, body: plan });
+    const readBody = await read.json().catch(() => ({}));
+    record("6c. a workout plan's photo, read on-device", read.status === 200 && /Bench Press/.test(readBody.text ?? ""), { note: `${read.status}, ${Date.now() - t6} ms`, memory: memory() });
+    const gone = await Promise.all(["/nutrition", "/nutrition/add", "/api/foods/recent", "/api/foods/search?q=banana", "/api/nutrition/day"].map((p) => fetch(`${BASE}${p}`, { headers: headers(cookie), redirect: "manual" }).then((r) => r.status)));
+    record("6d. Food/Nutrition isn't in this release: pages and APIs are not found", gone.every((c) => c === 404), { note: gone.join(" ") });
 
     // 7. The worst case the export allows: an account at the row limit exporting while a second is refused
-    //    after the meal model is loaded, within the container's memory and without crashing the process (S-13). Then
+    //    after the text reader is loaded, within the container's memory and without crashing the process (S-13). Then
     //    an account just over the limit is refused with 413, rather than loaded.
     const maxRows = Number(fs.readFileSync(path.join(ROOT, "src", "lib", "server", "account", "export.ts"), "utf8").match(/MAX_EXPORT_ROWS = ([\d_]+)/)[1].replace(/_/g, ""));
     const seed = (userId, n) => psql(`INSERT INTO "FoodEntry" (id, "userId", date, "mealType", "foodName", "basisUnit", "kcalPer100", "proteinPer100", "servingLabel", "servingAmount", quantity, kcal, protein, "updatedAt")

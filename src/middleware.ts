@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { HSTS_VALUE, contentSecurityPolicy, isHttpsProduction } from "@/lib/security-headers";
+import { isNutritionPath, nutritionEnabled } from "@/lib/server/release-scope";
 
 const SIGNED_IN_ONLY = ["/dashboard", "/workouts", "/nutrition", "/progress", "/profile", "/onboarding", "/account-restricted", "/account", "/feedback", "/admin"];
 const signedInOnly = (path: string) => SIGNED_IN_ONLY.some((p) => path === p || path.startsWith(`${p}/`));
@@ -15,7 +16,13 @@ export function middleware(req: NextRequest) {
   const policy = contentSecurityPolicy(nonce, { development: process.env.NODE_ENV === "development", https });
 
   let response: NextResponse;
-  if (signedInOnly(req.nextUrl.pathname) && !req.cookies.has("fit_session")) {
+  if (isNutritionPath(req.nextUrl.pathname) && !nutritionEnabled(process.env)) {
+    // A workout-only release has no Food/Nutrition pages: the ordinary "not found" page, signed in or not.
+    const headers = new Headers(req.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("content-security-policy", policy);
+    response = NextResponse.rewrite(new URL("/not-in-this-release", req.nextUrl), { status: 404, request: { headers } });
+  } else if (signedInOnly(req.nextUrl.pathname) && !req.cookies.has("fit_session")) {
     // On the configured public address. req.nextUrl carries the server's own listening address (localhost:<port>);
     // behind an HTTPS proxy (Tailscale Serve, a load balancer) that leaked out as https://localhost:<port>/login, which
     // a phone can't open (found on the phone preview, 2026-11-10). APP_ORIGIN is configuration, never a request header.

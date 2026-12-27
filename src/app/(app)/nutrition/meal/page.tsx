@@ -1,3 +1,4 @@
+import { requireNutrition } from "@/lib/server/require-nutrition";
 import { requireProfile } from "@/lib/server/profile";
 import { localToday } from "@/lib/server/nutrition/targets";
 import { addDays, isIsoDate, MEAL_TYPES, relativeDayLabel, type MealType } from "@/lib/nutrition";
@@ -10,6 +11,7 @@ export const metadata = { title: "Identify a meal" };
 
 /** `date` and `meal`: the day and meal it was opened for from Add food. Without them, today, and the meal is asked. */
 export default async function MealPhotoPage({ searchParams }: { searchParams: Promise<{ date?: string | string[]; meal?: string | string[] }> }) {
+  requireNutrition();
   const { profile } = await requireProfile();
   const today = localToday(profile.timezone);
   const sp = await searchParams;

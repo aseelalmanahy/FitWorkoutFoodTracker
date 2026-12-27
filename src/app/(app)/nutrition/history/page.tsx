@@ -1,3 +1,4 @@
+import { requireNutrition } from "@/lib/server/require-nutrition";
 import Link from "next/link";
 import { requireProfile } from "@/lib/server/profile";
 import { history } from "@/lib/server/nutrition/entries";
@@ -18,6 +19,7 @@ const fmtDay = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFo
  * chart follow the chosen period; the trend stays an 8-week chart, labelled with the weeks it covers.
  */
 export default async function NutritionHistoryPage({ searchParams }: { searchParams: Promise<{ week?: string; from?: string; to?: string }> }) {
+  requireNutrition();
   const { user, profile } = await requireProfile();
   const today = localToday(profile.timezone);
   const { period, error } = resolvePeriod(await searchParams, today);

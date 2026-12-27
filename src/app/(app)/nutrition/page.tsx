@@ -1,3 +1,4 @@
+import { requireNutrition } from "@/lib/server/require-nutrition";
 import Link from "next/link";
 import { requireProfile } from "@/lib/server/profile";
 import { daySummary } from "@/lib/server/nutrition/entries";
@@ -24,6 +25,7 @@ function CalorieRing({ fraction, over }: { fraction: number; over: boolean }) {
 }
 
 export default async function NutritionPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  requireNutrition();
   const { user, profile } = await requireProfile();
   const today = localToday(profile.timezone);
   const raw = (await searchParams).date;

@@ -1,3 +1,4 @@
+import { requireNutrition } from "@/lib/server/require-nutrition";
 import { requireProfile } from "@/lib/server/profile";
 import { getTargets, localToday } from "@/lib/server/nutrition/targets";
 import { fmtKcal, fmtMacroTarget, targetForDate } from "@/lib/nutrition";
@@ -12,6 +13,7 @@ import { Page } from "@/components/page";
 export const metadata = { title: "Nutrition targets" };
 
 export default async function TargetsPage() {
+  requireNutrition();
   const { user, profile } = await requireProfile();
   const targets = await getTargets(user.id);
   const today = localToday(profile.timezone);

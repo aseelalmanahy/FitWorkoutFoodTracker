@@ -30,7 +30,7 @@ describe("a valid production configuration", () => {
     expect(productionConfigProblems(VALID)).toEqual([]);
   });
   it("may set the optional settings it's meant to", () => {
-    expect(ids(fake({ REGISTRATION_ALLOWLIST: "a@example.invalid, B@example.invalid", FDC_API_KEY: "a-real-looking-key", OFF_CONTACT: "x" }))).toEqual([]);
+    expect(ids(fake({ REGISTRATION_ALLOWLIST: "a@example.invalid, B@example.invalid", RELEASE_SCOPE: "workout-only" }))).toEqual([]);
   });
   it("treats an empty AI setting as unset", () => {
     expect(ids(fake({ ANTHROPIC_API_KEY: "", LABEL_EXTRACTION_MODEL: "" }))).toEqual([]);
@@ -78,7 +78,13 @@ describe("each condition refuses alone", () => {
     ["allowlist-invalid", { REGISTRATION_ALLOWLIST: "*" }, "wildcard"],
     ["allowlist-invalid", { REGISTRATION_ALLOWLIST: "@example.invalid" }, "whole domain"],
     ["allowlist-invalid", { REGISTRATION_ALLOWLIST: "a@example.invalid, nope" }, "not an address"],
-    ["placeholder-key", { FDC_API_KEY: "DEMO_KEY" }, "demo key"],
+    ["nutrition-setting", { FDC_API_KEY: "a-real-looking-key" }, "USDA key"],
+    ["nutrition-setting", { OFF_CONTACT: "x" }, "Open Food Facts contact"],
+    ["nutrition-setting", { OFF_USER_AGENT: "x" }, "Open Food Facts agent"],
+    ["nutrition-setting", { LABEL_OCR: "local" }, "label reader"],
+    ["nutrition-setting", { MEAL_RECOGNITION: "local" }, "meal reader"],
+    ["nutrition-setting", { FOOD_RESOLVER_V2: "1" }, "food resolver"],
+    ["release-scope", { RELEASE_SCOPE: "full" }, "a wider release"],
     ["tls-disabled", { NODE_TLS_REJECT_UNAUTHORIZED: "0" }, "certificate checks off"],
     ["debugger", { NODE_OPTIONS: "--inspect=0.0.0.0:9229" }, "debugger"],
   ])("%s: %j (%s)", (id, over, _label) => {

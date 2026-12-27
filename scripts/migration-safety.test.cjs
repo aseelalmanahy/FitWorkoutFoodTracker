@@ -169,3 +169,24 @@ test("the active-program migration (UI-06) only adds one nullable, unique column
   assert.match(sql, /CREATE UNIQUE INDEX "Profile_activeProgramId_key"/);
   assert.match(sql, /"Profile_activeProgramId_fkey"[^;]+REFERENCES "WorkoutProgram"\("id"\) ON DELETE SET NULL/);
 });
+
+test("the disposable rehearsal's approvals need BH-O1, cover exactly the pending six, and never touch the registry", () => {
+  const { REVIEWED, disposableApprovals } = require("./rehearsal-approvals.cjs");
+  const { sha256 } = require("./lib/approved-migrations.cjs");
+  const registry = path.join(ROOT, "prisma", "approved-migrations.json");
+  const before = fs.readFileSync(registry, "utf8");
+  assert.deepEqual(Object.keys(REVIEWED), PENDING);
+  for (const [d, h] of Object.entries(REVIEWED)) assert.equal(sha256(path.join(MIGRATIONS, d, "migration.sql")), h, `${d} is the reviewed file`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fit-bho1-"));
+  try {
+    const out = path.join(dir, "list.json");
+    const run = (...args) => spawnSync(process.execPath, [path.join(__dirname, "rehearsal-approvals.cjs"), ...args], { encoding: "utf8" });
+    assert.equal(run(`--out=${out}`).status, 4, "no authorization");
+    assert.equal(run("--authorization=yes", `--out=${out}`).status, 4, "another word isn't it");
+    assert.equal(run("--authorization=BH-O1", `--out=${registry}`).status, 4, "never into the repository");
+    assert.equal(run("--authorization=BH-O1", `--out=${path.join(ROOT, "prisma", "x.json")}`).status, 4);
+    assert.ok(!fs.existsSync(out) && !fs.existsSync(path.join(ROOT, "prisma", "x.json")));
+    assert.equal(fs.readFileSync(registry, "utf8"), before, "the registry is unchanged");
+    assert.deepEqual(disposableApprovals().approved, fs.readdirSync(MIGRATIONS).filter((d) => /^\d{14}_/.test(d)).sort(), "with it, all 14, in order");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

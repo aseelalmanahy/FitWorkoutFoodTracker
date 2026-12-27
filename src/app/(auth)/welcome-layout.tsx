@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BrandMark, WelcomeArt } from "@/components/brand";
+import { nutritionEnabled } from "@/lib/server/release-scope";
 
 const AREAS = [
   { title: "Training", body: "Plans and sets" },
@@ -12,6 +13,8 @@ const AREAS = [
  * a compact branded header above it. Decorative only: nothing here changes how signing in works.
  */
 export function WelcomeLayout({ children }: { children: ReactNode }) {
+  const nutrition = nutritionEnabled();
+  const areas = nutrition ? AREAS : AREAS.filter((a) => a.title !== "Nutrition");
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <aside className="relative hidden overflow-hidden bg-hero text-hero-fg lg:flex lg:min-h-dvh lg:flex-col lg:p-12 xl:p-16" aria-label="About FitWorkoutFoodTracker">
@@ -20,9 +23,9 @@ export function WelcomeLayout({ children }: { children: ReactNode }) {
           <span className="text-xl font-semibold tracking-tight">FitWorkoutFoodTracker</span>
         </div>
         <div className="flex max-w-md flex-1 flex-col justify-center py-10">
-          <h2 className="text-[40px] font-semibold leading-[1.1] tracking-tight">Training, food and progress, in one calm place.</h2>
+          <h2 className="text-[40px] font-semibold leading-[1.1] tracking-tight">{nutrition ? "Training, food and progress, in one calm place." : "Training and progress, in one calm place."}</h2>
           <ul className="mt-10 space-y-5">
-            {AREAS.map((a) => (
+            {areas.map((a) => (
               <li key={a.title} className="flex gap-4">
                 <span className="mt-2 h-1.5 w-6 shrink-0 rounded-full bg-hero-accent" aria-hidden />
                 <span>
@@ -44,7 +47,7 @@ export function WelcomeLayout({ children }: { children: ReactNode }) {
             <BrandMark className="h-10 w-10" />
             <div>
               <p className="font-semibold leading-tight tracking-tight">FitWorkout<wbr />FoodTracker</p>
-              <p className="text-xs text-muted">Training, food and progress</p>
+              <p className="text-xs text-muted">{nutrition ? "Training, food and progress" : "Training and progress"}</p>
             </div>
           </div>
           {children}

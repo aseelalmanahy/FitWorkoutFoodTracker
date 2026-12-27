@@ -123,15 +123,17 @@ export default async function ProgramReportPage({ params }: { params: Promise<{ 
 
         {r.prGroups.length > 0 && <PrHelp className="no-print mt-2" />}
 
-        <h2 className="mt-6 text-lg font-bold">Weight &amp; nutrition</h2>
+        <h2 className="mt-6 text-lg font-bold">{r.nutrition ? "Weight & nutrition" : "Weight"}</h2>
         <Card className="mt-2 divide-y divide-line text-sm" data-testid="report-body">
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Weight trend</span><span className="text-right" data-testid="weight-line">{r.weight ? (r.weight.changeKg != null ? `${kg(r.weight.firstKg).toFixed(1)} → ${kg(r.weight.lastKg).toFixed(1)} ${mu} · ${r.weight.weighIns} weigh-ins` : `${kg(r.weight.firstKg).toFixed(1)} ${mu} · 1 weigh-in`) : "No weigh-ins logged"}</span></div>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Goal weight</span><span className="text-right" data-testid="goal-line">{r.goalWeightKg != null ? `${kg(r.goalWeightKg).toFixed(1)} ${mu}${fromGoal === null ? "" : fromGoal === 0 ? " · level with it" : ` · ${Math.abs(fromGoal).toFixed(1)} ${mu} ${fromGoal > 0 ? "above" : "below"}`}` : "Not set"}</span></div>
+          {r.nutrition && <>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Food logged</span><span className="text-right" data-testid="food-line">{r.food ? `${r.food.daysLogged} of ${r.food.days} days` : "—"}</span></div>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Average calories</span><span className="text-right" data-testid="kcal-line">{r.food?.avg?.kcal != null ? `${fmtKcal(r.food.avg.kcal)}${partialKcal ? "*" : ""} kcal on logged days${r.food.avgTargetKcal ? ` · target ${fmtKcal(r.food.avgTargetKcal)}` : ""}` : r.food?.daysLogged ? "Not reported by the foods logged" : "Not logged"}</span></div>
           <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-muted">Protein on target</span><span className="text-right">{r.food && r.food.proteinDaysWithTarget > 0 ? `${r.food.proteinOnTargetDays} of ${r.food.proteinDaysWithTarget} days with a target` : "No protein target or data"}</span></div>
+          </>}
         </Card>
-        <p className="mt-1 text-xs text-muted">Averages of logged days.{partialKcal && " * Some foods don't report calories, so it may be higher."}</p>
+        {r.nutrition && <p className="mt-1 text-xs text-muted">Averages of logged days.{partialKcal && " * Some foods don't report calories, so it may be higher."}</p>}
 
         <h2 className="mt-6 text-lg font-bold">Plan vs what happened</h2>
         <Card className="mt-2 overflow-hidden" data-testid="plan-vs-actual">

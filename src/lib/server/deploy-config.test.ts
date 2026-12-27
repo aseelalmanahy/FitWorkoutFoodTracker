@@ -1,9 +1,9 @@
 // The deployment templates, read as text. They've never been run, so this checks only what's written in them.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { HSTS_VALUE } from "@/lib/security-headers";
-import { productionConfigProblems } from "./production-config";
+import { NUTRITION_SETTINGS, productionConfigProblems } from "./production-config";
 
 const ROOT = path.resolve(__dirname, "../../..");
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
@@ -72,7 +72,10 @@ describe("Compose", () => {
     expect(compose.slice(compose.indexOf("\n  app:\n"), compose.indexOf("\n  proxy:\n"))).not.toContain("MIGRATION_DATABASE_URL");
   });
   it("sets nothing the preflight refuses", () => {
-    for (const key of ["EXPOSE_DB_IDENTITY", "ANTHROPIC", "LABEL_EXTRACTION", "MEAL_IDENTIFICATION", "FDC_BASE_URL", "OFF_BASE_URL", "FIT_LOCAL_TEST_SERVER", "FIT_TEST_OPEN_REGISTRATION", "FOOD_RATE_LIMIT_MULTIPLIER"]) expect(compose, key).not.toContain(key);
+    for (const key of ["EXPOSE_DB_IDENTITY", "ANTHROPIC", "LABEL_EXTRACTION", "MEAL_IDENTIFICATION", "FDC_BASE_URL", "OFF_BASE_URL", "FIT_LOCAL_TEST_SERVER", "FIT_TEST_OPEN_REGISTRATION", "FOOD_RATE_LIMIT_MULTIPLIER", ...NUTRITION_SETTINGS]) expect(compose, key).not.toContain(key);
+  });
+  it("is the workout-only release, fixed in the file and not taken from the env file", () => {
+    expect(compose).toMatch(/^      RELEASE_SCOPE: workout-only$/m);
   });
 });
 
@@ -102,7 +105,7 @@ describe("the environment template", () => {
       expect(value).toContain("CHANGE_ME@CHANGE_ME.example.invalid");
       expect(value).toContain("sslmode=require");
     }
-    expect(entries.FDC_API_KEY).toBe("");
+    expect(entries.FDC_API_KEY).toBeUndefined(); // workout-only: not offered at all
     expect(entries.REGISTRATION_ALLOWLIST).toBe("");
   });
   it("is the only environment file Git will track here", () => {
@@ -116,7 +119,7 @@ describe("the environment template", () => {
     const offered = [...raw.matchAll(/^#?\s*([A-Z][A-Z_]+)=/gm)].map((m) => m[1]);
     const forCompose = new Set(["APP_IMAGE_TAG", "APP_DOMAIN", "MIGRATION_DATABASE_URL", "APP_DATABASE_URL"]);
     const missing = offered.filter((k) => !forCompose.has(k) && !new RegExp(`\\$\\{${k}[:}]`).test(app));
-    expect(offered).toEqual(expect.arrayContaining(["MAIL_PROVIDER", "RESEND_API_KEY", "MAIL_FROM", "LABEL_OCR", "MEAL_RECOGNITION"]));
+    expect(offered).toEqual(expect.arrayContaining(["MAIL_PROVIDER", "RESEND_API_KEY", "MAIL_FROM", "ADMIN_USER_IDS"]));
     expect(missing).toEqual([]);
     expect(app).toMatch(/DATABASE_URL: \$\{APP_DATABASE_URL:\?/);
   });
@@ -131,5 +134,38 @@ describe("the design documents don't claim what isn't true", () => {
     expect(doc).toMatch(/a design only\. Nothing here is operational/);
     expect(doc).toMatch(/a restore can bring deleted accounts back/);
     expect(doc).toMatch(/No retention period here is legally approved/);
+  });
+});
+
+describe("the GitHub workflows: a push can only run the checks", () => {
+  const dir = path.join(process.cwd(), ".github", "workflows");
+  const flows = readdirSync(dir).map((f) => ({ f, text: read(`.github/workflows/${f}`).replace(/\r\n/g, "\n").replace(/^\s*#.*$/gm, "") }));
+  const triggers = (text: string) => [...(text.match(/^on:\n((?: {2}.*\n|\n)+)/m)?.[1] ?? "").matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort();
+  it("only CI starts by itself; everything that migrates or publishes is started by hand", () => {
+    expect(Object.fromEntries(flows.map((w) => [w.f, triggers(w.text)]))).toEqual({
+      "ci.yml": ["pull_request", "push"],
+      "g1-linux.yml": ["workflow_dispatch"],
+      "release-image.yml": ["workflow_dispatch"],
+      "staging-rehearsal.yml": ["workflow_dispatch"],
+    });
+  });
+  it("CI can't write, publish, migrate, or read a secret", () => {
+    const ci = flows.find((w) => w.f === "ci.yml")!.text;
+    expect(ci).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    expect(ci).not.toMatch(/secrets\.|docker (push|login|build)|migrate deploy|migrate-approved\.cjs|deploy\.sh|environment:|write/);
+  });
+  it("only the release workflow can publish, from main alone, behind its protected environment", () => {
+    for (const w of flows) if (w.f !== "release-image.yml") expect(w.text, w.f).not.toMatch(/: write|docker push|secrets\./);
+    const release = flows.find((w) => w.f === "release-image.yml")!.text;
+    expect(release).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
+    expect(release).toMatch(/^ {4}environment: production-release$/m);
+    expect(release).not.toMatch(/migrate deploy|deploy\.sh .*--/);
+    expect(flows.find((w) => w.f === "staging-rehearsal.yml")!.text).toMatch(/^ {4}environment: staging-rehearsal$/m);
+  });
+  it("every action is pinned to a commit, and none keeps its credentials", () => {
+    for (const w of flows) {
+      for (const [, ref] of w.text.matchAll(/uses: (\S+)/g)) expect(ref, w.f).toMatch(/@[0-9a-f]{40}$/);
+      expect(w.text.match(/actions\/checkout@/g)?.length ?? 0, w.f).toBe(w.text.match(/persist-credentials: false/g)?.length ?? 0);
+    }
   });
 });

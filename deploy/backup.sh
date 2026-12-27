@@ -9,6 +9,8 @@
 # Prints sizes and counts, never data. Exit non-zero on any failure (the timer's failure is the alert, G6).
 set -euo pipefail
 cd "$(dirname "$0")"
+# A fenced server (cutover.sh --fence) has been replaced: its old data must never become the newest backup.
+[ ! -e .fenced ] || { echo "REFUSED: this server is fenced ($(cat .fenced)); another one is live"; exit 4; }
 set -a; . ./single-server.env; set +a
 : "${BACKUP_AGE_RECIPIENT:?}" "${POSTGRES_DB:?}"
 [[ "$BACKUP_AGE_RECIPIENT" == age1* ]] && [[ "$BACKUP_AGE_RECIPIENT" != *CHANGE_ME* ]] || { echo "REFUSED: BACKUP_AGE_RECIPIENT must be an age public key"; exit 4; }
@@ -30,8 +32,10 @@ if [ -n "${BACKUP_RCLONE_REMOTE:-}" ]; then
   # Upload only. The server never deletes offsite copies, so a compromised server can't erase the backups: offsite
   # retention is the bucket's own lifecycle rule (expire after BACKUP_RETENTION_DAYS), with object lock if available.
   rclone copy "$out" "$BACKUP_RCLONE_REMOTE" --immutable
+  # Read back what the destination holds, and compare it with the local file, before calling it copied.
+  rclone check "$DIR" "$BACKUP_RCLONE_REMOTE" --one-way --include "/$(basename "$out")" 2> /dev/null || { echo "FAILED: the offsite copy doesn't match"; exit 1; }
   touch "$DIR/.offsite-copied" # monitor.sh reads its age
-  echo "offsite: copied to $BACKUP_RCLONE_REMOTE (retention is the bucket's lifecycle rule)"
+  echo "offsite: copied and checked at $BACKUP_RCLONE_REMOTE (retention is the bucket's lifecycle rule)"
 fi
 find "$DIR" -maxdepth 1 -name "$POSTGRES_DB-*.dump.age" -mtime +"$DAYS" -delete
 echo "local: $(find "$DIR" -maxdepth 1 -name "$POSTGRES_DB-*.dump.age" | wc -l) backups kept"
