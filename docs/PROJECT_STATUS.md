@@ -10,7 +10,8 @@
 - **GitHub:** both environments need the owner's approval and accept only `main`; `main` refuses force pushes and deletion; secret scanning and push protection are on.
 - **Migrations:** all 14 ran through the real scripts on throwaway databases on this PC only (BH-O1; how it was authorized is in DECISION_REGISTER, PROD-2).
 - **Recovery rehearsed** on the real schema, 44 of 44: total loss, restore on a new machine, cutover, fencing. It was on this PC, not on a real server.
-- **Pushed 2026-12-27:** `f9be2cd` is on GitHub `main`. Its first CI run ([52068880440](https://github.com/aseelalmanahy/FitWorkoutFoodTracker/actions/runs/52068880440)) **failed** on one unit test, which showed a real defect in reading plan images (CI-B1 in [BUG_TRACKER.md](BUG_TRACKER.md)). The fix is the commit that adds this line; it needs its own green CI run.
+- **Pushed 2026-12-27:** `f9be2cd` is on GitHub `main`. Its first CI run ([52068880440](https://github.com/aseelalmanahy/FitWorkoutFoodTracker/actions/runs/52068880440)) **failed** on one unit test, which showed a real defect in reading plan images (CI-B1 in [BUG_TRACKER.md](BUG_TRACKER.md)). The fix, `0e0913c`, passed CI ([52072657072](https://github.com/aseelalmanahy/FitWorkoutFoodTracker/actions/runs/52072657072)).
+- **2026-12-31:** the owner expects Nutrition off in the copies they look at too, so localhost:3400 and the phone preview are started with `RELEASE_SCOPE=workout-only`. The error page this showed is fixed (WO-B1 in [BUG_TRACKER.md](BUG_TRACKER.md)).
 - **Integration:** the owner authorized merging and pushing `main`, code only (PROD-D10). Hosting, a domain and production migrations are a separate, later phase.
 - The six migrations are still **not approved for production**. Nothing is deployed. Owner acceptance: PENDING.
 

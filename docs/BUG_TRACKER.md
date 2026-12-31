@@ -1010,3 +1010,11 @@ None was reported by a person. FIXED / PENDING OWNER REVIEW.
 | CI-B1 | Plan images: "225 lbs" is often recognized as "225 Ibs" (capital I), so the printed weight was dropped. When every reading of the image had it wrong, nothing said so | Medium | Fixed (`workout-import/parse.ts`, image text only), with tests |
 
 Windows didn't show it: with real Arial, all three readings misread it alike, and the test didn't check the weight. CI's font made the readings disagree, and the test failed. The test is kept and now checks the weights too. FIXED / PENDING OWNER REVIEW.
+
+## Found on the phone preview (2026-12-31)
+
+| ID | Defect | Severity | State |
+|---|---|---|---|
+| WO-B1 | With Nutrition off, opening a Nutrition address through HTTPS on this PC's own servers (127.0.0.1 behind Tailscale) gave "Internal Server Error" instead of "page not found" | Low | Fixed (`middleware.ts`), with tests |
+
+No food data was shown, and nothing in the workout-only app links there. The production image listens on 0.0.0.0 and wasn't affected: its G1 check asks as HTTPS and got 404. The workout-only suite now asks that way too. FIXED / PENDING OWNER REVIEW.

@@ -21,7 +21,11 @@ export function middleware(req: NextRequest) {
     const headers = new Headers(req.headers);
     headers.set("x-nonce", nonce);
     headers.set("content-security-policy", policy);
-    response = NextResponse.rewrite(new URL("/not-in-this-release", req.nextUrl), { status: 404, request: { headers } });
+    const page = new URL("/not-in-this-release", req.nextUrl);
+    // A server listening on 127.0.0.1 is "localhost" here, so Next.js takes this for another site and requests it. Behind
+    // an HTTPS proxy the address says https, which this server doesn't speak itself: a 500 instead of the page.
+    if (page.hostname === "localhost") page.protocol = "http:";
+    response = NextResponse.rewrite(page, { status: 404, request: { headers } });
   } else if (signedInOnly(req.nextUrl.pathname) && !req.cookies.has("fit_session")) {
     // On the configured public address. req.nextUrl carries the server's own listening address (localhost:<port>);
     // behind an HTTPS proxy (Tailscale Serve, a load balancer) that leaked out as https://localhost:<port>/login, which

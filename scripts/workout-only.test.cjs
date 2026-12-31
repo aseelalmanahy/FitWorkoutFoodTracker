@@ -42,6 +42,10 @@ test("every Food/Nutrition page and API is not found, however it's asked for", a
     const r = await call("GET", p);
     assert.ok([404, 308].includes(r.status), `${p}: ${r.status}`); // 308: Next.js drops a trailing slash first
     assert.doesNotMatch(r.text, /Kept lunch|kcal/, p);
+    // As an HTTPS proxy in front (Tailscale Serve, Caddy) passes it on: this was a 500 on the phone preview.
+    const viaHttps = await call("GET", p, undefined, { "X-Forwarded-Proto": "https" });
+    assert.ok([404, 308].includes(viaHttps.status), `${p} behind HTTPS: ${viaHttps.status}`);
+    if (viaHttps.status === 404) assert.match(viaHttps.text, /This page could not be found/, `${p} behind HTTPS`);
     const rsc = await call("GET", p, undefined, { RSC: "1", "Next-Router-State-Tree": encodeURIComponent(JSON.stringify(["", { children: ["(app)", { children: ["nutrition", { children: ["__PAGE__", {}] }] }] }, null, null, true])) });
     assert.doesNotMatch(rsc.text, /Kept lunch|kcal/, `${p} as the client router asks`);
     const skip = await call("GET", p, undefined, { "x-middleware-subrequest": "src/middleware:src/middleware:src/middleware:src/middleware:src/middleware" });
