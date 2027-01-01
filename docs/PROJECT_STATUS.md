@@ -12,6 +12,7 @@
 - **Recovery rehearsed** on the real schema, 44 of 44: total loss, restore on a new machine, cutover, fencing. It was on this PC, not on a real server.
 - **Pushed 2026-12-27:** `f9be2cd` is on GitHub `main`. Its first CI run ([52068880440](https://github.com/aseelalmanahy/FitWorkoutFoodTracker/actions/runs/52068880440)) **failed** on one unit test, which showed a real defect in reading plan images (CI-B1 in [BUG_TRACKER.md](BUG_TRACKER.md)). The fix, `0e0913c`, passed CI ([52072657072](https://github.com/aseelalmanahy/FitWorkoutFoodTracker/actions/runs/52072657072)).
 - **2026-12-31:** the owner expects Nutrition off in the copies they look at too, so localhost:3400 and the phone preview are started with `RELEASE_SCOPE=workout-only`. The error page this showed is fixed (WO-B1 in [BUG_TRACKER.md](BUG_TRACKER.md)).
+- **2026-12-31, later:** the app is renamed ConsciousFitness (NAME-1), and CUT-1 to CUT-4 are fixed. Full regression at `ae66c05`: 3,562 unit tests, every suite but one, G1 18 of 18. Two faults in the tests themselves were fixed in `012a939`; the guard suite and the recovery rehearsal (52 of 52) then passed there. The app's code is the same in both.
 - **Integration:** the owner authorized merging and pushing `main`, code only (PROD-D10). Hosting, a domain and production migrations are a separate, later phase.
 - The six migrations are still **not approved for production**. Nothing is deployed. Owner acceptance: PENDING.
 

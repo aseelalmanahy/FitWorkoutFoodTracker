@@ -564,7 +564,7 @@ These replace the open states of PROD-D2 and BH-O1 above.
 
 None affects the app or the push. They're in `deploy/`, which has never run on a real server.
 
-**State of the fixes (2026-12-31, at the owner's request "Fix CUT-1 to CUT-4"):** proven without any migration: `cutover-script.test.cjs` 6 of 6 (the old script fails all six), and the rehearsal's no-migration mode 14 of 14 on a real PostgreSQL and bucket. **Not yet proven:** a complete cutover with the changed scripts on the real schema. The full rehearsal has checks for it, and applies the migrations to throwaway databases, so it needs the owner's yes. The script now removes its own images.
+**State of the fixes (2026-12-31, at the owner's request "Fix CUT-1 to CUT-4"):** proven without any migration: `cutover-script.test.cjs` 6 of 6 (the old script fails all six), and the rehearsal's no-migration mode 14 of 14 on a real PostgreSQL and bucket. **Proven on the real schema, 2026-12-31:** the owner asked for the full recovery test and it passed 52 of 52 at `012a939`, with all 14 migrations on throwaway databases on this PC only. **Not proven:** the same on a real server.
 
 | ID | Defect | Severity | Fix |
 |---|---|---|---|
