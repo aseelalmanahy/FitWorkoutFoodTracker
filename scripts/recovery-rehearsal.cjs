@@ -324,8 +324,9 @@ function retention(server) {
 
   // ── CUT-1 to CUT-3 on the real schema, with the app serving ───────────────────────────────────────────────────
   const serving = () => JSON.parse(probe(B, "login")).status === 200 && psql(B, "postgres", "SELECT string_agg(DISTINCT datname, ',') FROM pg_stat_activity WHERE usename = 'fit_app';") === R1;
-  // The same backup, cut short inside its data: the tables are made first, and the keys and unique rules last.
-  must(on(B, `set -e; umask 077; age -d -i /root/backup.key -o /root/whole "/root/fetch/${fileB}"; head -c $(( $(stat -c %s /root/whole) * 85 / 100 )) /root/whole > /root/short; age -r ${recipient} -o /root/short.age /root/short; shred -u /root/whole /root/short`), "a backup cut short");
+  // The same backup without its last 20 bytes, so inside its last table's data: the tables are made first, and the keys
+  // and unique rules last. Not a share of the file: in a small backup most of it is the list of what to make.
+  must(on(B, `set -e; umask 077; age -d -i /root/backup.key -o /root/whole "/root/fetch/${fileB}"; head -c -20 /root/whole > /root/short; age -r ${recipient} -o /root/short.age /root/short; shred -u /root/whole /root/short`), "a backup cut short");
   const R3 = "fit_restored_3_staging";
   const short = on(B, `./restore.sh /root/short.age /root/backup.key ${R3}`);
   const shape = psql(B, R3, `SELECT to_regclass('"Session"') IS NOT NULL AND to_regclass('_prisma_migrations') IS NOT NULL, (SELECT count(*) FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND contype = 'f');`);

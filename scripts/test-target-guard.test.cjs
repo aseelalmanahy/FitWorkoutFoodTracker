@@ -637,6 +637,7 @@ const NOT_GUARDED = {
   "pwa-icons.cjs": "draws the temporary install icons into public/icons with sharp; no app, database or request (phase 1)",
   "stub-food-apis.cjs": "a local stand-in server, sends no requests",
   "stub-label-provider.cjs": "a local stand-in server, sends no requests",
+  "cutover-script.test.cjs": "runs deploy/cutover.sh in a scratch folder with stand-ins for docker, backup.sh and deploy.sh; no app, database, Docker or request (CUT-1, CUT-3)",
   "server-lifecycle.test.cjs": "starts only stand-in processes it writes itself, on free loopback ports; no app, database or request (RC-02)",
   "catalogue-cleanup.test.cjs": "what the shared-catalogue cleanup may remove, against an in-memory stand-in; no app, database or request (E2E-1218-3)",
   "food-benchmark-record.cjs": "reads search results from USDA FoodData Central and Open Food Facts only, to a file; never the app or a database (RC-01)",
