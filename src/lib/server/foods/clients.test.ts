@@ -156,7 +156,7 @@ describe("Open Food Facts", () => {
     const f = mockFetch(() => json({ count: 2, hits: [offProduct, { code: "1", nutriments: {} }] }));
     const r = await searchOff("nutella");
     expect(r).toHaveLength(1);
-    expect((f.mock.calls[0][1]!.headers as Record<string, string>)["User-Agent"]).toMatch(/FitWorkoutFoodTracker/);
+    expect((f.mock.calls[0][1]!.headers as Record<string, string>)["User-Agent"]).toMatch(/ConsciousFitness/);
   });
   it("barcode lookup: found, not found, invalid", async () => {
     mockFetch(() => json({ status: 1, product: offProduct }));

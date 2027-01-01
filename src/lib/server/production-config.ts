@@ -166,7 +166,7 @@ function mailProblems(env: Env): ConfigProblem[] {
   if (!(MAIL_PROVIDERS as readonly string[]).includes(env.MAIL_PROVIDER as string)) problems.push({ id: "mail-provider", message: `MAIL_PROVIDER must be one of: ${MAIL_PROVIDERS.join(", ")}.` });
   if (!set(env, "RESEND_API_KEY")) problems.push({ id: "mail-key", message: "RESEND_API_KEY is required with MAIL_PROVIDER=resend." });
   else if (PLACEHOLDER_KEY.test(env.RESEND_API_KEY as string) || !/^re_[A-Za-z0-9_]{16,}$/.test((env.RESEND_API_KEY as string).trim())) problems.push({ id: "mail-key", message: "RESEND_API_KEY doesn't look like a Resend API key." });
-  if (!MAIL_FROM.test((env.MAIL_FROM ?? "").trim())) problems.push({ id: "mail-from", message: "MAIL_FROM must be an address on a domain verified with the provider, such as \"FitWorkoutFoodTracker <no-reply@example.com>\"." });
+  if (!MAIL_FROM.test((env.MAIL_FROM ?? "").trim())) problems.push({ id: "mail-from", message: "MAIL_FROM must be an address on a domain verified with the provider, such as \"ConsciousFitness <no-reply@example.com>\"." });
   return problems;
 }
 

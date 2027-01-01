@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { APP_NAME } from "@/lib/app-name";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { amountText, NOT_RECORDED, recordRange, REPORT_SECTIONS, show, withinRange, words, type ExportDoc } from "@/lib/data-report";
 
@@ -190,7 +191,7 @@ export function DataReport({ doc, onClose }: { doc: ExportDoc; onClose: () => vo
         </Section>
 
         <footer className="mt-8 border-t border-[#999] pt-3 text-xs text-[#333]">
-          This is your own log, as you entered it in FitWorkoutFoodTracker. It isn&apos;t a medical, clinical or official record, and it isn&apos;t advice.
+          This is your own log, as you entered it in {APP_NAME}. It isn&apos;t a medical, clinical or official record, and it isn&apos;t advice.
         </footer>
       </article>
     </div>

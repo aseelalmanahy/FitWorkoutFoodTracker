@@ -75,7 +75,7 @@ describe("search request", () => {
     expect(url.searchParams.get("page_size")).toBe("20");
     expect(url.searchParams.get("fields")).toContain("nutriments");
     const headers = f.mock.calls[0][1]!.headers as Record<string, string>;
-    expect(headers["User-Agent"]).toMatch(/^FitWorkoutFoodTracker\/[\d.]+ \(.+\)$/);
+    expect(headers["User-Agent"]).toMatch(/^ConsciousFitness\/[\d.]+ \(.+\)$/);
     expect(Object.keys(headers).sort()).toEqual(["Accept", "User-Agent"]);
   });
 

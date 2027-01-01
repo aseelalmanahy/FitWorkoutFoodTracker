@@ -51,7 +51,7 @@ async function downloadExport(password: string): Promise<void> {
   } catch {
     throw new ApiError(0, NO_ANSWER);
   }
-  const name = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "fitworkoutfoodtracker-export.json";
+  const name = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "consciousfitness-export.json";
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -562,13 +562,24 @@ These replace the open states of PROD-D2 and BH-O1 above.
 
 ### Found by an independent review (2026-12-26): fix before any deployment
 
-None affects the app or the push. They're in `deploy/`, which has never run on a real server. Fixing them needs the recovery rehearsal again, which applies the migrations to throwaway databases, so it needs the owner's yes.
+None affects the app or the push. They're in `deploy/`, which has never run on a real server.
+
+**State of the fixes (2026-12-31, at the owner's request "Fix CUT-1 to CUT-4"):** proven without any migration: `cutover-script.test.cjs` 6 of 6 (the old script fails all six), and the rehearsal's no-migration mode 14 of 14 on a real PostgreSQL and bucket. **Not yet proven:** a complete cutover with the changed scripts on the real schema. The full rehearsal has checks for it, and applies the migrations to throwaway databases, so it needs the owner's yes. The script now removes its own images.
 
 | ID | Defect | Severity | Fix |
 |---|---|---|---|
-| CUT-1 | `cutover.sh` accepts a database whose restore stopped partway. It could go live without some keys or unique rules | High | `restore.sh` marks a database as verified at the end, and `cutover.sh` requires the mark |
-| CUT-2 | Changing the database name recreates the PostgreSQL container, and `deploy.sh` backs up without waiting for it. On a slow server the cutover can stop with the app down. No data is lost, and running it again finishes it | Medium | Wait for the database to be healthy |
-| CUT-3 | A damaged live database, or an unreachable bucket, stops the cutover meant to fix it. After a failed release the message also doesn't say that the new database may already hold new rows | Medium | An explicit way to skip the last backup, and a clearer message |
-| CUT-4 | After a cutover, local backups under the old name are never deleted, past the 14 days | Medium | Apply the retention to every name |
+| CUT-1 | `cutover.sh` accepts a database whose restore stopped partway. It could go live without some keys or unique rules | High | **Fixed 2026-12-31:** `restore.sh` marks a database as verified at the end, and `cutover.sh` requires the mark, or that the database was live before |
+| CUT-2 | Changing the database name recreates the PostgreSQL container, and `deploy.sh` backs up without waiting for it. On a slow server the cutover can stop with the app down. No data is lost, and running it again finishes it | Medium | **Fixed 2026-12-31:** `deploy.sh` waits for the database to be healthy |
+| CUT-3 | A damaged live database, or an unreachable bucket, stops the cutover meant to fix it. After a failed release the message also doesn't say that the new database may already hold new rows | Medium | **Fixed 2026-12-31:** `--skip-last-backup`, and messages that say what is running and what may be left behind |
+| CUT-4 | After a cutover, local backups under the old name are never deleted, past the 14 days | Medium | **Fixed 2026-12-31:** the retention covers every database name |
 
 The rehearsal also left its migrate image, with the throwaway approval list, in this PC's Docker. It was removed by hand; the script should do it.
+
+## NAME-1: the app is called ConsciousFitness (owner, 2026-12-31)
+
+| ID | Decision or question | State |
+|---|---|---|
+| NAME-D1 | The app's name is ConsciousFitness, "Conscious" under a home-screen icon | **Owner's decision.** Everything people see is changed: screens, titles, emails, the installed app, the export's file name |
+| NAME-D2 | Rename the GitHub repository, the project folder, image names, server paths and the production database | Open, owner. Best done before the first deployment. The markers on the local databases and the export's format id stay |
+| NAME-D3 | The domain | Open, owner. consciousfitness.com has belonged to someone else since 2010. consciousfitness.app was unregistered on 2026-12-31 |
+| NAME-D4 | A trademark check | Open. US registration 4912578, CONSCIOUS FITNESS (fitness services), is shown by the USPTO as cancelled on 2022-09-23 (read 2026-12-31). Unregistered use, and other countries, weren't checked |

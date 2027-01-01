@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { APP_NAME } from "@/lib/app-name";
 import { BrandMark, WelcomeArt } from "@/components/brand";
 import { nutritionEnabled } from "@/lib/server/release-scope";
 
@@ -17,10 +18,10 @@ export function WelcomeLayout({ children }: { children: ReactNode }) {
   const areas = nutrition ? AREAS : AREAS.filter((a) => a.title !== "Nutrition");
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <aside className="relative hidden overflow-hidden bg-hero text-hero-fg lg:flex lg:min-h-dvh lg:flex-col lg:p-12 xl:p-16" aria-label="About FitWorkoutFoodTracker">
+      <aside className="relative hidden overflow-hidden bg-hero text-hero-fg lg:flex lg:min-h-dvh lg:flex-col lg:p-12 xl:p-16" aria-label={`About ${APP_NAME}`}>
         <div className="flex items-center gap-3">
           <BrandMark className="h-10 w-10" />
-          <span className="text-xl font-semibold tracking-tight">FitWorkoutFoodTracker</span>
+          <span className="text-xl font-semibold tracking-tight">{APP_NAME}</span>
         </div>
         <div className="flex max-w-md flex-1 flex-col justify-center py-10">
           <h2 className="text-[40px] font-semibold leading-[1.1] tracking-tight">{nutrition ? "Training, food and progress, in one calm place." : "Training and progress, in one calm place."}</h2>
@@ -46,7 +47,7 @@ export function WelcomeLayout({ children }: { children: ReactNode }) {
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <BrandMark className="h-10 w-10" />
             <div>
-              <p className="font-semibold leading-tight tracking-tight">FitWorkout<wbr />FoodTracker</p>
+              <p className="font-semibold leading-tight tracking-tight">{APP_NAME}</p>
               <p className="text-xs text-muted">{nutrition ? "Training, food and progress" : "Training and progress"}</p>
             </div>
           </div>

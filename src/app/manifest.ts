@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { APP_NAME, APP_SHORT_NAME } from "@/lib/app-name";
 
 /** Phase 1: what a phone needs to install the app. The icons are temporary until the owner approves branding. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "FitWorkoutFoodTracker",
-    short_name: "FitTracker",
+    name: APP_NAME,
+    short_name: APP_SHORT_NAME,
     description: "Plan, log and progress your training.",
     start_url: "/dashboard",
     scope: "/",

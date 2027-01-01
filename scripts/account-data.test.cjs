@@ -469,7 +469,7 @@ test("the file has every row and every mapped field, with stored values, and not
   await seed(a); await seed(b);
   const r = await a.c.exportData();
   assert.equal(r.status, 200);
-  assert.match(r.headers.get("content-disposition"), /^attachment; filename="fitworkoutfoodtracker-export-\d{4}-\d{2}-\d{2}\.json"$/);
+  assert.match(r.headers.get("content-disposition"), /^attachment; filename="consciousfitness-export-\d{4}-\d{2}-\d{2}\.json"$/);
   assert.equal(r.headers.get("cache-control"), "no-store");
   assert.match(r.headers.get("content-type"), /^application\/json/);
   assert.equal(r.headers.get("x-content-type-options"), "nosniff");

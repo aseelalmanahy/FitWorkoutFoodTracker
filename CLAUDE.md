@@ -1,4 +1,6 @@
-# FitWorkoutFoodTracker
+# ConsciousFitness (formerly FitWorkoutFoodTracker)
+
+The product name lives in `src/lib/app-name.ts`. The repository, folders, database markers, image names and the export format id keep the old name on purpose; don't rename them without the owner's yes.
 
 ## Start with the canonical documents
 

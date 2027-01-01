@@ -102,7 +102,7 @@ describe("export limits", () => {
     expect(MAX_EXPORT_BYTES).toBeGreaterThan(1024 * 1024);
   });
   it("names the file with a date and nothing about the person", () => {
-    expect(exportFilename(new Date("2026-11-06T12:00:00Z"))).toBe("fitworkoutfoodtracker-export-2026-11-06.json");
+    expect(exportFilename(new Date("2026-11-06T12:00:00Z"))).toBe("consciousfitness-export-2026-11-06.json");
   });
   it("allows one export per person, and frees the slot even after a failure", async () => {
     let release!: () => void;

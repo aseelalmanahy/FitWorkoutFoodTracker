@@ -42,7 +42,7 @@ export const plainSearchTerms = (query: string) =>
     .replace(/\s+/g, " ")
     .trim();
 const userAgent = () =>
-  process.env.OFF_USER_AGENT ?? `FitWorkoutFoodTracker/0.2 (${process.env.OFF_CONTACT ?? "https://github.com/aseelalmanahy/fitworkoutfoodtracker"})`;
+  process.env.OFF_USER_AGENT ?? `ConsciousFitness/0.2 (${process.env.OFF_CONTACT ?? "https://github.com/aseelalmanahy/fitworkoutfoodtracker"})`;
 
 export const OFF_FIELDS = [
   "code", "product_name", "product_name_en", "generic_name", "brands", "serving_size", "serving_quantity",

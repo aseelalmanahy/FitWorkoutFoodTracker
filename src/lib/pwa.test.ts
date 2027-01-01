@@ -35,7 +35,7 @@ describe("what the service worker may store", () => {
 describe("the manifest", () => {
   it("installs standalone, starts on the dashboard, under the working product name", () => {
     const m = manifest();
-    expect(m).toMatchObject({ name: "FitWorkoutFoodTracker", display: "standalone", start_url: "/dashboard", scope: "/" });
+    expect(m).toMatchObject({ name: "ConsciousFitness", display: "standalone", start_url: "/dashboard", scope: "/" });
     expect((m.short_name ?? "").length).toBeLessThanOrEqual(12);
   });
   it("has 192 and 512 icons and a maskable one, each present at its stated size", async () => {

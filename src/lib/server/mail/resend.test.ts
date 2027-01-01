@@ -5,7 +5,7 @@ import { MailRejected, type MailMessage } from "./transport";
 import { mailProvider, productionConfigProblems } from "../production-config";
 
 const KEY = "re_FAKEfakeFAKEfake1234567890";
-const FROM = "FitWorkoutFoodTracker <no-reply@example.com>";
+const FROM = "ConsciousFitness <no-reply@example.com>";
 const MESSAGE: MailMessage = { to: "person@example.com", kind: "password-reset", subject: "Reset your password", text: "Open https://app.example.invalid/reset-password#token=SECRET-TOKEN-123" };
 const reply = (status: number, body = "{}") => vi.fn(async () => new Response(body, { status }));
 const signal = () => new AbortController().signal;

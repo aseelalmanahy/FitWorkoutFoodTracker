@@ -1,15 +1,15 @@
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { APP_NAME, APP_SHORT_NAME } from "@/lib/app-name";
 import { NewVersion } from "@/components/pwa/new-version";
 import { PwaClient } from "@/components/pwa/pwa-client";
 
 export const metadata: Metadata = {
-  // Phase 1: the working product name in what browsers and home screens show. The in-app wordmark awaits branding.
-  title: { default: "FitWorkoutFoodTracker", template: "%s · FitWorkoutFoodTracker" },
-  applicationName: "FitWorkoutFoodTracker",
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  applicationName: APP_NAME,
   description: "Plan, log and progress your training.",
-  appleWebApp: { capable: true, title: "FitTracker", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: APP_SHORT_NAME, statusBarStyle: "default" },
   icons: { icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
 };
 

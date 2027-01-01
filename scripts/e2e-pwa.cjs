@@ -42,15 +42,15 @@ async function installable(name) {
     assert.equal(head.manifest, "/manifest.webmanifest");
     assert.equal(head.apple, "/icons/apple-touch-icon.png");
     assert.equal(head.capable, "yes");
-    assert.equal(head.appTitle, "FitTracker");
+    assert.equal(head.appTitle, "Conscious");
     assert.match(head.viewport, /width=device-width/);
     assert.match(head.viewport, /viewport-fit=cover/);
     assert.ok(head.theme >= 1);
-    assert.match(head.title, /FitWorkoutFoodTracker/);
+    assert.match(head.title, /ConsciousFitness/);
     // In-page requests, so they go through the guarded browser like everything else here.
     const get = (path) => page.evaluate(async (u) => { const r = await fetch(u, { cache: "no-store" }); return { status: r.status, type: r.headers.get("content-type"), cache: r.headers.get("cache-control"), text: await r.text() }; }, path);
     const manifest = JSON.parse((await get("/manifest.webmanifest")).text);
-    assert.equal(manifest.name, "FitWorkoutFoodTracker");
+    assert.equal(manifest.name, "ConsciousFitness");
     assert.equal(manifest.display, "standalone");
     assert.equal(manifest.start_url, "/dashboard");
     for (const icon of [...manifest.icons, { src: head.apple }]) {

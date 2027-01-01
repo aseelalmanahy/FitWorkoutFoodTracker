@@ -62,7 +62,7 @@ async function inBrowser(name) {
   const download = async (page, dialog) => {
     await dialog.getByLabel("Password").fill(PASSWORD);
     const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download", exact: true }).click()]);
-    assert.match(file.suggestedFilename(), /^fitworkoutfoodtracker-export-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.match(file.suggestedFilename(), /^consciousfitness-export-\d{4}-\d{2}-\d{2}\.json$/);
     return JSON.parse(fs.readFileSync(await file.path(), "utf8"));
   };
   const deleteIn = async (page, dialog) => {

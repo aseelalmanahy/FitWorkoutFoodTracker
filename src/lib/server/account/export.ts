@@ -7,6 +7,7 @@ import dataMap from "@/lib/account-data-map.json";
 type Row = Record<string, unknown>;
 type Model = keyof typeof dataMap;
 
+/** What reads an export matches this exactly, so it keeps the app's first name. Only the file's name is new. */
 export const EXPORT_FORMAT = "fitworkoutfoodtracker-export";
 export const EXPORT_VERSION = 1;
 /**
@@ -219,7 +220,7 @@ export function serializeExport(document: Row, maxBytes = MAX_EXPORT_BYTES): Buf
   return bytes;
 }
 
-export const exportFilename = (now: Date) => `fitworkoutfoodtracker-export-${now.toISOString().slice(0, 10)}.json`;
+export const exportFilename = (now: Date) => `consciousfitness-export-${now.toISOString().slice(0, 10)}.json`;
 
 // One at a time per person, and a few across the process, as each one is buffered in memory.
 const running = new Set<string>();

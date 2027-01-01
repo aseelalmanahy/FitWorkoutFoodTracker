@@ -1,4 +1,6 @@
-# FitWorkoutFoodTracker: project master
+# ConsciousFitness: project master
+
+The app was called FitWorkoutFoodTracker until 2026-12-31 (DECISION_REGISTER, NAME-1). Older documents keep that name.
 
 **Canonical overview.** Read this first. Synchronized on 2026-11-09 with the code and git, by an audit of every document.
 - Current state and next steps: [PROJECT_STATUS.md](PROJECT_STATUS.md).

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { APP_NAME } from "@/lib/app-name";
 import { ChartIcon, DumbbellIcon, FeedbackIcon, ForkIcon, HomeIcon, UserIcon } from "./icons";
 import { BrandMark } from "./brand";
 import { cx } from "./ui";
@@ -63,7 +64,7 @@ export function SideNav({ nutrition = false }: { nutrition?: boolean }) {
       <Link href="/dashboard" className="mb-8 flex items-center gap-2.5 px-3">
         <BrandMark className="h-8 w-8" />
         {/* The full name, which wraps between its words to fit the side bar. */}
-        <span className="min-w-0 text-base font-semibold leading-tight tracking-tight">FitWorkout<wbr />FoodTracker</span>
+        <span className="min-w-0 text-base font-semibold leading-tight tracking-tight">{APP_NAME}</span>
       </Link>
       <ul className="space-y-1">
         {itemsFor(nutrition).map(({ href, label, Icon }) => {

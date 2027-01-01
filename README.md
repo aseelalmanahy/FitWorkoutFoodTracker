@@ -1,4 +1,6 @@
-# FitWorkoutFoodTracker
+# ConsciousFitness
+
+Formerly FitWorkoutFoodTracker. The repository, folders and internal identifiers still use that name.
 
 > **Synchronization note (2026-11-09):** Status here is stale (it describes Phases 1–2). The current state is [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md); start at [docs/PROJECT_MASTER.md](docs/PROJECT_MASTER.md).
 
