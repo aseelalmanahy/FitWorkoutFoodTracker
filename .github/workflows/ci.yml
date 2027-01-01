@@ -49,7 +49,9 @@ jobs:
       - name: Test-target guard (no database)
         run: node --test scripts/test-target-guard.test.cjs
       - name: Deployment scripts
-        run: shellcheck --severity=warning deploy/*.sh deploy/postgres/*.sh
+        run: |
+          shellcheck --severity=warning deploy/*.sh deploy/postgres/*.sh
+          node --test scripts/cutover-script.test.cjs
       - name: Dependencies (a critical advisory in production packages fails; every other one is listed)
         run: |
           npm audit --omit=dev || true

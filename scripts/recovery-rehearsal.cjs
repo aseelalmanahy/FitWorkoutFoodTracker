@@ -1,5 +1,6 @@
 // The production stack, its backups and the loss of the whole server, rehearsed for real on this PC's Docker.
-//   node scripts/recovery-rehearsal.cjs --refusal-only            no migration is applied: TLS, roles, and the refusal
+//   node scripts/recovery-rehearsal.cjs --refusal-only            no migration is applied: TLS, roles, the refusal, and
+//                                                                 the script faults CUT-1 to CUT-4 as far as that goes
 //   node scripts/recovery-rehearsal.cjs --authorization=BH-O1     everything. Applies all 14 migrations to databases
 //                                                                 that exist only inside this run
 //
@@ -107,6 +108,61 @@ const PG_DIGEST = fs.readFileSync(path.join(ROOT, "deploy", "compose.single-serv
 const CADDY = fs.readFileSync(path.join(ROOT, "deploy", "compose.production.yml"), "utf8").match(/image: (caddy:\S+)/)[1];
 const MIGRATIONS = fs.readdirSync(path.join(ROOT, "prisma", "migrations")).filter((d) => /^\d{14}_/.test(d)).sort();
 const servers = [];
+/** CUT-2: every start of the database takes 8 s longer, as on a slow server, so nothing passes by being quick. */
+const SLOW_START = `    entrypoint: ["bash", "-c", "sleep 8; exec docker-entrypoint.sh \\"$$@\\"", "--"]\n`;
+/** For the steps that must fail because the bucket can't be reached: fail soon. */
+const QUICK = { RCLONE_RETRIES: "1", RCLONE_LOW_LEVEL_RETRIES: "1", RCLONE_CONTIMEOUT: "5s" };
+const said = (r) => `${r.stdout}${r.stderr}`;
+const markOf = (server, db) => psql(server, "postgres", `SELECT coalesce(shobj_description(oid, 'pg_database'), 'none') FROM pg_database WHERE datname = '${db}';`);
+
+/** CUT-1 to CUT-4 on a real PostgreSQL and bucket, as far as they can be shown with no migration applied. */
+async function faultsWithoutMigrations(A, recipient, identity) {
+  const live = () => must(on(A, "sha256sum production.env single-server.env"), "env files");
+  put(A, "/root/backup.key", identity);
+  psql(A, "postgres", "CREATE DATABASE fit_notes_staging;");
+  psql(A, "fit_notes_staging", "CREATE TABLE note (id int PRIMARY KEY, body text); INSERT INTO note SELECT g, 'synthetic ' || g FROM generate_series(1, 500) g;");
+  const before = live();
+  const byHand = on(A, "./cutover.sh fit_notes_staging unapproved --no-pull", { env: DEPLOY_ENV });
+  check("CUT-1: a database restore.sh didn't make is refused, and nothing changes", byHand.status === 4 && /isn't a verified restore/.test(said(byHand)) && live() === before, `exit ${byHand.status}`);
+  // A real, readable backup of something that isn't this app: restore.sh loads it, then stops at its own checks.
+  must(on(A, `set -o pipefail; ${COMPOSE}dc exec -T db pg_dump -U postgres -d fit_notes_staging -Fc | age -r ${recipient} -o /root/notes.age`), "a backup of other data");
+  const stopped = on(A, "./restore.sh /root/notes.age /root/backup.key fit_partial_staging");
+  check("CUT-1: a restore that stops partway fails, and its database stays marked incomplete", stopped.status !== 0 && !/RESTORE VERIFIED/.test(said(stopped)) && /^fit-restore: incomplete /.test(markOf(A, "fit_partial_staging")) && psql(A, "fit_partial_staging", "SELECT count(*) FROM note;") === "500", markOf(A, "fit_partial_staging"));
+  const partial = on(A, "./cutover.sh fit_partial_staging unapproved --no-pull", { env: DEPLOY_ENV });
+  check("CUT-1: and cutover.sh refuses it", partial.status === 4 && /mark: fit-restore: incomplete/.test(said(partial)) && live() === before, `exit ${partial.status}`);
+
+  // The state a cutover leaves behind: a deployed release, and another database name, so a new database container.
+  const names = { now: DB };
+  const rename = (to) => { must(on(A, `sed -i 's#/${names.now}?#/${to}?#' production.env; sed -i 's#^POSTGRES_DB=.*#POSTGRES_DB=${to}#' single-server.env; echo r0 > .deployed-tag`), "rename"); names.now = to; };
+  const container = () => on(A, `${COMPOSE}dc ps -q db`).stdout.trim();
+  must(on(A, "sed 's/ --wait --wait-timeout 180 db/ db/' deploy.sh > deploy-nowait.sh && ! cmp -s deploy.sh deploy-nowait.sh && chmod 755 deploy-nowait.sh"), "deploy.sh as it was");
+  psql(A, "postgres", "CREATE DATABASE fit_slow_staging TEMPLATE fit_notes_staging;");
+  let c = container(); rename("fit_slow_staging");
+  const old = on(A, "./deploy-nowait.sh unapproved --no-pull", { env: DEPLOY_ENV });
+  check("CUT-2: the fault is real: without the wait, the backup finds the new database container still starting", container() !== c && old.status === 1 && /the backup failed/.test(said(old)), `exit ${old.status}`);
+  await healthy(A, "db");
+  c = container(); rename("fit_notes_staging");
+  const waits = on(A, "./deploy.sh unapproved --no-pull", { env: DEPLOY_ENV });
+  check("CUT-2: deploy.sh waits for it: the backup is made, and the migrate step is reached (and refuses the six)", container() !== c && waits.status === 1 && /backup: fit_notes_staging-/.test(said(waits)) && /REFUSED \(nothing was applied\)/.test(said(waits)), `exit ${waits.status}`);
+
+  must(docker(["stop", S3]), "stop the offsite store");
+  const noBucket = on(A, "./deploy.sh unapproved --no-pull", { env: { ...DEPLOY_ENV, ...QUICK } });
+  check("CUT-3: with the bucket unreachable, a deploy stops at the backup, before the migrate step", noBucket.status === 1 && /the backup failed/.test(said(noBucket)) && !/migrations \(guarded/.test(said(noBucket)), `exit ${noBucket.status}`);
+  const skipped = on(A, "./deploy.sh unapproved --no-pull --skip-backup", { env: { ...DEPLOY_ENV, ...QUICK } });
+  check("CUT-3: --skip-backup goes on without it, says so, and the migrate step still refuses", skipped.status === 1 && /WARNING: no backup/.test(said(skipped)) && /REFUSED \(nothing was applied\)/.test(said(skipped)), `exit ${skipped.status}`);
+  check("CUT-3: a mistyped option is refused", on(A, "./deploy.sh unapproved --skip-backups", { env: DEPLOY_ENV }).status === 4 && on(A, "./cutover.sh fit_slow_staging unapproved --skip-backup", { env: DEPLOY_ENV }).status === 4);
+  must(docker(["start", S3]), "start the offsite store"); await sleep(3000);
+  retention(A);
+  check("no table of this app, and no migration history, was made by any of it", psql(A, DB, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public';") === "0" && psql(A, "fit_notes_staging", "SELECT string_agg(tablename, ',') FROM pg_tables WHERE schemaname = 'public';") === "note");
+}
+/** CUT-4: the retention covers the names used before a cutover, and nothing that isn't a backup. */
+function retention(server) {
+  const D = "/var/backups/fitworkoutfoodtracker";
+  must(on(server, `cd ${D} && touch -d '15 days ago' fit_before_staging-20200101T000000Z.dump.age owners-note.txt other.dump.age && touch -d '13 days ago' fit_before_staging-20200102T000000Z.dump.age`), "old backups");
+  const r = on(server, "./backup.sh");
+  const left = must(on(server, `ls ${D}`), "list").split("\n");
+  check("CUT-4: a backup under an earlier database name is deleted after 14 days; a newer one and other files stay", r.status === 0 && !left.includes("fit_before_staging-20200101T000000Z.dump.age") && ["fit_before_staging-20200102T000000Z.dump.age", "owners-note.txt", "other.dump.age"].every((f) => left.includes(f)), r.stdout.trim().split("\n").pop());
+}
 
 (async () => {
   // Before anything: images from this folder, by the real Dockerfile.
@@ -123,12 +179,16 @@ const servers = [];
     must(docker(["build", "-q", "-t", `${REPO}-migrate:r1`, path.join(TMP, "approved")]), "build the rehearsal's migrate image");
     must(docker(["build", "-q", "--target", "runner", "-t", `${REPO}:r1`, "."], { cwd: ROOT }), "build app");
     images.push(`${REPO}-migrate:r1`, `${REPO}:r1`);
+  } else {
+    // deploy.sh wants both images of a tag present. This one never starts: the migrate step refuses first.
+    must(docker(["build", "-q", "--target", "runner", "-t", `${REPO}:unapproved`, "."], { cwd: ROOT }), "build app");
+    images.push(`${REPO}:unapproved`);
   }
   fs.cpSync(path.join(ROOT, "deploy"), path.join(TMP, "deploy"), { recursive: true, filter: (f) => !/\.env$/.test(f) && !/local-security/.test(f) });
   for (const f of fs.readdirSync(path.join(TMP, "deploy"), { recursive: true, encoding: "utf8" })) { const p = path.join(TMP, "deploy", f); if (fs.statSync(p).isFile()) fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n")); }
   // The only changes from a real server: Caddy's own CA, and the two pinned images by local tag.
   fs.writeFileSync(path.join(TMP, "deploy", "Caddyfile"), fs.readFileSync(path.join(TMP, "deploy", "Caddyfile"), "utf8").replace(/^\{\$APP_DOMAIN\} \{$/m, "{$APP_DOMAIN} {\n\ttls internal"));
-  fs.writeFileSync(path.join(TMP, "deploy", "compose.ci.yml"), "services:\n  db:\n    image: fit-rr-postgres:pinned\n  proxy:\n    image: fit-rr-caddy:pinned\n");
+  fs.writeFileSync(path.join(TMP, "deploy", "compose.ci.yml"), "services:\n  db:\n    image: fit-rr-postgres:pinned\n" + SLOW_START + "  proxy:\n    image: fit-rr-caddy:pinned\n");
   // backup.sh, restore.sh and cutover.sh address the running containers with the two real files only, so those must
   // resolve to the same images: the digest references are replaced in this copy.
   for (const [f, from, to] of [["compose.single-server.yml", PG, "fit-rr-postgres:pinned"], ["compose.production.yml", CADDY, "fit-rr-caddy:pinned"]]) { const p = path.join(TMP, "deploy", f); fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(from, to)); }
@@ -150,7 +210,7 @@ const servers = [];
   const refused = on(A, `${COMPOSE}T=unapproved dc --profile migrate run --rm migrate`);
   check("A: with the committed registry, the guarded migrate step refuses (exit 4) and names the six", refused.status === 4 && /REFUSED \(nothing was applied\)/.test(refused.stderr + refused.stdout) && MIGRATIONS.slice(8).every((m) => (refused.stderr + refused.stdout).includes(m)), `exit ${refused.status}`);
   check("A: and the database is unchanged: no table, no type, no migration history", psql(A, DB, "SELECT (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public');") === "0");
-  if (!FULL) return;
+  if (!FULL) return faultsWithoutMigrations(A, recipient, identity);
 
   const first = on(A, "./deploy.sh r1 --no-pull", { env: DEPLOY_ENV });
   if (!check("A: deploy.sh: empty database, 14 migrations by the guarded step, seed, app, HTTPS, smoke", first.status === 0 && /DEPLOYED r1/.test(first.stdout))) throw new Error(`first deploy: ${scrub(first.stdout + first.stderr).slice(-1500)}`);
@@ -261,6 +321,32 @@ const servers = [];
   check("B: the app is connected only to the new database", psql(B, "postgres", "SELECT string_agg(DISTINCT datname, ',') FROM pg_stat_activity WHERE usename = 'fit_app';") === R2);
   const back = on(B, `./cutover.sh ${R1} r1 --no-pull`, { env: DEPLOY_ENV });
   check("B: going back works, and fences the other one", back.status === 0 && canConnect(B, "fit_app", b.p.app, R2).status !== 0 && canConnect(B, "fit_app", b.p.app, R1).status === 0);
+
+  // ── CUT-1 to CUT-3 on the real schema, with the app serving ───────────────────────────────────────────────────
+  const serving = () => JSON.parse(probe(B, "login")).status === 200 && psql(B, "postgres", "SELECT string_agg(DISTINCT datname, ',') FROM pg_stat_activity WHERE usename = 'fit_app';") === R1;
+  // The same backup, cut short inside its data: the tables are made first, and the keys and unique rules last.
+  must(on(B, `set -e; umask 077; age -d -i /root/backup.key -o /root/whole "/root/fetch/${fileB}"; head -c $(( $(stat -c %s /root/whole) * 85 / 100 )) /root/whole > /root/short; age -r ${recipient} -o /root/short.age /root/short; shred -u /root/whole /root/short`), "a backup cut short");
+  const R3 = "fit_restored_3_staging";
+  const short = on(B, `./restore.sh /root/short.age /root/backup.key ${R3}`);
+  const shape = psql(B, R3, `SELECT to_regclass('"Session"') IS NOT NULL AND to_regclass('_prisma_migrations') IS NOT NULL, (SELECT count(*) FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND contype = 'f');`);
+  check("CUT-1: a restore cut short leaves every table and no foreign key, which the old check accepted", short.status !== 0 && shape === "t|0", `${shape}; ${markOf(B, R3)}`);
+  const toShort = on(B, `./cutover.sh ${R3} r1 --no-pull`, { env: DEPLOY_ENV });
+  check("CUT-1: cutover.sh refuses it, and the app keeps serving", toShort.status === 4 && /mark: fit-restore: incomplete/.test(said(toShort)) && serving(), `exit ${toShort.status}`);
+  must(docker(["stop", S3]), "stop the offsite store");
+  const noBucket = on(B, `./cutover.sh ${R2} r1 --no-pull`, { env: { ...DEPLOY_ENV, ...QUICK } });
+  check("CUT-3: with the bucket unreachable it stops before touching anything, and the app keeps serving", noBucket.status === 1 && /Nothing was changed/.test(said(noBucket)) && serving(), `exit ${noBucket.status}`);
+  psql(B, "postgres", `ALTER DATABASE ${R1} WITH ALLOW_CONNECTIONS false;`);
+  const unreadable = on(B, `./cutover.sh ${R2} r1 --no-pull`, { env: { ...DEPLOY_ENV, ...QUICK } });
+  check("CUT-3: a live database that can't be opened isn't skipped silently", unreadable.status === 1 && /can't be read/.test(said(unreadable)), `exit ${unreadable.status}`);
+  const without = on(B, `./cutover.sh ${R2} r1 --no-pull --skip-last-backup`, { env: { ...DEPLOY_ENV, ...QUICK } });
+  check("CUT-3: --skip-last-backup finishes the cutover with both of those broken", without.status === 0 && /WARNING: no last backup/.test(said(without)) && /CUTOVER DONE/.test(said(without)) && JSON.parse(probe(B, "login")).status === 200, `exit ${without.status}`);
+  psql(B, "postgres", `ALTER DATABASE ${R1} WITH ALLOW_CONNECTIONS true;`);
+  must(docker(["start", S3]), "start the offsite store"); await sleep(3000);
+  const failed = on(B, `./cutover.sh ${R1} no-such-release --no-pull`, { env: DEPLOY_ENV });
+  check("CUT-3: a release that fails after the switch says the app is down, and that the new database may hold new rows", failed.status === 1 && /THE APP IS NOT RUNNING/.test(said(failed)) && /may already hold new rows/.test(said(failed)), `exit ${failed.status}`);
+  check("CUT-3: and deploy.sh finishes it, as the message says", on(B, "./deploy.sh r1 --no-pull", { env: DEPLOY_ENV }).status === 0 && serving());
+  retention(B);
+
   const badTag = on(B, `./cutover.sh ${DB} r1 --no-pull`, { env: DEPLOY_ENV });
   check("B: a cutover to a database without the app's tables is refused, and the live one keeps serving", badTag.status === 4 && canConnect(B, "fit_app", b.p.app, R1).status === 0 && JSON.parse(probe(B, "login")).status === 200);
 
@@ -274,6 +360,8 @@ const servers = [];
 })().catch((e) => check("the run", false, e.message)).finally(() => {
   for (const s of servers) { docker(["rm", "-f", s]); docker(["volume", "rm", `${s}-disk`]); }
   docker(["rm", "-f", S3]); docker(["volume", "rm", `${S3}-disk`]); docker(["network", "rm", NET]);
+  // The images of this run, above all the one that carries the throwaway approval list.
+  for (const i of FULL ? [`${REPO}-migrate:r1`, `${REPO}:r1`] : [`${REPO}:unapproved`]) docker(["rmi", i]);
   fs.rmSync(TMP, { recursive: true, force: true });
   const failed = results.filter((r) => !r.ok).length;
   console.log(`${failed ? "REHEARSAL FAILED" : "REHEARSAL PASSED"} (${FULL ? "full, BH-O1" : "refusal only"}): ${results.length - failed} of ${results.length}. ${JSON.stringify(measures)}\nEvidence: ${OUT}`);

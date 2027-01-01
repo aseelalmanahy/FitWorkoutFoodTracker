@@ -74,12 +74,14 @@ Registration stays closed until the privacy notice is final and reviewed (NOTICE
 
 ## 7. Releases and rollback
 
-**Until CUT-1 is fixed** (DECISION_REGISTER), cut over only to a database for which `restore.sh` printed `RESTORE VERIFIED`.
+`cutover.sh` accepts only a database for which `restore.sh` printed `RESTORE VERIFIED`, or one that was live here before.
 
 - **Release:** new commit on `main`, CI green, Release image, `./deploy.sh <tag>`. It backs up first.
 - **Automatic rollback:** if the new app doesn't start or fails its smoke test, the previous one returns and it prints `ROLLED BACK`.
 - **By hand:** `./deploy.sh <previous tag>`, for as long as migrations only add.
 - **Bad data:** `./restore.sh <file> <key> <new name>`, then `./cutover.sh <new name> <tag>`. It takes a last backup, stops the app, locks the old database, signs everyone out and starts the app on the new one. Never edit the database URLs by hand: that can leave two databases taking writes.
+- **The last backup can't be made** (the live database is damaged, or the bucket can't be reached): `cutover.sh` stops with nothing changed. Fix it, or add `--skip-last-backup`. What was written since the newest backup is then only in the old database, which is kept. Make a backup as soon as they work again.
+- **The release fails after the switch:** the message says whether the app is running. Fix the cause and run `./deploy.sh <tag>`. Going back leaves behind anything written to the new database.
 - **Going back:** the same command with the old name. What was written since the cutover stays behind in the other database.
 - **Everything lost:** create a new server and repeat section 4 with **new passwords and a new backup folder**. Fetch the newest `.age` file from the old folder, restore it, cut over, then point the A record at the new server. Remove the key from the server.
 - **The old server comes back:** run `./cutover.sh --fence` on it **before anything else**. It then serves nothing, refuses writes and can't send an old backup.

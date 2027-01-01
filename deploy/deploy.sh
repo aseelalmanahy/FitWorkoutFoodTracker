@@ -2,15 +2,24 @@
 # Deploys one pinned image tag to this server (option A, compose.single-server.yml), as the deploy user, from deploy/:
 #   ./deploy.sh <tag>              pull ghcr images <repo>:<tag> and <repo>-migrate:<tag>, then deploy
 #   ./deploy.sh <tag> --no-pull    images already present (CI rehearsal, or images loaded by hand)
+#   ./deploy.sh <tag> --skip-backup   no backup first: only when backups can't run (an unreachable bucket) and the service
+#                                  is down. What's in the database now is then in no backup. cutover.sh passes it on.
 # Order: backup (if the database holds data) -> guarded migrate step -> app -> health -> smoke -> done.
 # If the new app isn't healthy, or the smoke test fails, it goes back to the previous tag and says ROLLED BACK.
 # Migrations are forward-only: a rollback restarts the previous app on the migrated schema, which works while
 # migrations only add (as MIG-FB and MIG-GYM do). A migration that removes anything needs its own plan and a restore.
 set -euo pipefail
 cd "$(dirname "$0")"
-TAG="${1:?usage: deploy.sh <tag> [--no-pull]}"
+TAG="${1:?usage: deploy.sh <tag> [--no-pull] [--skip-backup]}"
 [ ! -e .fenced ] || { echo "REFUSED: this server is fenced ($(cat .fenced)); another one is live"; exit 4; }
-PULL=1; [ "${2:-}" = "--no-pull" ] && PULL=0
+PULL=1; BACKUP=1
+for arg in "${@:2}"; do
+  case "$arg" in
+    --no-pull) PULL=0;;
+    --skip-backup) BACKUP=0;;
+    *) echo "REFUSED: unknown option '$arg'"; exit 4;;
+  esac
+done
 [[ "$TAG" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] || { echo "REFUSED: tag must be letters, digits, . _ - (got '$TAG')"; exit 4; }
 for f in production.env single-server.env; do
   [ -f "$f" ] || { echo "REFUSED: deploy/$f is missing (copy it from its .example and fill it in)"; exit 4; }
@@ -74,15 +83,19 @@ for img in "$APP_IMAGE_REPO:$TAG" "$APP_IMAGE_REPO-migrate:$TAG"; do
   echo "$(date -u +%FT%TZ) $img $(docker image inspect -f '{{join .RepoDigests " "}}{{if not .RepoDigests}}{{.Id}}{{end}}' "$img")" >> .deploy-history
 done
 
-compose "$TAG" up -d db
+# Wait for it: a changed setting (cutover.sh changes the database's name) makes a new container, and the backup below
+# would find it still starting.
+compose "$TAG" up -d --wait --wait-timeout 180 db || { log "FAILED: the database isn't healthy (docker compose logs db). No migration ran and no app was started."; exit 1; }
 # A backup before every deploy that could touch existing data (none on the very first one). On a server it runs as
 # the root-owned systemd unit (the backup folder is root's alone); elsewhere (the CI rehearsal) directly.
-if [ -n "$PREVIOUS" ]; then
+if [ -n "$PREVIOUS" ] && [ "$BACKUP" = 0 ]; then
+  log "WARNING: no backup before this deploy (--skip-backup)"
+elif [ -n "$PREVIOUS" ]; then
   log "backup before the deploy"
   if systemctl cat fit-backup.service > /dev/null 2>&1; then
-    sudo systemctl start fit-backup.service || { log "FAILED: the backup failed (journalctl -u fit-backup). Nothing was changed."; exit 1; }
+    sudo systemctl start fit-backup.service || { log "FAILED: the backup failed (journalctl -u fit-backup). No migration ran and no app was started."; exit 1; }
   else
-    ./backup.sh || { log "FAILED: the backup failed. Nothing was changed."; exit 1; }
+    ./backup.sh || { log "FAILED: the backup failed. No migration ran and no app was started."; exit 1; }
   fi
 fi
 

@@ -37,5 +37,8 @@ if [ -n "${BACKUP_RCLONE_REMOTE:-}" ]; then
   touch "$DIR/.offsite-copied" # monitor.sh reads its age
   echo "offsite: copied and checked at $BACKUP_RCLONE_REMOTE (retention is the bucket's lifecycle rule)"
 fi
-find "$DIR" -maxdepth 1 -name "$POSTGRES_DB-*.dump.age" -mtime +"$DAYS" -delete
-echo "local: $(find "$DIR" -maxdepth 1 -name "$POSTGRES_DB-*.dump.age" | wc -l) backups kept"
+# Every database's backups, not only the live one's: after a cutover the old name's would otherwise stay for good. Only
+# files named as this script names them, and only after today's backup succeeded.
+OURS='*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump.age'
+find "$DIR" -maxdepth 1 -type f -name "$OURS" -mtime +"$DAYS" -delete
+echo "local: $(find "$DIR" -maxdepth 1 -type f -name "$OURS" | wc -l) backups kept"
